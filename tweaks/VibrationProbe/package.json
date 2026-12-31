@@ -1,0 +1,8 @@
+{
+  "id": "com.ngd.vibrationprobe",
+  "name": "Vibration Probe",
+  "version": "0.1",
+  "author": "n-gd",
+  "section": "Tests",
+  "description": "Only reads and logs how iOS stores the Vibration setting. Remove it after the test."
+}
