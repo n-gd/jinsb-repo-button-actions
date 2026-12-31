@@ -4,8 +4,8 @@
 
 const NONE = "None";
 const HOLD = 0.5;             // seconds until a press is a hold
-const SEQUENCE = 0.4;         // Up, then Down: longest gap between the two
-const DOUBLE_TAP = 0.35;      // longest gap between two Action button presses
+const SEQUENCE = 0.4;         // Up, then Down, or the same one twice: longest gap between the two
+const DOUBLE_TAP = 0.35;      // longest gap between Action button presses
 
 // ---- SpringBoard ----
 const sb = () => cls("UIApplication").sharedApplication();
@@ -42,6 +42,51 @@ function openURL(text) {
 }
 const media = () => shared("SBMediaController");
 const calls = () => shared("TUCallCenter");
+
+// "Previous" only restarts a song that has played for a few seconds. If that happened, a second one goes back. The app
+// decides, so this waits to see the restart: the same song, back at its start. Any other outcome is left alone, such as a
+// podcast app that goes back 15 seconds.
+let previousId = 0;
+function playing() {
+  const m = media(), info = has(m, "_nowPlayingInfo") ? m.call("_nowPlayingInfo") : null;
+  if (!info) return null;
+  const get = key => info["kMRMediaRemoteNowPlayingInfo" + key], stamp = get("Timestamp"), rate = get("PlaybackRate");
+  if (typeof get("ElapsedTime") !== "number") return null;
+  const since = has(stamp, "timeIntervalSinceNow") ? -stamp.call("timeIntervalSinceNow") : 0;
+  return { song: ["UniqueIdentifier", "ContentItemIdentifier", "Title", "Artist", "Album"].map(k => String(get(k))).join("\n"),
+    at: get("ElapsedTime") + since * (typeof rate === "number" ? rate : 1) };
+}
+function previousTrack() {
+  const back = () => send(media(), "changeTrack:eventSource:", -1, 0);
+  const id = ++previousId, before = playing();
+  back();
+  if (!before || before.at < 1) return;
+  let looks = 6;
+  const look = () => {
+    if (id !== previousId) return;
+    const current = playing();
+    if (!current || current.song !== before.song) return;
+    if (current.at < 3 && current.at < before.at - 0.5) back(); else if (--looks > 0) after(0.25, look);
+  };
+  after(0.25, look);
+}
+
+// AirPods and Beats with noise control, while they play the iPhone's sound. Which modes there are depends on the model
+// and its settings: "Off" can be turned off, and only newer ones have Adaptive.
+const MODE = "AVOutputDeviceBluetoothListeningMode";
+const CANCEL = MODE + "ActiveNoiseCancellation", TRANSPARENT = MODE + "AudioTransparency", ADAPTIVE = MODE + "Automatic", OFF = MODE + "Normal";
+function setNoiseControl(choose) {            // choose: (current mode, modes it has) => mode
+  const context = shared("AVOutputContext", "sharedSystemAudioContext");
+  for (const d of send(context, "outputDevices") || []) {
+    const modes = has(d, "availableBluetoothListeningModes") ? d.call("availableBluetoothListeningModes") || [] : [];
+    if (!modes.length) continue;
+    const mode = choose(send(d, "currentBluetoothListeningMode"), modes);
+    if (!modes.includes(mode)) return log("these headphones do not offer", String(mode).replace(MODE, ""));
+    if (send(d, "setCurrentBluetoothListeningMode:error:", mode, 0) === false) log("the headphones refused", mode.replace(MODE, ""));
+    return;
+  }
+  log("no headphones with noise control are playing");
+}
 function stepBrightness(step) {
   const c = cls("BrightnessSystemClient"); if (!c) return;
   const level = Math.min(1, Math.max(0, cls("UIScreen").mainScreen().brightness() + step));
@@ -152,9 +197,18 @@ const ACTIONS = {
   "Brightness Down": () => stepBrightness(-1 / 16),
   "Play or Pause": () => send(shared("SBMediaController"), "togglePlayPauseForEventSource:", 0),
   "Next Track": () => send(shared("SBMediaController"), "changeTrack:eventSource:", 1, 0),
-  "Previous Track": () => send(shared("SBMediaController"), "changeTrack:eventSource:", -1, 0),
+  "Previous Track": previousTrack,
   "Now Playing App": () => { const app = send(media(), "nowPlayingApplication"); if (app) openApp(app.bundleIdentifier()); },
   "AirPlay Picker": () => { const c = cls("MPMediaControls"); if (c) send(kept.airplay = c.new(), "present"); },
+  "AirPods Noise Cancellation": () => setNoiseControl(() => CANCEL),
+  "AirPods Transparency": () => setNoiseControl(() => TRANSPARENT),
+  "AirPods Adaptive": () => setNoiseControl(() => ADAPTIVE),
+  "AirPods Noise Control Off": () => setNoiseControl(() => OFF),
+  "Toggle AirPods Noise Cancellation": () => setNoiseControl(now => now === CANCEL ? TRANSPARENT : CANCEL),
+  "Next AirPods Mode": () => setNoiseControl((now, modes) => {
+    const order = [OFF, TRANSPARENT, ADAPTIVE, CANCEL].filter(m => modes.includes(m));
+    return order[(order.indexOf(now) + 1) % order.length];
+  }),
   "Answer Call": () => { const c = calls(), call = send(c, "incomingCall"); if (call) send(c, "answerCall:", call); },
   "End or Decline Call": () => {
     const c = calls(), call = send(c, "incomingCall");
@@ -185,12 +239,12 @@ const now = () => Date.now() / 1000;
 // ---- volume buttons ----
 // Recognizer states: 1 began, 3 ended, 4 cancelled. iOS keeps the buttons while a call rings and in Camera.
 const button = { up: { hold: 0 }, down: { hold: 0 } };
-let waiting = null;           // a released press that may become a sequence: { which, at, id }
+let waiting = null;           // a released press that may become a sequence or a double press: { which, at, id }
 let counter = 0;
 
-const keys = { up: ["volumeUp", "volumeUpHold", "volumeUpDown"], down: ["volumeDown", "volumeDownHold", "volumeDownUp"] };
+const keys = { up: ["volumeUp", "volumeUpHold", "volumeUpDown", "volumeUpDouble"], down: ["volumeDown", "volumeDownHold", "volumeDownUp", "volumeDownDouble"] };
 const other = which => which === "up" ? "down" : "up";
-const wants = which => keys[which].some(actionFor) || !!actionFor(keys[other(which)][2]);
+const wants = which => keys[which].some(actionFor) || !!actionFor(keys[other(which)][2]) || !!actionFor("volumeBoth");
 function systemNeedsButtons() {
   if (frontApp === "com.apple.camera") return true;
   const phone = shared("SBTelephonyManager", "sharedTelephonyManager");
@@ -210,10 +264,17 @@ function volume(which, recognizer, orig) {
     b.ours = wants(which) && !systemNeedsButtons();
     if (!b.ours) return orig();
     b.done = false;
+    const o = button[other(which)];
+    if (o.held && o.ours && !o.done && actionFor("volumeBoth")) {
+      b.done = o.done = true;
+      fire("volumeBoth");
+      return;
+    }
     const id = b.hold = ++counter;
-    if (waiting && waiting.which === other(which) && now() - waiting.at < SEQUENCE && actionFor(keys[waiting.which][2])) {
-      const first = waiting.which; waiting = null; b.done = true;
-      fire(keys[first][2]);
+    const second = waiting && now() - waiting.at < SEQUENCE && keys[waiting.which][waiting.which === which ? 3 : 2];
+    if (second && actionFor(second)) {
+      waiting = null; b.done = true;
+      fire(second);
       return;
     }
     flushWaiting();
@@ -224,7 +285,7 @@ function volume(which, recognizer, orig) {
     b.hold = 0; b.ours = false;
     if (b.done || state !== 3) return;
     b.done = true;
-    if (!actionFor(keys[which][2])) return plainPress(which);
+    if (!actionFor(keys[which][2]) && !actionFor(keys[which][3])) return plainPress(which);
     const id = ++counter;
     waiting = { which, at: now(), id };
     after(SEQUENCE, () => { if (waiting && waiting.id === id) flushWaiting(); });
@@ -285,8 +346,8 @@ listen("SBCombinationHardwareButtonActions", "performTakeScreenshotAction", (sel
 // iOS always gets the button going down and up. With _inhibitActions set it skips ending two assertions. They have to
 // be ended here, or SpringBoard crashes at the next press.
 // iOS shows its prompt as the button goes down, and a coaching banner after a few prompts that led to nothing.
-const actionKeys = ["actionPress", "actionDouble", "actionHold"];
-const actionButton = { held: false, presses: 0, goingDown: false };
+const actionKeys = ["actionPress", "actionDouble", "actionTriple", "actionHold"];
+const actionButton = { held: false, down: false, presses: 0, last: 0, id: 0, goingDown: false };
 const actionTaken = () => actionKeys.some(actionFor);
 function endAssertions(b) {
   for (const key of ["_systemActionPreviewingAssertion", "_systemActionPerformedInteractionAssertion"]) {
@@ -294,8 +355,17 @@ function endAssertions(b) {
     if (a) { send(a, "invalidate"); b.call("setValue:forKey:", null, key); }
   }
 }
+// Runs what the presses so far stand for. Two presses with nothing on "twice" are two single ones.
+function settleAction() {
+  const n = actionButton.presses;
+  actionButton.presses = 0; actionButton.id++;
+  if (n === 3) fire("actionTriple");
+  else if (n === 2 && actionFor("actionDouble")) fire("actionDouble");
+  else for (let i = 0; i < n; i++) fire("actionPress");
+}
 listen("SBActionHardwareButton", "performActionsForButtonDown:", (self, orig) => {
-  actionButton.held = false;
+  if (now() - actionButton.last > 2) actionButton.presses = 0;          // left over from a release that never came
+  actionButton.held = false; actionButton.down = true;
   if (!actionTaken()) return orig();
   if (!self.call("valueForKey:", "_buttonActiveAssertion")) endAssertions(self);
   actionButton.goingDown = true;
@@ -305,20 +375,21 @@ listen("SBActionHardwareButton", "performActionsForButtonDown:", (self, orig) =>
 listen("SBSystemActionPreviewCoordinator", "showPreviewForAction:withContext:", (self, orig) => actionButton.goingDown ? null : orig());
 listen("SBSystemActionControl", "systemActionCoachingController:canPresentCoachingForAction:", (self, orig) => actionTaken() ? false : orig());
 listen("SBActionHardwareButton", "performActionsForButtonLongPress:", (self, orig) => {
+  settleAction();                             // presses just before the hold
   if (fire("actionHold")) actionButton.held = true; else orig();
 });
 listen("SBActionHardwareButton", "performActionsForButtonUp:", (self, orig) => {
-  const held = actionButton.held, twice = !!actionFor("actionDouble");
-  actionButton.held = false;
-  if (!held && !twice && !actionFor("actionPress")) return orig();
+  const held = actionButton.held, most = actionFor("actionTriple") ? 3 : actionFor("actionDouble") ? 2 : 1;
+  actionButton.held = actionButton.down = false;
+  if (!held && most === 1 && !actionFor("actionPress")) return orig();
   const was = !!Number(self.call("valueForKey:", "_inhibitActions"));
   self.call("setValue:forKey:", true, "_inhibitActions");
   try { orig(); } finally { self.call("setValue:forKey:", was, "_inhibitActions"); }
   endAssertions(self);
   if (held) return;
-  if (!twice) return fire("actionPress");
-  if (++actionButton.presses >= 2) { actionButton.presses = 0; return fire("actionDouble"); }
-  after(DOUBLE_TAP, () => { if (actionButton.presses === 1) { actionButton.presses = 0; fire("actionPress"); } });
+  if (++actionButton.presses >= most) return settleAction();
+  const id = ++actionButton.id; actionButton.last = now();
+  after(DOUBLE_TAP, () => { if (id === actionButton.id && !actionButton.down) settleAction(); });     // down again: its release decides
 });
 
 // The app in front, for Last App, Quit Current App and the Camera exception.
@@ -332,6 +403,7 @@ onSwitch(on => {
   waiting = null;
   for (const b of [button.up, button.down]) { b.ours = false; b.hold = 0; }
   lock.id++; lock.holding = false;
-  actionButton.held = false; actionButton.presses = 0;
+  actionButton.held = actionButton.down = false; actionButton.presses = 0; actionButton.id++;
+  previousId++;
 });
 log("Triggr Lite", VERSION, "on", device.model, device.system + ":", listening, "hooks in place" + (refused.length ? ", refused: " + refused.join(", ") : ""));

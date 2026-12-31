@@ -20,10 +20,10 @@ A smaller version of [Triggr](https://jond-ie.github.io/repo/triggr/), rewritten
 
 | Trigger | Presses |
 |---|---|
-| Action button | once, twice, hold |
+| Action button | once, twice, three times, hold |
 | Lock button | once, twice, three times, hold |
 | Lock + volume | Up, Down |
-| Volume buttons | Up, Down, hold, Up then Down, Down then Up |
+| Volume buttons | Up, Down, twice, hold, Up then Down, Down then Up, both together |
 
 Actions:
 
@@ -31,15 +31,18 @@ Actions:
 - Apple Pay, Camera Control, Camera, Screenshot, Lock, Power Off Slider, Flashlight, Silent Mode, Rotation Lock
 - Wi-Fi, Bluetooth, Airplane Mode, Do Not Disturb, Low Power Mode, Dark Mode, Keep Screen Awake
 - Volume, brightness, media controls, AirPlay, answer or end a call
+- AirPods noise control: Noise Cancellation, Transparency, Adaptive, Off, toggle, next mode
 - Open an app or URL, go to the last app, quit the current app, close background apps
 
 A button with nothing assigned goes to iOS. So do Emergency SOS, the volume buttons in Camera or while a call rings, and the lock button while Apple Pay waits for a double press.
 
 The Camera Control action clicks the button for you. It only works if the iPhone has Camera Control or iOS has been set to think so through MobileGestalt.
 
+Previous Track goes to the previous song, also when the current one has played for a while. The AirPods actions need AirPods or Beats with noise control as the sound output.
+
 There is no Cellular Data or Auto-Brightness toggle, because jinsb scripts can't call C functions.
 
-I tested it on an iPhone 17e with iOS 27.0.1. I haven't tested the Camera Control action yet.
+I tested it on an iPhone 17e with iOS 27.0.1. I haven't tested the Camera Control and AirPods actions, or the triggers for three Action button presses, a volume button twice and both volume buttons yet.
 
 ## PullOver Pro
 

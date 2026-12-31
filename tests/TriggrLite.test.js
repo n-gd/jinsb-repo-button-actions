@@ -14,6 +14,9 @@ function world(prefs, state = {}) {
       const n = (sel.match(/:/g) || []).length; assert.strictEqual(a.length, n, sel + " argument count");
       const get = { incomingCallExists: values.ringing, level: values.level, isUserLocked: values.locked, isPresented: values.presented, isButtonDown: values.lockDown, screenIsOn: !values.dark, hasConsumersForLockButtonDoublePressUp: !!values.pay, brightness: 0.5, count: 0, wiFiEnabled: true, enabled: true, isInAirplaneMode: false, getPowerMode: 0, userInterfaceStyle: 2, incomingCall: values.ringing ? obj('call') : null, bundleIdentifier: 'p.p', recentAppLayouts: [obj('layout')], allItems: ['a.a', 'b.b', 'p.p', 'q.q'].map(id => ({ call: s => s === 'respondsToSelector:' ? true : id })), _loadFlashlightLevel: 3 };
       if (sel === "captureHardwareButton") return w.capture || null;
+      if (sel === "_nowPlayingInfo") return w.player ? w.player.info(t) : null;
+      if (sel === "changeTrack:eventSource:" && w.player) w.player.change(a[0], t);
+      if (sel === "outputDevices") return w.outputs || [];
       if (sel === "processInfo") return obj(sel);
       if (sel === "systemUptime") return t;
       if (sel in get) return get[sel];
@@ -82,6 +85,42 @@ test("iOS can still show previews outside the press", () => { const w = world({ 
 test("Action button hold set: a short press does nothing", () => { const w = world({ actionHold: "Screenshot" }); w.act(); w.wait(1); assert.equal(w.hint, 0); assert.deepEqual(w.sent, []); });
 test("Action button twice, and once while twice is set", () => { const w = world({ actionDouble: "Screenshot", actionPress: "Lock" }); w.act(); w.wait(0.1); w.act(); w.wait(1); assert.deepEqual(w.names(), [SHOT]); w.act(); w.wait(1); assert.deepEqual(w.names(), [SHOT, "_simulateLockButtonPress"]); clean(w); });
 test("Action button: leftovers of a lost release are ended", () => { const w = world({ actionPress: "Screenshot" }); w.actDown(); w.ivars._buttonActiveAssertion = null; w.act(); assert(w.dead.includes("preview")); clean(w); });
+const TRIPLE = { actionPress: "Lock", actionDouble: "Home Screen", actionTriple: "Screenshot" }, LOCK = "_simulateLockButtonPress", HOME = "_simulateHomeButtonPressWithCompletion:";
+const acts = (prefs, n, gap = 0.1) => { const w = world(prefs); for (let i = 0; i < n; i++) { w.act(); w.wait(gap); } w.wait(1); clean(w); assert.equal(w.hint, 0); return w.names(); };
+test("Action button once, twice and three times are told apart", () => { assert.deepEqual(acts(TRIPLE, 1), [LOCK]); assert.deepEqual(acts(TRIPLE, 2), [HOME]); assert.deepEqual(acts(TRIPLE, 3), [SHOT]); assert.deepEqual(acts(TRIPLE, 4), [SHOT, LOCK]); });
+test("Action button: three slow presses are three single ones", () => assert.deepEqual(acts(TRIPLE, 3, 0.6), [LOCK, LOCK, LOCK]));
+test("Action button: only three times set, one or two do nothing", () => { assert.deepEqual(acts({ actionTriple: "Screenshot" }, 1), []); assert.deepEqual(acts({ actionTriple: "Screenshot" }, 2), []); assert.deepEqual(acts({ actionTriple: "Screenshot" }, 3), [SHOT]); });
+test("Action button: twice without an action is two single presses", () => assert.deepEqual(acts({ actionPress: "Lock", actionTriple: "Screenshot" }, 2), [LOCK, LOCK]));
+test("Action button: a second press that is down when time runs out still counts", () => { const w = world(TRIPLE); w.act(); w.wait(0.3); w.act(0.3); w.wait(1); assert.deepEqual(w.names(), [HOME]); });
+test("Action button: press, then hold, runs both in order", () => { const w = world({ ...TRIPLE, actionHold: "Siri" }); w.act(); w.wait(0.1); w.act(1); w.wait(2); assert.deepEqual(w.names(), [LOCK, "activateFromSource:"]); clean(w); });
+test("Action button: a press left over from a lost release is not counted", () => { const w = world(TRIPLE); w.act(); w.wait(0.1); w.actDown(); w.wait(3); w.ivars._buttonActiveAssertion = null; w.act(); w.wait(1); assert.deepEqual(w.names(), [LOCK]); });
+test("volume twice: only the double action", () => { for (const which of ["up", "down"]) { const w = world({ volumeUp: "Lock", volumeDown: "Lock", volumeUpDouble: "Screenshot", volumeDownDouble: "Screenshot" }); w.press(which); w.wait(0.1); w.press(which); w.wait(1); assert.deepEqual(w.names(), [SHOT], which); } });
+test("volume twice set: one press steps once, two slow ones step twice", () => { const w = world({ volumeUpDouble: "Screenshot" }); w.press("up"); w.wait(1); assert.deepEqual(w.sent, [[STEP, 1 / 16]]); w.press("up"); w.wait(0.6); w.press("up"); w.wait(1); assert.deepEqual(w.names(), [STEP, STEP, STEP]); });
+test("volume twice and a sequence together", () => { const p = { volumeUpDouble: "Screenshot", volumeUpDown: "Lock" }; let w = world(p); w.press("up"); w.wait(0.1); w.press("down"); w.wait(1); assert.deepEqual(w.names(), [LOCK]); w = world(p); w.press("up"); w.wait(0.1); w.press("up"); w.wait(1); assert.deepEqual(w.names(), [SHOT]); });
+test("both volume buttons: once, no step, no hold", () => { for (const [a, b] of [["up", "down"], ["down", "up"]]) { const w = world({ volumeBoth: "Screenshot", volumeUpHold: "Lock", volumeDownHold: "Lock" }); assert.equal(w.vol(a, 1), 0); w.wait(0.05); assert.equal(w.vol(b, 1), 0); w.wait(1); assert.equal(w.vol(a, 3) + w.vol(b, 3), 0); w.wait(1); assert.deepEqual(w.names(), [SHOT]); } });
+test("both volume buttons set: each alone still steps, Camera keeps both", () => { const w = world({ volumeBoth: "Screenshot" }); w.press("up"); w.wait(1); w.press("down"); w.wait(1); assert.deepEqual(w.sent, [[STEP, 1 / 16], [STEP, -1 / 16]]); w.front("com.apple.camera"); assert.equal(w.vol("up", 1) + w.vol("down", 1), 2); });
+// A player with songs 0, 1, 2...: "previous" restarts a song after 3 seconds. `lag`: when SpringBoard hears of a change.
+function player(at, { lag = 0.1, back } = {}) {
+  let states = [{ from: 0, song: 5, started: 1000 - at }];
+  const last = () => states[states.length - 1];
+  return { song: () => last().song, info(t) { const s = states.filter(s => s.from <= t).pop(), P = "kMRMediaRemoteNowPlayingInfo"; return { [P + "Title"]: "song " + s.song, [P + "ElapsedTime"]: 0, [P + "PlaybackRate"]: 1, [P + "Timestamp"]: { call: k => k === "respondsToSelector:" ? true : s.started - t } }; },
+    change(by, t) { const s = last(), pos = t - s.started; states.push(back ? { from: t + lag, song: s.song, started: s.started + back } : { from: t + lag, song: by < 0 && pos > 3 ? s.song : s.song + by, started: t }); } };
+}
+function previous(p) { const w = world({ actionPress: "Previous Track" }); w.player = p; w.act(); w.wait(3); return w.sent.filter(s => s[0] === "changeTrack:eventSource:"); }
+test("Previous Track: from the middle of a song it goes back one, not to its start", () => { for (const lag of [0.1, 0.4, 0.9]) { const p = player(60, { lag }); assert.equal(previous(p).length, 2, lag); assert.equal(p.song(), 4); } });
+test("Previous Track: at the start of a song it goes back one, not two", () => { for (const at of [0, 1.5, 2.5]) { const p = player(at); assert.equal(previous(p).length, 1); assert.equal(p.song(), 4); } });
+test("Previous Track: once if the app goes back 15 seconds, does nothing, or nothing is known", () => { assert.equal(previous(player(60, { back: 15 })).length, 1); const stuck = player(60); stuck.change = () => {}; assert.equal(previous(stuck).length, 1); assert.deepEqual(previous(null), [["changeTrack:eventSource:", -1, 0]]); });
+const M = "AVOutputDeviceBluetoothListeningMode", N = M + "Normal", T = M + "AudioTransparency", C = M + "ActiveNoiseCancellation", A = M + "Automatic";
+function pods(action, now, modes = [N, T, A, C]) {
+  const w = world({ actionPress: action }), set = [];
+  w.outputs = [{ call: () => true, plain: true }, { call: (s, ...a) => s === "respondsToSelector:" ? true : s === "availableBluetoothListeningModes" ? modes : s === "currentBluetoothListeningMode" ? now : (assert.equal(s, "setCurrentBluetoothListeningMode:error:"), assert.equal(a.length, 2), set.push(a[0]), true) }];
+  w.outputs[0].call = s => s === "respondsToSelector:" ? false : assert.fail(s);     // a speaker without modes
+  w.act(); w.wait(1); return { set, w };
+}
+test("AirPods: each action sets its mode", () => { for (const [a, m] of [["AirPods Noise Cancellation", C], ["AirPods Transparency", T], ["AirPods Adaptive", A], ["AirPods Noise Control Off", N]]) assert.deepEqual(pods(a, null).set, [m], a); });
+test("AirPods: toggle and next", () => { const go = (a, ...x) => pods(a, ...x).set[0], t = "Toggle AirPods Noise Cancellation", n = "Next AirPods Mode"; assert.equal(go(t, C), T); assert.equal(go(t, T), C); assert.equal(go(t, N), C);
+  assert.deepEqual([N, T, A, C].map(m => go(n, m)), [T, A, C, N]); assert.deepEqual([T, C].map(m => go(n, m, [C, T])), [C, T]); });
+test("AirPods: a mode they lack, or no AirPods, only logs", () => { const { set, w } = pods("AirPods Adaptive", C, [N, T, C]); assert.deepEqual(set, []); assert(w.logs.some(l => l.includes("do not offer Automatic"))); const v = world({ actionPress: "AirPods Transparency" }); v.act(); v.wait(1); assert.deepEqual(v.sent, []); assert(v.logs.some(l => l.includes("no headphones"))); });
 test("lock button unassigned: iOS at once", () => { const w = world({}); assert.equal(w.lock(2), 2); w.wait(1); assert.deepEqual(w.sent, []); });
 test("lock twice runs once", () => { const w = world({ lockDouble: "Screenshot" }); assert.equal(w.lock(2), 0); w.wait(1); assert.deepEqual(w.names(), [SHOT]); });
 test("lock twice set: one press still locks", () => { const w = world({ lockDouble: "Screenshot" }); assert.equal(w.lock(1), 0); w.wait(1); assert.deepEqual(w.names(), ["ios performSinglePressAction"]); });
@@ -115,5 +154,5 @@ test("Camera Control: down then up, marked as an accessibility press", () => { c
 test("Camera Control: two clicks when Settings says Double Click", () => assert.equal(camControl(2).got.length, 4));
 test("Camera Control: nothing but a log line without the button", () => { const { w, got } = camControl(0); assert.equal(got.length, 0); assert.deepEqual(w.sent, []); assert(w.logs.some(l => l.includes("no Camera Control"))); const has = p => p.prefs.some(x => (x.options || []).includes("Camera Control")); assert(has(pkg)); assert(!/cameraPress|cameraHold/.test(JSON.stringify(pkg))); });
 test("no status bar or shortcut left, and an old assignment goes to iOS", () => { for (const p of [pkg]) assert(!/status|shortcut/i.test(JSON.stringify(p))); const w = world({ volumeUp: "Run Shortcut" }); assert.equal(w.press("up"), 2); w.wait(1); assert.deepEqual(w.sent, []); });
-test("every action in the menu runs without an error", () => { for (const a of pkg.prefs[0].options.slice(1)) { const w = world({ volumeUp: a, app2: "x.y", app3: "x.z", url: "https://example.com" }, { ringing: false }); if (/^Answer/.test(a)) continue; w.front("a.a"); w.front("b.b"); w.capture = { call: (s, ...a) => s === "respondsToSelector:" ? true : s === "valueForKey:" ? 1 : (w.sent.push([s, ...a]), null) }; w.press("up"); w.wait(2); if (a !== "Do Nothing") assert(w.sent.length, a + " sent nothing"); } });
+test("every action in the menu runs without an error", () => { for (const a of pkg.prefs[0].options.slice(1)) { const w = world({ volumeUp: a, app2: "x.y", app3: "x.z", url: "https://example.com" }, { ringing: false }); if (/^Answer/.test(a)) continue; w.front("a.a"); w.front("b.b"); w.capture = { call: (s, ...a) => s === "respondsToSelector:" ? true : s === "valueForKey:" ? 1 : (w.sent.push([s, ...a]), null) }; w.press("up"); w.wait(2); if (a !== "Do Nothing" && !/AirPods/.test(a)) assert(w.sent.length, a + " sent nothing"); } });
 console.log(n + " passed");
