@@ -1,6 +1,6 @@
 # Tweaks for jinsb
 
-> An unofficial copy of [Jond-ie/jinsb-repo](https://github.com/Jond-ie/jinsb-repo) with changes to Triggr Lite: Previous Track, more triggers, AirPods actions and shortcuts. They are not tested on a phone yet. Everything else is Jond_ie's work, and "I" below is Jond_ie. Please report problems with this copy here, not there.
+> An unofficial copy of [Jond-ie/jinsb-repo](https://github.com/Jond-ie/jinsb-repo) with changes to Triggr Lite: Previous Track, more triggers, Camera Control, AirPods actions and shortcuts. They are not tested on a phone yet. Everything else is Jond_ie's work, and "I" below is Jond_ie. Please report problems with this copy here, not there.
 
 Script tweaks for [jinsb](https://github.com/34306/jinsb) by 34306, which runs tweaks in SpringBoard on iOS 27.0 to 27.2.1.
 
@@ -23,6 +23,7 @@ A smaller version of [Triggr](https://jond-ie.github.io/repo/triggr/), rewritten
 | Trigger | Presses |
 |---|---|
 | Action button | once, twice, three times, hold |
+| Camera Control | once, twice, three times, hold |
 | Lock button | once, twice, three times, hold |
 | Lock + volume | Up, Down |
 | Volume buttons | Up, Down, twice, hold, Up then Down, Down then Up, both together |
@@ -39,13 +40,15 @@ Actions:
 
 A button with nothing assigned goes to iOS. So do Emergency SOS, the volume buttons in Camera or while a call rings, and the lock button while Apple Pay waits for a double press.
 
+**Time between presses** and **Time to hold** set how presses are told apart. A press waits for another one only if two or three presses have an action too.
+
 The Camera Control action clicks the button for you. It only works if the iPhone has Camera Control or iOS has been set to think so through MobileGestalt.
 
 Previous Track goes to the previous song, also when the current one has played for a while. The AirPods actions need AirPods or Beats with noise control as the sound output.
 
 There is no Cellular Data or Auto-Brightness toggle, because jinsb scripts can't call C functions.
 
-I tested it on an iPhone 17e with iOS 27.0.1. I haven't tested the Camera Control, AirPods and Run Shortcut actions, or the triggers for three Action button presses, a volume button twice and both volume buttons yet.
+I tested it on an iPhone 17e with iOS 27.0.1. I haven't tested the Camera Control, AirPods and Run Shortcut actions, or the triggers for Camera Control, three Action button presses, a volume button twice and both volume buttons yet.
 
 ## PullOver Pro
 
