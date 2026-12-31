@@ -1,7 +1,7 @@
 {
   "id": "com.johndie.triggrlite",
   "name": "Triggr Lite",
-  "version": "1.0.6.2",
+  "version": "1.0.6.3",
   "author": "Jond_ie",
   "section": "System",
   "description": "Assign actions to the Action, lock and volume buttons.",
@@ -35,6 +35,10 @@
     { "key": "app2", "title": "Open App 2", "kind": "text", "default": "" },
     { "key": "app3", "title": "Open App 3", "kind": "text", "default": "" },
     { "kind": "note", "title": "Bundle identifiers, for example com.apple.mobilesafari." },
+    { "key": "shortcut", "title": "Run Shortcut", "kind": "text", "default": "" },
+    { "key": "shortcut2", "title": "Run Shortcut 2", "kind": "text", "default": "" },
+    { "key": "shortcut3", "title": "Run Shortcut 3", "kind": "text", "default": "" },
+    { "kind": "note", "title": "The name of the shortcut, as in the Shortcuts app. It runs without opening the app. If the name is not found, jinsb's log lists the names there are." },
     { "key": "url", "title": "Open URL", "kind": "text", "default": "" },
     { "kind": "note", "title": "A web address, or an app link such as maps://." }
   ]

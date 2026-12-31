@@ -18,13 +18,15 @@ function world(prefs, state = {}) {
       if (sel === "changeTrack:eventSource:" && w.player) w.player.change(a[0], t);
       if (sel === "_sendMediaCommand:options:" && w.player) { assert.equal(a[0], 5); w.player.change(-1, t); }
       if (sel === "outputDevices") return w.outputs || [];
+      if (sel === "accessibilityWorkflowsWithError:") return w.shortcuts === undefined ? [] : w.shortcuts;
+      if (sel === "initWithWorkflowIdentifier:") sent.push([sel, ...a]);
       if (sel === "processInfo") return obj(sel);
       if (sel === "systemUptime") return t;
       if (sel in get) return get[sel];
       if (sel === "valueForKey:") return values.muted;
       if (sel.startsWith("acquire")) sent.push([sel, ...a]);
       if (sel.startsWith("acquire")) return obj(sel);
-      if (/^(shared|activeDisplay|volumeControl|ringerControl|lockHardwareButton|buttonActions|switcherController|controlCenterController|reachabilityController|wifiManager|airplaneMode|idleTimer|mainScreen|traitCollection|nowPlayingApplication|serviceFor|userRequested|alloc|initWith|URLWithString|new$)/.test(sel)) return obj(sel);
+      if (/^(shared|standardClient|activeDisplay|volumeControl|ringerControl|lockHardwareButton|buttonActions|switcherController|controlCenterController|reachabilityController|wifiManager|airplaneMode|idleTimer|mainScreen|traitCollection|nowPlayingApplication|serviceFor|userRequested|alloc|initWith|URLWithString|new$)/.test(sel)) return obj(sel);
       sent.push([sel, ...a]); return null;
     };
     return new Proxy({}, { get: (_, k) => k === "call" ? call : typeof k === "string" ? (...a) => call(k.replace(/_$/, ":"), ...a) : undefined });
@@ -130,6 +132,11 @@ test("AirPods: each action sets its mode", () => { for (const [a, m] of [["AirPo
 test("AirPods: toggle and next", () => { const go = (a, ...x) => pods(a, ...x).set[0], t = "Toggle AirPods Noise Cancellation", n = "Next AirPods Mode"; assert.equal(go(t, C), T); assert.equal(go(t, T), C); assert.equal(go(t, N), C);
   assert.deepEqual([N, T, A, C].map(m => go(n, m)), [T, A, C, N]); assert.deepEqual([T, C].map(m => go(n, m, [C, T])), [C, T]); });
 test("AirPods: a mode they lack, or no AirPods, only logs", () => { const { set, w } = pods("AirPods Adaptive", C, [N, T, C]); assert.deepEqual(set, []); assert(w.logs.some(l => l.includes("do not offer Automatic"))); const v = world({ actionPress: "AirPods Transparency" }); v.act(); v.wait(1); assert.deepEqual(v.sent, []); assert(v.logs.some(l => l.includes("no headphones"))); });
+const cuts = names => names.map((name, i) => ({ call: s => s === "respondsToSelector:" ? true : s === "name" ? name : s === "identifier" ? "ID-" + i : assert.fail(s) }));
+function shortcut(typed, names, action = "Run Shortcut", key = "shortcut") { const w = world({ actionPress: action, [key]: typed }); w.shortcuts = names && cuts(names); w.act(); w.wait(1); return w; }
+test("Run Shortcut: finds it by name and starts it, without opening an app", () => { for (const [a, k] of [["Run Shortcut", "shortcut"], ["Run Shortcut 2", "shortcut2"], ["Run Shortcut 3", "shortcut3"]]) assert.deepEqual(shortcut("Lights", ["Home", "Lights"], a, k).sent, [["initWithWorkflowIdentifier:", "ID-1"], ["start"]], a); });
+test("Run Shortcut: case, spaces, curly quotes and accents typed another way still match", () => { for (const [typed, name] of [["  allume  LA lumi\u00e8re ", "Allume la lumie\u0300re"], ["Aujourd\u2019hui", "Aujourd'hui"], ["\u201cA\u201d", '"a"']]) assert.deepEqual(shortcut(typed, ["Other", name]).sent[0], ["initWithWorkflowIdentifier:", "ID-1"], typed); });
+test("Run Shortcut: an unknown name, no name, or no list runs nothing and says why", () => { let w = shortcut("Light", ["Home", "Lights"]); assert.deepEqual(w.sent, []); assert(w.logs.some(l => l.includes("no shortcut named Light. There are: Home, Lights"))); w = shortcut(" ", ["Home"]); assert.deepEqual(w.sent, []); assert(w.logs.some(l => l.includes("no shortcut name in the settings"))); w = shortcut("Home", null); assert.deepEqual(w.sent, []); assert(w.logs.some(l => l.includes("did not give the list"))); });
 test("lock button unassigned: iOS at once", () => { const w = world({}); assert.equal(w.lock(2), 2); w.wait(1); assert.deepEqual(w.sent, []); });
 test("lock twice runs once", () => { const w = world({ lockDouble: "Screenshot" }); assert.equal(w.lock(2), 0); w.wait(1); assert.deepEqual(w.names(), [SHOT]); });
 test("lock twice set: one press still locks", () => { const w = world({ lockDouble: "Screenshot" }); assert.equal(w.lock(1), 0); w.wait(1); assert.deepEqual(w.names(), ["ios performSinglePressAction"]); });
@@ -162,6 +169,6 @@ function camControl(count) {                                  // presses the act
 test("Camera Control: down then up, marked as an accessibility press", () => { const { got } = camControl(1); assert.deepEqual(got.map(g => g[0]), ["_handleButtonDownAtTimestamp:isAccessibilityEvent:", "_handleButtonUpAtTimestamp:forDownTimestamp:isAccessibilityEvent:"]); const [d, u] = got; assert(Number.isInteger(d[1]) && u[1] > d[1] && u[2] === d[1] && d[2] === true && u[3] === true); });
 test("Camera Control: two clicks when Settings says Double Click", () => assert.equal(camControl(2).got.length, 4));
 test("Camera Control: nothing but a log line without the button", () => { const { w, got } = camControl(0); assert.equal(got.length, 0); assert.deepEqual(w.sent, []); assert(w.logs.some(l => l.includes("no Camera Control"))); const has = p => p.prefs.some(x => (x.options || []).includes("Camera Control")); assert(has(pkg)); assert(!/cameraPress|cameraHold/.test(JSON.stringify(pkg))); });
-test("no status bar or shortcut left, and an old assignment goes to iOS", () => { for (const p of [pkg]) assert(!/status|shortcut/i.test(JSON.stringify(p))); const w = world({ volumeUp: "Run Shortcut" }); assert.equal(w.press("up"), 2); w.wait(1); assert.deepEqual(w.sent, []); });
-test("every action in the menu runs without an error", () => { for (const a of pkg.prefs[0].options.slice(1)) { const w = world({ volumeUp: a, app2: "x.y", app3: "x.z", url: "https://example.com" }, { ringing: false }); if (/^Answer/.test(a)) continue; w.front("a.a"); w.front("b.b"); w.capture = { call: (s, ...a) => s === "respondsToSelector:" ? true : s === "valueForKey:" ? 1 : (w.sent.push([s, ...a]), null) }; w.press("up"); w.wait(2); if (a !== "Do Nothing" && !/AirPods/.test(a)) assert(w.sent.length, a + " sent nothing"); } });
+test("no status bar left, and an assignment to an action that is gone goes to iOS", () => { for (const p of [pkg]) assert(!/status ?bar/i.test(JSON.stringify(p))); const w = world({ volumeUp: "No Such Action" }); assert.equal(w.press("up"), 2); w.wait(1); assert.deepEqual(w.sent, []); });
+test("every action in the menu runs without an error", () => { for (const a of pkg.prefs[0].options.slice(1)) { const w = world({ volumeUp: a, app2: "x.y", app3: "x.z", url: "https://example.com" }, { ringing: false }); if (/^Answer/.test(a)) continue; w.front("a.a"); w.front("b.b"); w.capture = { call: (s, ...a) => s === "respondsToSelector:" ? true : s === "valueForKey:" ? 1 : (w.sent.push([s, ...a]), null) }; w.press("up"); w.wait(2); if (a !== "Do Nothing" && !/AirPods|Shortcut/.test(a)) assert(w.sent.length, a + " sent nothing"); } });
 console.log(n + " passed");

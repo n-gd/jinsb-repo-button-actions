@@ -102,6 +102,19 @@ function setNoiseControl(choose) {            // choose: (current mode, modes it
   }
   log("no headphones with noise control are playing");
 }
+
+// Runs a shortcut by its name, the way Back Tap does: in the background, without the Shortcuts app.
+const plain = name => String(name).normalize("NFC").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
+function runShortcut(key) {
+  const wanted = plain(pref(key) || "");
+  if (!wanted) return log("no shortcut name in the settings:", key);
+  const runner = cls("WFAccessibilityWorkflowRunnerClient"), list = send(shared("VCVoiceShortcutClient", "standardClient"), "accessibilityWorkflowsWithError:", 0);
+  if (!runner || !Array.isArray(list)) return log("iOS did not give the list of shortcuts");
+  const found = list.find(s => plain(send(s, "name")) === wanted);
+  if (!found) return log("no shortcut named", pref(key) + ".", "There are:", list.map(s => send(s, "name")).join(", ") || "none");
+  const run = kept[key] = runner.call("alloc").call("initWithWorkflowIdentifier:", send(found, "identifier"));
+  send(run, "start");
+}
 function stepBrightness(step) {
   const c = cls("BrightnessSystemClient"); if (!c) return;
   const level = Math.min(1, Math.max(0, cls("UIScreen").mainScreen().brightness() + step));
@@ -232,11 +245,14 @@ const ACTIONS = {
   "Open App": () => openApp(String(pref("app") || "").trim()),
   "Open App 2": () => openApp(String(pref("app2") || "").trim()),
   "Open App 3": () => openApp(String(pref("app3") || "").trim()),
+  "Run Shortcut": () => runShortcut("shortcut"),
+  "Run Shortcut 2": () => runShortcut("shortcut2"),
+  "Run Shortcut 3": () => runShortcut("shortcut3"),
   "Open URL": () => openURL(String(pref("url") || "").trim()),
 };
 
 // ---- hooks ----
-const VERSION = "1.0.6.2";
+const VERSION = "1.0.6.3";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 
