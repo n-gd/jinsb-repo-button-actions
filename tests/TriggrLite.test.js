@@ -20,6 +20,14 @@ function world(prefs, state = {}) {
       if (sel === "outputDevices") return w.outputs || [];
       if (sel === "accessibilityWorkflowsWithError:") { const list = w.shortcuts; return list === undefined ? [] : list; }
       if (sel === "initWithWorkflowIdentifier:") sent.push([sel, ...a]);
+      if (w.intent !== undefined) {
+        if (sel === "actionForBundleIdentifier:andActionIdentifier:error:") { w.reads = (w.reads || 0) + 1; return a[1] === "StartCaptureIntent" ? w.intent : null; }
+        if (sel === "enumsForBundleIdentifier:error:") return w.enums;
+        if (sel === "actionIdentifiersForBundleIdentifier:error:") return ["OtherIntent"];
+        if (sel === "isUILocked") return !!values.uiLocked;
+        const made = { "initWithIdentifier:value:": () => [a[0], a[1]], "initWithValue:valueType:": () => a[0], "initWithMetadata:bundleIdentifier:parameters:": () => a[2], "initWithLinkAction:bundleIdentifier:runSource:": () => { sent.push(["record", a[0], a[1]]); return obj(sel); } }[sel];
+        if (made) return made();
+      }
       if (sel === "processInfo") return obj(sel);
       if (sel === "systemUptime") return t;
       if (sel in get) return get[sel];
@@ -163,6 +171,20 @@ test("Camera Control: a hold without an action is iOS's hold, and no click", () 
 test("Camera Control: iOS keeps it in Camera and with the screen off", () => { assert.equal(cams(CAM, 1, 0.1, { dark: true }).ios.length, 2); const w = world(CAM, { camera: true }); w.front("com.apple.camera"); w.cam(); assert.equal(w.ios.length, 2); w.wait(1); assert.deepEqual(w.sent, []); });
 test("Camera Control: the action from another button reaches iOS", () => { const w = world({ ...CAM, actionPress: "Camera Control" }, { camera: true }); w.capture.call = (c => (s, ...a) => s === "valueForKey:" ? 1 : c(s, ...a))(w.capture.call); w.act(); w.wait(1); assert.deepEqual(w.ios.map(e => e[0]), ["down", "up"]); assert.deepEqual(w.sent, []); });
 test("shortcuts: the list is read ahead, not at the press", () => { const w = world({ actionPress: "Run Shortcut", shortcut: "A" }); let reads = 0; const list = cuts(["A"]); Object.defineProperty(w, "shortcuts", { get: () => { reads++; return list; } }); w.wait(1.1); assert.equal(reads, 1); w.act(); w.wait(0.1); assert.equal(reads, 1); assert.deepEqual(w.names(), ["initWithWorkflowIdentifier:", "start"]); w.wait(4); assert.equal(reads, 2); });
+// Camera's intent, with the options `modes` and `lenses`
+const thing = values => ({ call: s => s === "respondsToSelector:" ? true : s in values ? values[s] : assert.fail(s) }), URLV = "camera://configuration?capturemode=video&capturedevice=back";
+function record({ modes = ["photo", "slomo", "video", "spatialVideo"], lenses = ["front", "back", "backUltraWide"], none, opens = true, state } = {}) {
+  const w = world({ actionPress: "Record Video (0.5x)" }, state), type = id => ({ call: (s, a) => s === "respondsToSelector:" ? !!id : id });
+  w.intent = none ? null : thing({ parameters: [thing({ name: "captureMode", valueType: type("CaptureMode") }), thing({ name: "timer", valueType: type(null) }), thing({ name: "device", valueType: type("CaptureDevice") })] });
+  w.enums = [["CaptureMode", modes], ["CaptureDevice", lenses]].map(([identifier, cases]) => thing({ identifier, cases: cases.map(c => thing({ identifier: c })) }));
+  w.wait(1.5); w.before = w.reads; w.act(); w.wait(0.5); if (opens) w.front("com.apple.camera"); w.wait(4); return w;
+}
+const started = w => w.sent.filter(s => s[0] === "record").map(s => s[1]), opened = w => w.names().includes("openURL:options:completionHandler:");
+test("Record: video with the ultra wide camera, prepared before the press", () => { for (const lens of ["backUltraWide", "superWide", "ultra_wide", "0.5x"]) { const w = record({ lenses: ["front", "back", lens] }); assert.deepEqual(started(w), [[["captureMode", "video"], ["device", lens]]], lens); assert.equal(w.before, 1); assert.equal(w.reads, 1); assert(!opened(w)); } });
+test("Record: without a 0.5x option it still records, and the log lists the options", () => { const w = record({ lenses: ["front", "back"] }); assert.deepEqual(started(w), [[["captureMode", "video"]]]); assert(w.logs.some(l => l.includes("device can be front, back. No 0.5x"))); });
+test("Record: never starts a photo: without the video mode or the intent it only opens Camera", () => { for (const o of [{ modes: ["photo", "spatialVideo"] }, { none: true }]) { const w = record(o); assert.deepEqual(started(w), []); assert(opened(w)); } });
+test("Record: opens Camera if the intent did not, but not over the Lock Screen", () => { assert(opened(record({ opens: false }))); assert(!opened(record({ opens: false, state: { uiLocked: true } }))); });
+test("Record: nothing is read when no button records", () => { const w = world({ actionPress: "Lock" }); w.intent = null; w.wait(3); assert.equal(w.reads, undefined); });
 test("lock button unassigned: iOS at once", () => { const w = world({}); assert.equal(w.lock(2), 2); w.wait(1); assert.deepEqual(w.sent, []); });
 test("lock twice runs once", () => { const w = world({ lockDouble: "Screenshot" }); assert.equal(w.lock(2), 0); w.wait(1); assert.deepEqual(w.names(), [SHOT]); });
 test("lock twice set: one press still locks", () => { const w = world({ lockDouble: "Screenshot" }); assert.equal(w.lock(1), 0); w.wait(1); assert.deepEqual(w.names(), ["ios performSinglePressAction"]); });

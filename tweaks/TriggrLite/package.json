@@ -1,7 +1,7 @@
 {
   "id": "com.johndie.triggrlite",
   "name": "Triggr Lite",
-  "version": "1.0.6.4",
+  "version": "1.0.6.5",
   "author": "Jond_ie",
   "section": "System",
   "description": "Assign actions to the Action, lock and volume buttons and Camera Control.",
@@ -39,6 +39,7 @@
     { "kind": "note", "title": "In seconds. If two presses count as two single ones, raise the first. Lower it for less delay: a press waits that long if more presses have an action. If a press counts as a hold, raise the second." },
     { "kind": "note", "title": "The Apple Pay action needs Double-Click Side Button turned on in Settings, Wallet. Camera Control only works if the iPhone has the button or iOS has been set to think so." },
     { "kind": "note", "title": "The AirPods actions work while AirPods or Beats with noise control are the sound output. Adaptive and Off only work if the headphones offer them." },
+    { "kind": "note", "title": "Record Video (0.5x) opens Camera and starts at once. Stop it there, or with a volume button. If the ultra wide camera is not offered, it records with the one Camera chooses." },
     { "key": "app", "title": "Open App", "kind": "text", "default": "com.apple.Preferences" },
     { "key": "app2", "title": "Open App 2", "kind": "text", "default": "" },
     { "key": "app3", "title": "Open App 3", "kind": "text", "default": "" },

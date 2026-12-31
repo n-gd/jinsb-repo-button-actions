@@ -126,6 +126,43 @@ function runShortcut(key) {
   const run = kept[key] = runner.call("alloc").call("initWithWorkflowIdentifier:", shortcuts.get(wanted));
   send(run, "start");
 }
+
+// Records with the Camera app's own "start capture" app intent, which opens Camera and starts at once. Its options are
+// read from iOS, as their names are not public: the video mode, and the ultra wide camera (0.5x) if it is offered.
+const CAMERA = "com.apple.camera", RECORD = "Record Video (0.5x)";
+const make = (name, sel, ...args) => cls(name).call("alloc").call(sel, ...args);
+function readRecording() {
+  if (!["LNMetadataProvider", "LNAction", "LNProperty", "LNValue", "WFLinkActionWorkflowRunnerClient"].every(n => cls(n))) { log("Record: iOS has no app intents here"); return null; }
+  const provider = cls("LNMetadataProvider").new();
+  const intent = send(provider, "actionForBundleIdentifier:andActionIdentifier:error:", CAMERA, "StartCaptureIntent", 0);
+  if (!intent) { log("Record: Camera has no start capture intent. It has:", (send(provider, "actionIdentifiersForBundleIdentifier:error:", CAMERA, 0) || []).join(", ") || "none"); return null; }
+  const enums = send(provider, "enumsForBundleIdentifier:error:", CAMERA, 0) || [], values = [];
+  let video = false;
+  for (const p of send(intent, "parameters") || []) {
+    const name = send(p, "name"), type = send(p, "valueType"), id = has(type, "enumerationIdentifier") ? type.call("enumerationIdentifier") : null;
+    const options = id && enums.find(e => send(e, "identifier") === id);
+    if (!options) continue;                   // the timer
+    const cases = (send(options, "cases") || []).map(c => send(c, "identifier")), lens = /device|lens|camera/i.test(name + id) && !/mode/i.test(name);
+    const pick = lens ? cases.find(c => /ultra|super|0[._]?5/i.test(c)) : cases.find(c => /^video$/i.test(c));
+    log("Record:", name, "can be", cases.join(", ") + ".", pick ? "Using " + pick : lens ? "No 0.5x among them, so Camera chooses" : "None used");
+    if (!pick) continue;
+    if (!lens) video = true;
+    values.push(make("LNProperty", "initWithIdentifier:value:", name, make("LNValue", "initWithValue:valueType:", pick, type)));
+  }
+  if (!video) { log("Record: no video mode"); return null; }              // else it could take a photo
+  return kept.record = make("LNAction", "initWithMetadata:bundleIdentifier:parameters:", intent, CAMERA, values);
+}
+function recordVideo() {
+  const open = () => openURL("camera://configuration?capturemode=video&capturedevice=back");
+  const start = kept.record || readRecording();
+  if (!start) return open();                  // at least Camera, in video mode
+  send(kept.recorder = make("WFLinkActionWorkflowRunnerClient", "initWithLinkAction:bundleIdentifier:runSource:", start, CAMERA, 0), "start");
+  after(2.5, () => {
+    const lockScreen = shared("SBLockScreenManager");
+    if (frontApp === CAMERA || has(lockScreen, "isUILocked") && lockScreen.isUILocked()) return;
+    log("Record: Camera did not open, opening it in video mode"); open();
+  });
+}
 function stepBrightness(step) {
   const c = cls("BrightnessSystemClient"); if (!c) return;
   const level = Math.min(1, Math.max(0, cls("UIScreen").mainScreen().brightness() + step));
@@ -198,6 +235,7 @@ const ACTIONS = {
     send(side && side.buttonActions(), "performDoublePressActions");
   },
   "Camera": () => openApp("com.apple.camera"),
+  "Record Video (0.5x)": recordVideo,
   "Camera Control": () => clickCamera(),
   "Power Off Slider": () => send(shared("SBMainWorkspace"), "presentPowerDownTransientOverlay"),
   "Flashlight": () => {
@@ -260,7 +298,7 @@ const ACTIONS = {
 };
 
 // ---- hooks ----
-const VERSION = "1.0.6.4";
+const VERSION = "1.0.6.5";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 
@@ -494,7 +532,9 @@ onSwitch(on => {
   lockLetGo(); action.cancel(); cameraClicks.cancel(); camera.ours = camera.passed = false;
   previousId++;
 });
-// Reads the list of shortcuts before the first press needs it.
+// Reads what shortcuts and recording need before the first press.
 const usesShortcuts = () => ["shortcut", "shortcut2", "shortcut3"].some(k => plain(pref(k) || ""));
 if (usesShortcuts()) after(1, readShortcuts);
+const triggers = [...keys.up, ...keys.down, "volumeBoth", "lockVolumeUp", "lockVolumeDown", ...["lock", "action", "camera"].flatMap(b => ["Press", "Double", "Triple", "Hold"].map(t => b + t))];
+if (triggers.some(t => actionFor(t) === RECORD)) after(1.2, readRecording);
 log("Triggr Lite", VERSION, "on", device.model, device.system + ":", listening, "hooks in place" + (refused.length ? ", refused: " + refused.join(", ") : ""));
