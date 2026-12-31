@@ -6,8 +6,10 @@ Ideas, fixes and test reports are all welcome, and so is your first pull request
 
 The script is `tweaks/TriggrLite/tweak.js`. Settings are in the `package.json` next to it.
 
-- **Action:** add an entry to `ACTIONS`. It shows up in every menu after a build.
-- **Trigger:** add the hook and a setting. With nothing assigned, the press has to go to iOS as before.
+- **Action:** add an entry to `ACTIONS`, under the `// # Title` where it belongs. It shows up in every menu after a build.
+- **Situation for rules:** add an entry to `WHEN`.
+- **Settings:** jinsb shows them in one list and puts all notes at the end. Use `"kind": "section"` with a `help` text to start a group.
+- **Trigger:** add the hook, a setting and an entry in `BUTTONS`. With nothing assigned, the press has to go to iOS as before.
 
 jinsb scripts can call Objective-C methods, but not C functions, and they can't create blocks. The [jinsb repo](https://github.com/34306/jinsb) documents the API.
 

@@ -2,13 +2,15 @@
 """Builds the jinsb source that phones download from tweaks/ and site/.  build.py [-o folder]  (default: public/)
 
 "options": "ACTIONS" in a package.json becomes "None" plus the keys of `const ACTIONS` in that tweak's tweak.js,
-minus the names in "without".
+minus the names in "without" and with those in "extra" after "None". A line `  // # Title` in the table becomes a heading
+in the menu. jinsb has no sections and puts all notes at the end, so "kind": "section" becomes a row with the title and
+its "help" under it.
 """
 import argparse, hashlib, html, json, pathlib, re, shutil, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
 INDEX = ("id", "name", "version", "author", "description", "section", "only", "app")
-KINDS = {"switch", "slider", "text", "choice", "note"}
+KINDS = {"section", "switch", "slider", "text", "choice", "note"}
 
 
 def dump(value):
@@ -25,13 +27,16 @@ def load(folder):
     version = re.search(r'^const VERSION = "([^"]+)"', script, re.M)
     if version and version[1] != package["version"]:
         sys.exit(f"{folder.name}: tweak.js says {version[1]}, package.json says {package['version']}")
-    for pref in package.get("prefs", []):
-        if pref.get("kind") not in KINDS or (pref["kind"] != "note" and not pref.get("key")):
+    for number, pref in enumerate(package.get("prefs", [])):
+        if pref.get("kind") not in KINDS or (pref["kind"] not in ("note", "section") and not pref.get("key")):
             sys.exit(f"{folder.name}: bad setting {pref}")
         if isinstance(pref.get("options"), str):
             without = pref.pop("without", [])
             table = re.search(r"^const %s = \{\n(.*?)^\};" % pref["options"], script, re.M | re.S)
-            pref["options"] = ["None"] + [a for a in re.findall(r'^  "([^"]+)": ', table[1], re.M) if a not in without]
+            names = [name or "— %s —" % title for name, title in re.findall(r'^  (?:"([^"]+)": |// # (.+)$)', table[1], re.M)]
+            pref["options"] = ["None"] + pref.pop("extra", []) + [a for a in names if a not in without]
+        if pref["kind"] == "section":
+            pref.update(kind="choice", key=f"section{number}", default="·", options=["·"], title="\n".join(filter(None, ["━━  " + pref["title"], pref.pop("help", "")])))
     return package, script
 
 
