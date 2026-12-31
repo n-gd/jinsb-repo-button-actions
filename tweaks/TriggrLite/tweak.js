@@ -43,32 +43,47 @@ function openURL(text) {
 const media = () => shared("SBMediaController");
 const calls = () => shared("TUCallCenter");
 
-// "Previous" only restarts a song that has played for a few seconds. If that happened, a second one goes back. The app
-// decides, so this waits to see the restart: the same song, back at its start. Any other outcome is left alone, such as a
-// podcast app that goes back 15 seconds.
-let previousId = 0;
-function playing() {
+// "Previous" only restarts a song that has played for a few seconds, and the app decides. So this sends it again until
+// the title changes, three times at most. An app that went back 15 seconds instead, such as a podcast app, is left alone.
+let previousId = 0, skippedAt = -9;
+function playing() {                          // { song, at }: at is null if the position is not known
   const m = media(), info = has(m, "_nowPlayingInfo") ? m.call("_nowPlayingInfo") : null;
-  if (!info) return null;
-  const get = key => info["kMRMediaRemoteNowPlayingInfo" + key], stamp = get("Timestamp"), rate = get("PlaybackRate");
-  if (typeof get("ElapsedTime") !== "number") return null;
+  const get = key => info["kMRMediaRemoteNowPlayingInfo" + key];
+  if (!info || typeof get("Title") !== "string") return null;
+  const start = get("ElapsedTime"), stamp = get("Timestamp"), rate = get("PlaybackRate");
   const since = has(stamp, "timeIntervalSinceNow") ? -stamp.call("timeIntervalSinceNow") : 0;
-  return { song: ["UniqueIdentifier", "ContentItemIdentifier", "Title", "Artist", "Album"].map(k => String(get(k))).join("\n"),
-    at: get("ElapsedTime") + since * (typeof rate === "number" ? rate : 1) };
+  // No identifiers: some apps get a new one with every update.
+  return { song: ["Title", "Artist", "Album"].map(k => String(get(k))).join("\n"),
+    at: typeof start === "number" ? start + since * (typeof rate === "number" ? rate : 1) : null };
 }
+function nextTrack() { skippedAt = now(); send(media(), "changeTrack:eventSource:", 1, 0); }
 function previousTrack() {
-  const back = () => send(media(), "changeTrack:eventSource:", -1, 0);
-  const id = ++previousId, before = playing();
-  back();
-  if (!before || before.at < 1) return;
-  let looks = 6;
-  const look = () => {
-    if (id !== previousId) return;
-    const current = playing();
-    if (!current || current.song !== before.song) return;
-    if (current.at < 3 && current.at < before.at - 0.5) back(); else if (--looks > 0) after(0.25, look);
+  const id = ++previousId, atStart = now() - skippedAt < 3, first = playing();
+  const say = (...a) => log("Previous Track:", ...a), place = p => !p ? "no song known" : p.at === null ? "position not known" : "at " + p.at.toFixed(1) + " s";
+  let sends = 0;
+  const back = () => {
+    const before = playing(), m = media();
+    const direct = sends++ > 0 && has(m, "_sendMediaCommand:options:");         // 5: the previous track, in MediaRemote
+    const taken = direct ? m.call("_sendMediaCommand:options:", 5, {}) : send(m, "changeTrack:eventSource:", -1, 0);
+    say(place(before) + ",", "sent", direct ? "command 5" : "changeTrack", "->", String(taken));
+    let looks = 3;
+    const look = () => {
+      if (id !== previousId) return;
+      const current = playing();
+      if (first && current && current.song !== first.song) return say("the song changed");
+      if (sends >= 3) return --looks > 0 ? after(0.3, look) : say("still the same song,", place(current));
+      if (!first || !current) return sends < 2 && !atStart ? back() : undefined;        // nothing to go by but the time since the last skip
+      const known = before && before.at !== null && current.at !== null, moved = known && current.at < before.at - 0.5;
+      if (moved && current.at < 3) return back();                                       // it restarted
+      if (moved && current.at > 3) return say("the app went back within it,", place(current));
+      if (--looks > 0) return after(0.3, look);
+      if (sends === 1 && (known ? before.at < 3 : atStart)) return say("still the same song,", place(current));      // it may only be slow
+      back();
+    };
+    after(0.3, look);
   };
-  after(0.25, look);
+  back();
+  skippedAt = now();
 }
 
 // AirPods and Beats with noise control, while they play the iPhone's sound. Which modes there are depends on the model
@@ -196,7 +211,7 @@ const ACTIONS = {
   "Brightness Up": () => stepBrightness(1 / 16),
   "Brightness Down": () => stepBrightness(-1 / 16),
   "Play or Pause": () => send(shared("SBMediaController"), "togglePlayPauseForEventSource:", 0),
-  "Next Track": () => send(shared("SBMediaController"), "changeTrack:eventSource:", 1, 0),
+  "Next Track": nextTrack,
   "Previous Track": previousTrack,
   "Now Playing App": () => { const app = send(media(), "nowPlayingApplication"); if (app) openApp(app.bundleIdentifier()); },
   "AirPlay Picker": () => { const c = cls("MPMediaControls"); if (c) send(kept.airplay = c.new(), "present"); },
@@ -221,7 +236,7 @@ const ACTIONS = {
 };
 
 // ---- hooks ----
-const VERSION = "1.0.6.1";
+const VERSION = "1.0.6.2";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 

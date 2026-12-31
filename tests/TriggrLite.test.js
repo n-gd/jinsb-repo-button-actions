@@ -16,6 +16,7 @@ function world(prefs, state = {}) {
       if (sel === "captureHardwareButton") return w.capture || null;
       if (sel === "_nowPlayingInfo") return w.player ? w.player.info(t) : null;
       if (sel === "changeTrack:eventSource:" && w.player) w.player.change(a[0], t);
+      if (sel === "_sendMediaCommand:options:" && w.player) { assert.equal(a[0], 5); w.player.change(-1, t); }
       if (sel === "outputDevices") return w.outputs || [];
       if (sel === "processInfo") return obj(sel);
       if (sel === "systemUptime") return t;
@@ -100,16 +101,24 @@ test("volume twice and a sequence together", () => { const p = { volumeUpDouble:
 test("both volume buttons: once, no step, no hold", () => { for (const [a, b] of [["up", "down"], ["down", "up"]]) { const w = world({ volumeBoth: "Screenshot", volumeUpHold: "Lock", volumeDownHold: "Lock" }); assert.equal(w.vol(a, 1), 0); w.wait(0.05); assert.equal(w.vol(b, 1), 0); w.wait(1); assert.equal(w.vol(a, 3) + w.vol(b, 3), 0); w.wait(1); assert.deepEqual(w.names(), [SHOT]); } });
 test("both volume buttons set: each alone still steps, Camera keeps both", () => { const w = world({ volumeBoth: "Screenshot" }); w.press("up"); w.wait(1); w.press("down"); w.wait(1); assert.deepEqual(w.sent, [[STEP, 1 / 16], [STEP, -1 / 16]]); w.front("com.apple.camera"); assert.equal(w.vol("up", 1) + w.vol("down", 1), 2); });
 // A player with songs 0, 1, 2...: "previous" restarts a song after 3 seconds. `lag`: when SpringBoard hears of a change.
-function player(at, { lag = 0.1, back } = {}) {
-  let states = [{ from: 0, song: 5, started: 1000 - at }];
+// `hide`: keys SpringBoard does not get. `deaf`: ignores the first command. `back`: goes back that many seconds instead.
+function player(at, { lag = 0.1, back, hide = [], deaf = 0 } = {}) {
+  let states = [{ from: 0, song: 5, started: 1000 - at }], ids = 0;
   const last = () => states[states.length - 1];
-  return { song: () => last().song, info(t) { const s = states.filter(s => s.from <= t).pop(), P = "kMRMediaRemoteNowPlayingInfo"; return { [P + "Title"]: "song " + s.song, [P + "ElapsedTime"]: 0, [P + "PlaybackRate"]: 1, [P + "Timestamp"]: { call: k => k === "respondsToSelector:" ? true : s.started - t } }; },
-    change(by, t) { const s = last(), pos = t - s.started; states.push(back ? { from: t + lag, song: s.song, started: s.started + back } : { from: t + lag, song: by < 0 && pos > 3 ? s.song : s.song + by, started: t }); } };
+  return { song: () => last().song, info(t) { const s = states.filter(s => s.from <= t).pop(), P = "kMRMediaRemoteNowPlayingInfo";
+      const all = { Title: "song " + s.song, ContentItemIdentifier: "id " + ids++, ElapsedTime: 0, PlaybackRate: 1, Timestamp: { call: k => k === "respondsToSelector:" ? true : s.started - t } };
+      return Object.fromEntries(Object.entries(all).filter(([k]) => !hide.includes(k)).map(([k, v]) => [P + k, v])); },
+    change(by, t) { if (deaf-- > 0) return; const s = last(), pos = t - s.started; states.push(back ? { from: t + lag, song: s.song, started: s.started + back } : { from: t + lag, song: by < 0 && pos > 3 ? s.song : s.song + by, started: t }); } };
 }
-function previous(p) { const w = world({ actionPress: "Previous Track" }); w.player = p; w.act(); w.wait(3); return w.sent.filter(s => s[0] === "changeTrack:eventSource:"); }
-test("Previous Track: from the middle of a song it goes back one, not to its start", () => { for (const lag of [0.1, 0.4, 0.9]) { const p = player(60, { lag }); assert.equal(previous(p).length, 2, lag); assert.equal(p.song(), 4); } });
-test("Previous Track: at the start of a song it goes back one, not two", () => { for (const at of [0, 1.5, 2.5]) { const p = player(at); assert.equal(previous(p).length, 1); assert.equal(p.song(), 4); } });
-test("Previous Track: once if the app goes back 15 seconds, does nothing, or nothing is known", () => { assert.equal(previous(player(60, { back: 15 })).length, 1); const stuck = player(60); stuck.change = () => {}; assert.equal(previous(stuck).length, 1); assert.deepEqual(previous(null), [["changeTrack:eventSource:", -1, 0]]); });
+function previous(p, prefs = {}) { const w = world({ actionPress: "Previous Track", ...prefs }); w.player = p; w.act(); w.wait(5); return { n: w.sent.filter(s => /^(changeTrack|_sendMediaCommand)/.test(s[0])).length, logs: w.logs.filter(l => l.startsWith("Previous Track:")), w }; }
+test("Previous Track: from the middle of a song it goes back one, not to its start", () => { for (const lag of [0.05, 0.2, 0.5, 0.8]) { const p = player(60, { lag }); assert.equal(previous(p).n, 2, "lag " + lag); assert.equal(p.song(), 4); } });
+test("Previous Track: at the start of a song it goes back one, not two", () => { for (const at of [0, 1.5, 2.5]) for (const lag of [0.1, 1.5]) { const p = player(at, { lag }); assert.equal(previous(p).n, 1); assert.equal(p.song(), 4); } });
+test("Previous Track: works when SpringBoard has the title but not the position", () => { const p = player(60, { hide: ["ElapsedTime"] }); previous(p); assert.equal(p.song(), 4); });
+test("Previous Track: works when SpringBoard knows no song", () => { const p = player(60, { hide: ["Title"] }); assert.equal(previous(p).n, 2); assert.equal(p.song(), 4); });
+test("Previous Track: right after a skip, with nothing known, it goes back one, not two", () => { for (const hide of [["Title"], ["ElapsedTime"]]) { const w = world({ actionPress: "Previous Track", volumeUp: "Next Track" }), p = w.player = player(60, { hide }); w.press("up"); w.wait(1); assert.equal(p.song(), 6); w.act(); w.wait(5); assert.equal(p.song(), 5); } });
+test("Previous Track: if changeTrack does nothing, the direct command does it", () => { const p = player(60, { deaf: 1 }), r = previous(p); assert.equal(r.n, 3); assert.equal(p.song(), 4); assert(r.logs.some(l => l.includes("command 5"))); });
+test("Previous Track: once if the app goes back 15 seconds, and it gives up after three", () => { assert.equal(previous(player(60, { back: 15 })).n, 1); const r = previous(player(60, { deaf: 99 })); assert.equal(r.n, 3); assert(r.logs.some(l => l.includes("still the same song"))); });
+test("Previous Track: the log says what happened, but not which song", () => { const { logs } = previous(player(60)); assert(logs[0].includes("at 60")); assert(logs.some(l => l.includes("the song changed"))); assert(!logs.join().includes("song 5")); });
 const M = "AVOutputDeviceBluetoothListeningMode", N = M + "Normal", T = M + "AudioTransparency", C = M + "ActiveNoiseCancellation", A = M + "Automatic";
 function pods(action, now, modes = [N, T, A, C]) {
   const w = world({ actionPress: action }), set = [];
