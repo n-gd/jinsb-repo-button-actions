@@ -106,12 +106,12 @@
   {
    "id": "com.johndie.triggrlite",
    "name": "Triggr Lite",
-   "version": "1.0.6.7",
+   "version": "1.0.6.8",
    "author": "Jond_ie",
    "description": "Assign actions to the Action, lock and volume buttons and Camera Control.",
    "section": "System",
-   "file": "packages/com.johndie.triggrlite-1.0.6.7.json",
-   "sha256": "4afd0d2aabede10011c895397cbdac3f321a3fd3c4c245df18a6f048c475b77d",
+   "file": "packages/com.johndie.triggrlite-1.0.6.8.json",
+   "sha256": "7624dbdcfaba5e7d558f2120019732b611205512e58e8a0e0c238c56d39684c2",
    "icon": "icons/com.johndie.triggrlite.png"
   },
   {
