@@ -1,0 +1,129 @@
+{
+ "name": "Jond_ie (unofficial copy by n-gd)",
+ "description": "Jond_ie's tweaks for jinsb, with more Triggr Lite buttons and actions. Not tested yet.",
+ "icon": "icon.png",
+ "packages": [
+  {
+   "id": "com.johndie.appdata",
+   "name": "AppData",
+   "version": "1.1.1",
+   "author": "Jond_ie",
+   "description": "Hold an app icon, or swipe up on it, to see its version and folders, copy the bundle ID, change the badge, clear caches, or open its settings or App Store page. After AppData by Fouad Raheb.",
+   "section": "Home Screen",
+   "file": "packages/com.johndie.appdata-1.1.1.json",
+   "sha256": "7656965faa2402db5122e7d3062fec5f815a84ab6cd2807291798003ac5ec7fc",
+   "icon": "icons/com.johndie.appdata.png"
+  },
+  {
+   "id": "com.johndie.bounceit",
+   "name": "Bounce It!",
+   "version": "1.0.1",
+   "author": "Jake James, Jond_ie",
+   "description": "Apps bounce as they open and close.",
+   "section": "Home Screen",
+   "file": "packages/com.johndie.bounceit-1.0.1.json",
+   "sha256": "46c1f95ce60e906cb5d9ea15d48259a2b9b4936656d236f7e1e01b2b92807abb",
+   "icon": "icons/com.johndie.bounceit.png"
+  },
+  {
+   "id": "com.johndie.cleanlock",
+   "name": "CleanLock",
+   "version": "1.0.1",
+   "author": "Jond_ie",
+   "description": "Hides the flashlight and camera buttons on the Lock Screen.",
+   "section": "Lock Screen",
+   "file": "packages/com.johndie.cleanlock-1.0.1.json",
+   "sha256": "f72ed2dabc15539eb7bffe0b324a1d2a24b5040b44f388c9c607626407af12bf",
+   "icon": "icons/com.johndie.cleanlock.png"
+  },
+  {
+   "id": "com.johndie.faceskip",
+   "name": "FaceSkip",
+   "version": "1.0.0",
+   "author": "Jond_ie",
+   "description": "Face ID opens the phone without a swipe.",
+   "section": "Lock Screen",
+   "file": "packages/com.johndie.faceskip-1.0.0.json",
+   "sha256": "e903ada56848b8c6b912603c8f86968797efdc965f16a3cb3b2e577e9466c75e",
+   "icon": "icons/com.johndie.faceskip.png"
+  },
+  {
+   "id": "com.johndie.floatingdock",
+   "name": "Floating Dock",
+   "version": "1.1.0",
+   "author": "Jond_ie",
+   "description": "More apps in the Home Screen dock, with your recent apps and the App Library next to them. After FloatingDockXVI by nahtedetihw.",
+   "section": "Home Screen",
+   "file": "packages/com.johndie.floatingdock-1.1.0.json",
+   "sha256": "ed49c64b490736e0e527b57d9a2eebd1dc0a94078abce56543bbf6b20a980038",
+   "icon": "icons/com.johndie.floatingdock.png"
+  },
+  {
+   "id": "com.johndie.nocameraswipe",
+   "name": "No Camera Swipe",
+   "version": "1.0.0",
+   "author": "Jond_ie",
+   "description": "Swiping on the Lock Screen no longer opens the camera. The camera button still works.",
+   "section": "Lock Screen",
+   "file": "packages/com.johndie.nocameraswipe-1.0.0.json",
+   "sha256": "f66aab1038d7bd58c686fe7f88163460415f10f0bef0c4b08fdc60c814e37c89",
+   "icon": "icons/com.johndie.nocameraswipe.png"
+  },
+  {
+   "id": "com.johndie.nodockbackground",
+   "name": "No Dock Background",
+   "version": "1.0.0",
+   "author": "Jond_ie",
+   "description": "Removes the glass behind the dock. The icons stay where they are.",
+   "section": "Home Screen",
+   "file": "packages/com.johndie.nodockbackground-1.0.0.json",
+   "sha256": "3d6e81c12aa4a2369775e58f6ec9e9a9e78cc439a04e8f96ec6a39d7ae1b020b",
+   "icon": "icons/com.johndie.nodockbackground.png"
+  },
+  {
+   "id": "com.johndie.nohomebar",
+   "name": "No Home Bar",
+   "version": "1.1.0",
+   "author": "Jond_ie",
+   "description": "Hides the home indicator, on the Lock Screen too. The swipe up gesture still works.",
+   "section": "Home Screen",
+   "file": "packages/com.johndie.nohomebar-1.1.0.json",
+   "sha256": "50c238a22f433d78747d7d9665b27acfb0e891bfbbcdcfb3497774ccbd58f8f0",
+   "icon": "icons/com.johndie.nohomebar.png"
+  },
+  {
+   "id": "com.johndie.pulloverpro",
+   "name": "PullOver Pro",
+   "version": "1.0.8",
+   "author": "c1d3r, Jond_ie",
+   "description": "Pull an app over the one you are using, from a handle at the edge of the screen.",
+   "section": "System",
+   "only": "bar",
+   "file": "packages/com.johndie.pulloverpro-1.0.8.json",
+   "sha256": "7a13c7294d37d9960635f9b6d06e376e2c5c7ca80961bf7b03f6bb6e26e4e893",
+   "icon": "icons/com.johndie.pulloverpro.png"
+  },
+  {
+   "id": "com.johndie.triggrlite",
+   "name": "Triggr Lite",
+   "version": "1.0.6.1",
+   "author": "Jond_ie",
+   "description": "Assign actions to the Action, lock and volume buttons.",
+   "section": "System",
+   "file": "packages/com.johndie.triggrlite-1.0.6.1.json",
+   "sha256": "2e639bb3a4b56c9caa7e28a807b8648ada36d50eb564424d6a16f3f46e5f2258",
+   "icon": "icons/com.johndie.triggrlite.png"
+  },
+  {
+   "id": "com.johndie.dotbadges",
+   "name": "dotto+",
+   "version": "1.2.0",
+   "author": "Jond_ie",
+   "description": "Notification dots instead of badges, in the color of each app's icon. Original by ConorTheDev and Mirac.",
+   "section": "Home Screen",
+   "file": "packages/com.johndie.dotbadges-1.2.0.json",
+   "sha256": "cccf6cdaf1a4607cf82d543e333f1353e463befb82a5d89781188ca6c679fe6b",
+   "icon": "icons/com.johndie.dotbadges.png"
+  }
+ ]
+}
