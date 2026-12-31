@@ -1,5 +1,7 @@
 # Tweaks for jinsb
 
+> An unofficial copy of [Jond-ie/jinsb-repo](https://github.com/Jond-ie/jinsb-repo) with changes to Triggr Lite: Previous Track, more triggers and AirPods actions. They are not tested on a phone yet. Everything else is Jond_ie's work, and "I" below is Jond_ie. Please report problems with this copy here, not there.
+
 Script tweaks for [jinsb](https://github.com/34306/jinsb) by 34306, which runs tweaks in SpringBoard on iOS 27.0 to 27.2.1.
 
 Everything here is open source, and [pull requests are welcome](#contributing).
@@ -9,7 +11,7 @@ Everything here is open source, and [pull requests are welcome](#contributing).
 In jinsb, open Sources and add:
 
 ```
-https://jond-ie.github.io/jinsb-repo
+https://n-gd.github.io/jinsb-repo-button-actions
 ```
 
 After updating a tweak, close jinsb in the app switcher, open it and tap Inject. Until then the old version keeps running.
