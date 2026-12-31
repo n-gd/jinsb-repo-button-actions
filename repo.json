@@ -115,6 +115,16 @@
    "icon": "icons/com.johndie.triggrlite.png"
   },
   {
+   "id": "com.ngd.vibrationprobe",
+   "name": "Vibration Probe",
+   "version": "0.1",
+   "author": "n-gd",
+   "description": "Only reads and logs how iOS stores the Vibration setting. Remove it after the test.",
+   "section": "Tests",
+   "file": "packages/com.ngd.vibrationprobe-0.1.json",
+   "sha256": "6ec94e6d2b408e5d8dec96d6b023eec3c29b21de5d40646587da94f015190e83"
+  },
+  {
    "id": "com.johndie.dotbadges",
    "name": "dotto+",
    "version": "1.2.0",
