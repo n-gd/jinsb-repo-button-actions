@@ -169,8 +169,8 @@ test("Camera Control: the action from another button reaches iOS", () => { const
 test("shortcuts: the list is read ahead, not at the press", () => { const w = world({ actionPress: "Run Shortcut", shortcut: "A" }); let reads = 0; const list = cuts(["A"]); Object.defineProperty(w, "shortcuts", { get: () => { reads++; return list; } }); w.wait(1.1); assert.equal(reads, 1); w.act(); w.wait(0.1); assert.equal(reads, 1); assert.deepEqual(w.names(), ["initWithWorkflowIdentifier:", "start"]); w.wait(4); assert.equal(reads, 2); });
 // Camera's intent, with the options `modes` and `lenses`
 const thing = values => ({ call: s => s === "respondsToSelector:" ? true : s in values ? values[s] : assert.fail(s) }), URLV = "camera://configuration?capturemode=video&capturedevice=back";
-function record({ modes = ["photo", "slomo", "video", "spatialVideo"], lenses = ["front", "back", "backUltraWide"], none, opens = true, state } = {}) {
-  const w = world({ actionPress: "Record Video (0.5x)" }, state), type = id => ({ call: (s, a) => s === "respondsToSelector:" ? !!id : id });
+function record({ modes = ["photo", "slomo", "video", "spatialVideo"], lenses = ["front", "back", "backUltraWide"], none, opens = true, state, action = "Record Video (0.5x)" } = {}) {
+  const w = world({ actionPress: action }, state), type = id => ({ call: (s, a) => s === "respondsToSelector:" ? !!id : id });
   w.intent = none ? null : thing({ parameters: [thing({ name: "captureMode", valueType: type("CaptureMode") }), thing({ name: "timer", valueType: type(null) }), thing({ name: "device", valueType: type("CaptureDevice") })] });
   w.enums = [["CaptureMode", modes], ["CaptureDevice", lenses]].map(([identifier, cases]) => thing({ identifier, cases: cases.map(c => thing({ identifier: c })) }));
   w.wait(1.5); w.before = w.reads; w.act(); w.wait(0.5); if (opens) w.front("com.apple.camera"); w.wait(4); return w;
@@ -180,6 +180,10 @@ test("Record: video with the ultra wide camera, prepared before the press", () =
 test("Record: without a 0.5x option it still records, and the log lists the options", () => { const w = record({ lenses: ["front", "back"] }); assert.deepEqual(started(w), [[["captureMode", "video"]]]); assert(w.logs.some(l => l.includes("device can be front, back. No 0.5x"))); });
 test("Record: never starts a photo: without the video mode or the intent it only opens Camera", () => { for (const o of [{ modes: ["photo", "spatialVideo"] }, { none: true }]) { const w = record(o); assert.deepEqual(started(w), []); assert(opened(w)); } });
 test("Record: opens Camera if the intent did not, but not over the Lock Screen", () => { assert(opened(record({ opens: false }))); assert(!opened(record({ opens: false, state: { uiLocked: true } }))); });
+const PHOTO = "Take Photo (0.5x)";
+test("Photo: a photo with the ultra wide camera, prepared before the press", () => { const w = record({ action: PHOTO }); assert.deepEqual(started(w), [[["captureMode", "photo"], ["device", "backUltraWide"]]]); assert.equal(w.before, 1); assert.equal(w.reads, 1); assert(w.logs.some(l => l.startsWith("Photo: device can be"))); assert(!opened(w)); });
+test("Photo: never starts a video, and opens Camera in photo mode instead", () => { const w = record({ action: PHOTO, modes: ["video", "spatialPhoto"] }); assert.deepEqual(started(w), []); assert(opened(w)); });
+test("Photo and Record on two buttons do not mix", () => { const w = record({ action: PHOTO }); const both = world({ actionPress: PHOTO, volumeUp: "Record Video (0.5x)" }); both.intent = w.intent; both.enums = w.enums; both.wait(1.5); both.act(); both.front("com.apple.camera"); both.wait(1); both.front(null); both.press("up"); both.front("com.apple.camera"); both.wait(1); assert.deepEqual(started(both).map(v => v[0][1]), ["photo", "video"]); });
 test("Record: nothing is read when no button records", () => { const w = world({ actionPress: "Lock" }); w.intent = null; w.wait(3); assert.equal(w.reads, undefined); });
 test("lock button unassigned: iOS at once", () => { const w = world({}); assert.equal(w.lock(2), 2); w.wait(1); assert.deepEqual(w.sent, []); });
 test("lock twice runs once", () => { const w = world({ lockDouble: "Screenshot" }); assert.equal(w.lock(2), 0); w.wait(1); assert.deepEqual(w.names(), [SHOT]); });
