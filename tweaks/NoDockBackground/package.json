@@ -1,0 +1,8 @@
+{
+  "id": "com.johndie.nodockbackground",
+  "name": "No Dock Background",
+  "version": "1.0.0",
+  "author": "Jond_ie",
+  "section": "Home Screen",
+  "description": "Removes the glass behind the dock. The icons stay where they are."
+}

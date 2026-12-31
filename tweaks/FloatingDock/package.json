@@ -1,0 +1,14 @@
+{
+  "id": "com.johndie.floatingdock",
+  "name": "Floating Dock",
+  "version": "1.1.0",
+  "author": "Jond_ie",
+  "section": "Home Screen",
+  "description": "More apps in the Home Screen dock, with your recent apps and the App Library next to them. After FloatingDockXVI by nahtedetihw.",
+  "prefs": [
+    { "key": "icons", "title": "Most Apps in the Dock", "kind": "slider", "default": 5, "min": 4, "max": 6, "step": 1 },
+    { "key": "recents", "title": "Recent Apps", "kind": "slider", "default": 2, "min": 0, "max": 3, "step": 1 },
+    { "key": "library", "title": "App Library", "kind": "switch", "default": true },
+    { "key": "divider", "title": "Divider", "kind": "switch", "default": true }
+  ]
+}

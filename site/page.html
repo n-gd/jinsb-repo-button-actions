@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jond_ie · Tweaks for jinsb</title>
+<meta name="description" content="Tweaks for jinsb on iOS 27.0 to 27.2.1: Triggr Lite, PullOver Pro, FaceSkip, Bounce It!, No Home Bar, CleanLock, dotto+, Floating Dock, No Dock Background, No Camera Swipe and AppData">
+<meta property="og:title" content="Jond_ie · Tweaks for jinsb">
+<meta property="og:image" content="https://jond-ie.github.io/jinsb-repo/icon.png">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Tweaks for jinsb</h1>
+  <p>For iOS 27.0 to 27.2.1. In <a href="https://github.com/34306/jinsb">jinsb</a>, open Sources and add:</p>
+  <div class="add"><code id="url">https://jond-ie.github.io/jinsb-repo</code><button id="copy" type="button" hidden>Copy</button></div>
+  <ul>
+    <!-- tweaks -->
+  </ul>
+  <div class="more">
+    <p>After an update, close jinsb in the app switcher, open it and tap Inject.</p>
+    <p>All of it is <a href="https://github.com/Jond-ie/jinsb-repo">open source</a>. If you want to add something to Triggr Lite, <a href="https://github.com/Jond-ie/jinsb-repo/blob/main/CONTRIBUTING.md">send a pull request</a>.</p>
+    <p>Found a bug? <a href="https://github.com/Jond-ie/jinsb-repo/issues/new/choose">Open an issue</a>. For questions, <a href="https://x.com/Jond_ie">DM me on X</a>.</p>
+  </div>
+</main>
+<footer><a href="https://jond-ie.github.io/repo/">Jailbreak tweaks</a><a href="https://discord.gg/PGwp7q2xW2">Discord (request to join)</a></footer>
+<script>
+  const button = document.getElementById("copy"), url = document.getElementById("url").textContent;
+  if (navigator.clipboard) {
+    button.hidden = false;
+    button.onclick = () => navigator.clipboard.writeText(url).then(() => { button.textContent = "Copied"; setTimeout(() => { button.textContent = "Copy"; }, 1500); });
+  }
+</script>
+</body>
+</html>

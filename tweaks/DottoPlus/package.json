@@ -1,0 +1,12 @@
+{
+  "id": "com.johndie.dotbadges",
+  "name": "dotto+",
+  "version": "1.2.0",
+  "author": "Jond_ie",
+  "section": "Home Screen",
+  "description": "Notification dots instead of badges, in the color of each app's icon. Original by ConorTheDev and Mirac.",
+  "prefs": [
+    { "key": "colour", "title": "Color", "kind": "choice", "default": "Adaptive", "options": ["Adaptive", "Red", "Orange", "Yellow", "Green", "Teal", "Blue", "Purple", "Pink", "White"] },
+    { "key": "size", "title": "Size", "kind": "slider", "default": 12, "min": 6, "max": 20, "step": 1 }
+  ]
+}

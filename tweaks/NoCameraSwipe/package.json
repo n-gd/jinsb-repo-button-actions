@@ -1,0 +1,8 @@
+{
+  "id": "com.johndie.nocameraswipe",
+  "name": "No Camera Swipe",
+  "version": "1.0.0",
+  "author": "Jond_ie",
+  "section": "Lock Screen",
+  "description": "Swiping on the Lock Screen no longer opens the camera. The camera button still works."
+}

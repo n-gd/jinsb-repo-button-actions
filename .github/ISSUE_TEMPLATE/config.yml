@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question
+    url: https://x.com/Jond_ie
+    about: DM me on X.
+  - name: Problem with jinsb itself
+    url: https://github.com/34306/jinsb/issues
+    about: Injecting, sources or the app.

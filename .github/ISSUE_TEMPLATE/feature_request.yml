@@ -1,0 +1,15 @@
+name: Feature request
+description: A new action or trigger, or an idea for one of the tweaks
+labels: [feature]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What you want and what you'd use it for }
+    validations: { required: true }
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help
+      options:
+        - label: I can write it
+        - label: I can test it on my iPhone

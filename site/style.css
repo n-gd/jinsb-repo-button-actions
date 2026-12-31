@@ -1,0 +1,23 @@
+@font-face { font-family: "Schibsted Grotesk"; font-weight: 400 900; font-display: swap; src: url("fonts/schibsted-grotesk.woff2") format("woff2"); }
+:root { color-scheme: light dark; --paper: #fff; --ink: #111113; --muted: #55565c; --line: #e3e3e6; }
+@media (prefers-color-scheme: dark) { :root { --paper: #0c0c0d; --ink: #ececee; --muted: #a3a4aa; --line: #26262a; } }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--paper); color: var(--ink); font: 17px/1.5 -apple-system, system-ui, sans-serif; max-width: 38rem; margin: 0 auto; padding: clamp(2.5rem, 9vw, 5rem) 1.25rem 3rem; -webkit-text-size-adjust: 100%; }
+a { color: inherit; text-decoration-color: var(--muted); text-underline-offset: .2em; }
+h1, h2 { font-family: "Schibsted Grotesk", -apple-system, sans-serif; letter-spacing: -.02em; }
+h1 { font-size: 2.1rem; line-height: 1.15; }
+h2 { font-size: 1.1rem; }
+p { color: var(--muted); }
+h1 + p { margin: .5rem 0 1.5rem; }
+.add { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.add code { flex: 1; padding: .85rem 0 .85rem 1rem; font: clamp(.62rem, 2.9vw, .92rem)/1.6 ui-monospace, Menlo, monospace; user-select: all; -webkit-user-select: all; }
+.add button { border: 0; background: none; color: inherit; font: 600 .95rem -apple-system, system-ui, sans-serif; padding: 0 1rem; cursor: pointer; }
+ul { list-style: none; margin: 2.2rem 0; }
+li { display: flex; gap: 1rem; align-items: center; padding: 1rem 0; border-top: 1px solid var(--line); }
+li:last-child { border-bottom: 1px solid var(--line); }
+li img { width: 52px; height: 52px; border-radius: 12px; flex: none; }
+h2 a { text-decoration: none; }
+h2 a:hover { text-decoration: underline; }
+.more p + p { margin-top: .8rem; }
+.more a { color: var(--ink); }
+footer { margin-top: 2.5rem; color: var(--muted); font-size: .92rem; display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }

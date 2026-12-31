@@ -1,0 +1,12 @@
+{
+  "id": "com.johndie.appdata",
+  "name": "AppData",
+  "version": "1.1.1",
+  "author": "Jond_ie",
+  "section": "Home Screen",
+  "description": "Hold an app icon, or swipe up on it, to see its version and folders, copy the bundle ID, change the badge, clear caches, or open its settings or App Store page. After AppData by Fouad Raheb.",
+  "prefs": [
+    { "key": "swipe", "title": "Swipe Up on an Icon", "kind": "switch", "default": true },
+    { "key": "menu", "title": "Show in the Icon's Menu", "kind": "switch", "default": true }
+  ]
+}

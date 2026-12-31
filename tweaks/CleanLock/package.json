@@ -1,0 +1,8 @@
+{
+  "id": "com.johndie.cleanlock",
+  "name": "CleanLock",
+  "version": "1.0.1",
+  "author": "Jond_ie",
+  "section": "Lock Screen",
+  "description": "Hides the flashlight and camera buttons on the Lock Screen."
+}
