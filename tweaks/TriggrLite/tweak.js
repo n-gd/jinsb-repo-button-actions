@@ -43,47 +43,24 @@ function openURL(text) {
 const media = () => shared("SBMediaController");
 const calls = () => shared("TUCallCenter");
 
-// "Previous" only restarts a song that has played for a few seconds, and the app decides. So this sends it again until
-// the title changes, three times at most. An app that went back 15 seconds instead, such as a podcast app, is left alone.
-let previousId = 0, skippedAt = -9;
-function playing() {                          // { song, at }: at is null if the position is not known
-  const m = media(), info = has(m, "_nowPlayingInfo") ? m.call("_nowPlayingInfo") : null;
-  const get = key => info["kMRMediaRemoteNowPlayingInfo" + key];
-  if (!info || typeof get("Title") !== "string") return null;
-  const start = get("ElapsedTime"), stamp = get("Timestamp"), rate = get("PlaybackRate");
-  const since = has(stamp, "timeIntervalSinceNow") ? -stamp.call("timeIntervalSinceNow") : 0;
-  // No identifiers: some apps get a new one with every update.
-  return { song: ["Title", "Artist", "Album"].map(k => String(get(k))).join("\n"),
-    at: typeof start === "number" ? start + since * (typeof rate === "number" ? rate : 1) : null };
+// MediaRemote's commands. SBMediaController's changeTrack: refuses to go back on iOS 27.
+// Players only restart a song that has played for a few seconds, and SpringBoard does not know the position. So the
+// song goes back to its start first, and "previous" then always means the song before. Right after a skip it is there.
+const NEXT = 4, PREVIOUS = 5, SEEK = 24;
+let skippedAt = -9;
+function mediaCommand(command, options) {     // false: not sent
+  const m = media();
+  return has(m, "_sendMediaCommand:options:") && m.call("_sendMediaCommand:options:", command, options || {}) !== false;
 }
-function nextTrack() { skippedAt = now(); send(media(), "changeTrack:eventSource:", 1, 0); }
-function previousTrack() {
-  const id = ++previousId, atStart = now() - skippedAt < 3, first = playing();
-  const say = (...a) => log("Previous Track:", ...a), place = p => !p ? "no song known" : p.at === null ? "position not known" : "at " + p.at.toFixed(1) + " s";
-  let sends = 0;
-  const back = () => {
-    const before = playing(), m = media();
-    const direct = sends++ > 0 && has(m, "_sendMediaCommand:options:");         // 5: the previous track, in MediaRemote
-    const taken = direct ? m.call("_sendMediaCommand:options:", 5, {}) : send(m, "changeTrack:eventSource:", -1, 0);
-    say(place(before) + ",", "sent", direct ? "command 5" : "changeTrack", "->", String(taken));
-    let looks = 8;
-    const look = () => {
-      if (id !== previousId) return;
-      const current = playing();
-      if (first && current && current.song !== first.song) return say("the song changed");
-      if (sends >= 3) return --looks > 0 ? after(0.12, look) : say("still the same song,", place(current));
-      if (!first || !current) return sends < 2 && !atStart ? back() : undefined;        // nothing to go by but the time since the last skip
-      const known = before && before.at !== null && current.at !== null, moved = known && current.at < before.at - 0.5;
-      if (moved && current.at < 3) return back();                                       // it restarted
-      if (moved && current.at > 3) return say("the app went back within it,", place(current));
-      if (--looks > 0) return after(0.12, look);
-      if (sends === 1 && (known ? before.at < 3 : atStart)) return say("still the same song,", place(current));      // it may only be slow
-      back();
-    };
-    after(0.12, look);
-  };
-  back();
+function nextTrack() {
   skippedAt = now();
+  if (!mediaCommand(NEXT)) { log("Next Track: refused, trying changeTrack"); send(media(), "changeTrack:eventSource:", 1, 0); }
+}
+function previousTrack() {
+  const back = how => { skippedAt = now(); const sent = mediaCommand(PREVIOUS); log("Previous Track:", how + ",", sent ? "sent" : "refused by iOS"); };
+  if (now() - skippedAt < 2) return back("right after a skip");
+  const sought = mediaCommand(SEEK, { kMRMediaRemoteOptionPlaybackPosition: 0 });
+  after(0.25, () => back(sought ? "from the start of the song" : "the app cannot go to the start"));
 }
 
 // AirPods and Beats with noise control, while they play the iPhone's sound. Which modes there are depends on the model
@@ -298,7 +275,7 @@ const ACTIONS = {
 };
 
 // ---- hooks ----
-const VERSION = "1.0.6.5";
+const VERSION = "1.0.6.6";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 
@@ -530,7 +507,6 @@ onSwitch(on => {
   waiting = null;
   for (const b of [button.up, button.down]) { b.ours = false; b.hold = 0; }
   lockLetGo(); action.cancel(); cameraClicks.cancel(); camera.ours = camera.passed = false;
-  previousId++;
 });
 // Reads what shortcuts and recording need before the first press.
 const usesShortcuts = () => ["shortcut", "shortcut2", "shortcut3"].some(k => plain(pref(k) || ""));

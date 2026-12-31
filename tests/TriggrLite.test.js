@@ -14,9 +14,8 @@ function world(prefs, state = {}) {
       const n = (sel.match(/:/g) || []).length; assert.strictEqual(a.length, n, sel + " argument count");
       const get = { incomingCallExists: values.ringing, level: values.level, isUserLocked: values.locked, isPresented: values.presented, isButtonDown: values.lockDown, screenIsOn: !values.dark, hasConsumersForLockButtonDoublePressUp: !!values.pay, brightness: 0.5, count: 0, wiFiEnabled: true, enabled: true, isInAirplaneMode: false, getPowerMode: 0, userInterfaceStyle: 2, incomingCall: values.ringing ? obj('call') : null, bundleIdentifier: 'p.p', recentAppLayouts: [obj('layout')], allItems: ['a.a', 'b.b', 'p.p', 'q.q'].map(id => ({ call: s => s === 'respondsToSelector:' ? true : id })), _loadFlashlightLevel: 3 };
       if (sel === "captureHardwareButton") return w.capture || null;
-      if (sel === "_nowPlayingInfo") return w.player ? w.player.info(t) : null;
-      if (sel === "changeTrack:eventSource:" && w.player) w.player.change(a[0], t);
-      if (sel === "_sendMediaCommand:options:" && w.player) { assert.equal(a[0], 5); w.player.change(-1, t); }
+      if (sel === "changeTrack:eventSource:") { sent.push([sel, ...a]); if (a[0] < 0) return false; if (w.player) w.player.skip(1, t); return true; }     // iOS 27 refuses to go back
+      if (sel === "_sendMediaCommand:options:") { sent.push([sel, ...a]); return w.player ? w.player.command(a[0], a[1], t) : true; }
       if (sel === "outputDevices") return w.outputs || [];
       if (sel === "accessibilityWorkflowsWithError:") { const list = w.shortcuts; return list === undefined ? [] : list; }
       if (sel === "initWithWorkflowIdentifier:") sent.push([sel, ...a]);
@@ -113,25 +112,22 @@ test("volume twice set: one press steps once, two slow ones step twice", () => {
 test("volume twice and a sequence together", () => { const p = { volumeUpDouble: "Screenshot", volumeUpDown: "Lock" }; let w = world(p); w.press("up"); w.wait(0.1); w.press("down"); w.wait(1); assert.deepEqual(w.names(), [LOCK]); w = world(p); w.press("up"); w.wait(0.1); w.press("up"); w.wait(1); assert.deepEqual(w.names(), [SHOT]); });
 test("both volume buttons: once, no step, no hold", () => { for (const [a, b] of [["up", "down"], ["down", "up"]]) { const w = world({ volumeBoth: "Screenshot", volumeUpHold: "Lock", volumeDownHold: "Lock" }); assert.equal(w.vol(a, 1), 0); w.wait(0.05); assert.equal(w.vol(b, 1), 0); w.wait(1); assert.equal(w.vol(a, 3) + w.vol(b, 3), 0); w.wait(1); assert.deepEqual(w.names(), [SHOT]); } });
 test("both volume buttons set: each alone still steps, Camera keeps both", () => { const w = world({ volumeBoth: "Screenshot" }); w.press("up"); w.wait(1); w.press("down"); w.wait(1); assert.deepEqual(w.sent, [[STEP, 1 / 16], [STEP, -1 / 16]]); w.front("com.apple.camera"); assert.equal(w.vol("up", 1) + w.vol("down", 1), 2); });
-// A player with songs 0, 1, 2...: "previous" restarts a song after 3 seconds. `lag`: when SpringBoard hears of a change.
-// `hide`: keys SpringBoard does not get. `deaf`: ignores the first command. `back`: goes back that many seconds instead.
-function player(at, { lag = 0.1, back, hide = [], deaf = 0 } = {}) {
-  let states = [{ from: 0, song: 5, started: 1000 - at }], ids = 0;
-  const last = () => states[states.length - 1];
-  return { song: () => last().song, info(t) { const s = states.filter(s => s.from <= t).pop(), P = "kMRMediaRemoteNowPlayingInfo";
-      const all = { Title: "song " + s.song, ContentItemIdentifier: "id " + ids++, ElapsedTime: 0, PlaybackRate: 1, Timestamp: { call: k => k === "respondsToSelector:" ? true : s.started - t } };
-      return Object.fromEntries(Object.entries(all).filter(([k]) => !hide.includes(k)).map(([k, v]) => [P + k, v])); },
-    change(by, t) { if (deaf-- > 0) return; const s = last(), pos = t - s.started; states.push(back ? { from: t + lag, song: s.song, started: s.started + back } : { from: t + lag, song: by < 0 && pos > 3 ? s.song : s.song + by, started: t }); } };
+// A player with songs 0, 1, 2...: "previous" restarts a song after 3 seconds. `seeks`: it can go to a position.
+function player(at, { seeks = true, deaf = [] } = {}) {
+  let song = 5, started = 1000 - at;
+  return { song: () => song, skip(by, t) { song += by; started = t; },
+    command(n, options, t) {
+      if (deaf.includes(n)) return false;
+      if (n === 24) { assert.deepEqual(options, { kMRMediaRemoteOptionPlaybackPosition: 0 }); if (!seeks) return false; started = t; } else if (n === 4) this.skip(1, t); else if (n === 5) this.skip(t - started > 3 ? 0 : -1, t); else assert.fail("command " + n);
+      return true;
+    } };
 }
-function previous(p, prefs = {}) { const w = world({ actionPress: "Previous Track", ...prefs }); w.player = p; w.act(); w.wait(5); return { n: w.sent.filter(s => /^(changeTrack|_sendMediaCommand)/.test(s[0])).length, logs: w.logs.filter(l => l.startsWith("Previous Track:")), w }; }
-test("Previous Track: from the middle of a song it goes back one, not to its start", () => { for (const lag of [0.05, 0.2, 0.5, 0.8]) { const p = player(60, { lag }); assert.equal(previous(p).n, 2, "lag " + lag); assert.equal(p.song(), 4); } });
-test("Previous Track: at the start of a song it goes back one, not two", () => { for (const at of [0, 1.5, 2.5]) for (const lag of [0.1, 1.5]) { const p = player(at, { lag }); assert.equal(previous(p).n, 1); assert.equal(p.song(), 4); } });
-test("Previous Track: works when SpringBoard has the title but not the position", () => { const p = player(60, { hide: ["ElapsedTime"] }); previous(p); assert.equal(p.song(), 4); });
-test("Previous Track: works when SpringBoard knows no song", () => { const p = player(60, { hide: ["Title"] }); assert.equal(previous(p).n, 2); assert.equal(p.song(), 4); });
-test("Previous Track: right after a skip, with nothing known, it goes back one, not two", () => { for (const hide of [["Title"], ["ElapsedTime"]]) { const w = world({ actionPress: "Previous Track", volumeUp: "Next Track" }), p = w.player = player(60, { hide }); w.press("up"); w.wait(1); assert.equal(p.song(), 6); w.act(); w.wait(5); assert.equal(p.song(), 5); } });
-test("Previous Track: if changeTrack does nothing, the direct command does it", () => { const p = player(60, { deaf: 1 }), r = previous(p); assert.equal(r.n, 3); assert.equal(p.song(), 4); assert(r.logs.some(l => l.includes("command 5"))); });
-test("Previous Track: once if the app goes back 15 seconds, and it gives up after three", () => { assert.equal(previous(player(60, { back: 15 })).n, 1); const r = previous(player(60, { deaf: 99 })); assert.equal(r.n, 3); assert(r.logs.some(l => l.includes("still the same song"))); });
-test("Previous Track: the log says what happened, but not which song", () => { const { logs } = previous(player(60)); assert(logs[0].includes("at 60")); assert(logs.some(l => l.includes("the song changed"))); assert(!logs.join().includes("song 5")); });
+const track = (p, prefs = { actionPress: "Previous Track", volumeUp: "Next Track" }) => { const w = world(prefs); w.player = p; return w; };
+test("Previous Track: one song back, wherever the song is", () => { for (const at of [0, 1, 2.9, 3.1, 30, 300]) { const p = player(at), w = track(p); w.act(); w.wait(2); assert.equal(p.song(), 4, at); assert(!w.names().includes("changeTrack:eventSource:")); } });
+test("Previous Track: each press counts, at any pace", () => { for (const pause of [0.1, 0.3, 0.8, 1.5, 1.9, 2.1, 5]) { const p = player(60), w = track(p); for (let i = 0; i < 4; i++) { w.act(); w.wait(pause); } w.wait(2); assert.equal(p.song(), 1, pause); } });
+test("Next and Previous mixed: always where you expect", () => { for (const pause of [0.35, 1, 4]) { const p = player(60), w = track(p); const next = () => { w.press("up"); w.wait(pause); }, back = () => { w.act(); w.wait(pause); }; next(); assert.equal(p.song(), 6); back(); assert.equal(p.song(), 5); back(); assert.equal(p.song(), 4); next(); next(); assert.equal(p.song(), 6); back(); assert.equal(p.song(), 5); } });
+test("Next Track: once, and by changeTrack if the command is refused", () => { for (const deaf of [[], [4]]) { const p = player(60, { deaf }), w = track(p); w.press("up"); w.wait(2); assert.equal(p.song(), 6); } });
+test("Previous Track: the log says what iOS refused", () => { const go = o => { const w = track(player(60, o)); w.act(); w.wait(2); return w.logs.join(); }; assert(go({}).includes("from the start of the song, sent")); assert(go({ seeks: false }).includes("cannot go to the start, sent")); assert(go({ deaf: [5] }).includes("refused by iOS")); });
 const M = "AVOutputDeviceBluetoothListeningMode", N = M + "Normal", T = M + "AudioTransparency", C = M + "ActiveNoiseCancellation", A = M + "Automatic";
 function pods(action, now, modes = [N, T, A, C]) {
   const w = world({ actionPress: action }), set = [];
