@@ -11,7 +11,7 @@ Everything here is open source, and [pull requests are welcome](#contributing).
 In jinsb, open Sources and add:
 
 ```
-https://n-gd.github.io/jinsb-repo-button-actions
+https://raw.githubusercontent.com/n-gd/jinsb-repo-button-actions/source
 ```
 
 After updating a tweak, close jinsb in the app switcher, open it and tap Inject. Until then the old version keeps running.
