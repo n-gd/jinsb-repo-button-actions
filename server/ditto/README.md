@@ -24,6 +24,15 @@ python ditto_server.py
 Lance ces commandes dans ce dossier, `server/ditto`. Au premier lancement, le serveur crée `token.txt` (à garder pour toi) et affiche le **jeton** et l'**adresse** (`http://NOM-DU-PC.local:2243`).
 Si `.local` ne répond pas depuis l'iPhone, utilise l'adresse IP du PC.
 
+Pour qu'il **démarre tout seul** à chaque ouverture de ta session Windows, sans fenêtre, et se relance s'il plante :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File demarrage.ps1
+```
+
+Ajoute `-Retirer` à la fin pour l'enlever. Le jeton est dans `token.txt`, le journal dans `ditto.log`. N'en fais pas un service Windows
+(NSSM) : un service a son propre presse-papiers, et rien n'arriverait dans Ditto.
+
 Si l'iPhone ne joint pas le PC, ouvre le port, dans un PowerShell **administrateur** (réseau Wi-Fi en profil « Privé ») :
 
 ```powershell
