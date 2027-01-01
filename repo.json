@@ -15,6 +15,17 @@
    "icon": "icons/com.ngd.boutons.png"
   },
   {
+   "id": "com.ngd.cameraprobe",
+   "name": "Camera Probe",
+   "version": "0.1",
+   "author": "n-gd",
+   "description": "Logs how the Camera app chooses the 0.5x lens. Changes nothing. Remove it after the test.",
+   "section": "Tests",
+   "file": "packages/com.ngd.cameraprobe-0.1.json",
+   "sha256": "5bbdf6c98a5e542fa595d9f9d3a68d61e1026f191ab6ad0458831167e4223c53",
+   "icon": "icons/com.ngd.cameraprobe.png"
+  },
+  {
    "id": "com.ngd.dittolink",
    "name": "DittoLink",
    "version": "1.2.1",
