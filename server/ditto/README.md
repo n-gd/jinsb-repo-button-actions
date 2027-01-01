@@ -56,9 +56,8 @@ toi, passe par un VPN comme Tailscale au lieu d'ouvrir le port sur ta box.
 Ailleurs, chaque copie affiche une flèche sur l'heure pendant 6 secondes. Si tu la touches, DittoLink connecte Tailscale, envoie, puis le coupe.
 Sinon rien ne part. Si Tailscale était déjà connecté, il le reste.
 
-Si tu utilises **VPN On Demand**, Tailscale refuse que DittoLink le connecte. Crée alors dans Raccourcis un raccourci nommé `Tailscale On`
-avec l'action VPN d'iOS (cherche « VPN ») : se connecter à Tailscale. Un deuxième, `Tailscale Off`, avec l'action se déconnecter, le coupe après
-l'envoi. Sans lui, Tailscale reste connecté.
+Tes règles **VPN On Demand** sont mises de côté pendant l'envoi, puis remises comme elles étaient. Si iOS le refuse (le log le dit),
+crée dans Raccourcis un raccourci nommé `Tailscale On` avec l'action VPN d'iOS, se connecter à Tailscale, et un autre, `Tailscale Off`, pour le couper.
 
 Si le PC ne répond pas par Tailscale, ouvre le port pour Tailscale seulement, dans un PowerShell **administrateur** :
 

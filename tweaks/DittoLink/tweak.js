@@ -295,7 +295,8 @@ function runShortcut(name) {
   const found = Array.isArray(list) && list.find(s => String(ask(s, "name")).trim().toLowerCase() === name.toLowerCase()); if (!found) return false;
   running = make("WFAccessibilityWorkflowRunnerClient", "initWithWorkflowIdentifier:", ask(found, "identifier")); running.call("start"); log("Tailscale: the shortcut", name); return true;
 }
-// With VPN On Demand Tailscale refuses its own actions and says so on the screen, but iOS's action Set VPN works in a shortcut.
+// The second way, if iOS does not let VPN On Demand be changed (see below). With it Tailscale refuses its own actions and says so
+// on the screen, but iOS's action Set VPN works in a shortcut.
 // Who connects that way disconnects that way too, or leaves it to the rules of VPN On Demand.
 let byShortcut = false;
 function turnTailscale(on) {
@@ -305,25 +306,112 @@ function turnTailscale(on) {
   if (attempt("Tailscale", () => { const o = tailscaleOffers(); return runOffer(o.provider, on ? o.on : o.off, on); })) return true;
   log("Tailscale cannot be turned", on ? "on" : "off", "from here: make a shortcut named", name, "with Tailscale's action in it"); return false;
 }
+// VPN On Demand is a list of rules in iOS's own VPN settings, which decide when it connects Tailscale. SpringBoard may change
+// them. For the sending they become "always connect", then "disconnect", then what they were. Until then they are kept in a
+// file, so that they come back even if SpringBoard ends in between.
+const CONNECT = 1, DISCONNECT = 2, KEPT = "com.ngd.dittolink";
+let keeper = null, old = null, borrowed = null, returning = false;
+const kept = () => keeper = keeper || make("NSUserDefaults", "initWithSuiteName:", KEPT);
+const isKept = () => !!attempt("kept rules", () => kept().stringForKey_("on"));
+const only = action => [make(action === CONNECT ? "NEOnDemandRuleConnect" : "NEOnDemandRuleDisconnect", "init")];
+const signed = (rules, on) => !!on + ":" + (rules || []).map(r => [r.action(), r.interfaceTypeMatch(), (ask(r, "SSIDMatch") || []).join("/"), (ask(r, "DNSSearchDomainMatch") || []).join("/"), ask(r, "probeURL") || ""].join()).join(";");
+const signOf = vpn => signed(vpn.onDemandRules(), vpn.isOnDemandEnabled());
+const isOurRule = vpn => [CONNECT, DISCONNECT].some(action => signOf(vpn) === signed(only(action), true));
+
+function once(start, then) {                  // a message that answers later, on the main queue; then(false) without an answer
+  let over = false; const end = ok => { if (!over) { over = true; then(ok); } };
+  if (attempt("VPN settings", () => { start(callback(() => end(true))); return true; })) after(3, () => end(false)); else end(false);
+}
+function vpnSettings(then) {                  // Tailscale's, fresh from iOS; null = not there, or not allowed
+  const s = attempt("VPN settings", () => {
+    if (typeof callback !== "function") return null;
+    if (!cls("NEConfigurationManager")) cls("NSBundle").bundleWithPath_("/System/Library/Frameworks/NetworkExtension.framework").load();
+    const main = cls("NSOperationQueue").mainQueue().underlyingQueue(); return main && { main, manager: make("NEConfigurationManager", "init") };
+  });
+  if (!s) return then(null);
+  once(told => s.manager.call("loadConfigurationsWithCompletionQueue:handler:", s.main, told), ok => then(ok ? attempt("VPN settings", () => {
+    const all = s.manager.valueForKeyPath_("loadedConfigurations.@allValues") || [];
+    s.config = all.find(c => c.VPN() && String(ask(c, "application")).startsWith(TAILSCALE));
+    if (!s.config) { log("VPN settings:", all.length, "found, none of Tailscale"); return null; }
+    s.vpn = s.config.VPN(); return s;
+  }) : null));
+}
+// then(the settings as they are now), or then(null) if iOS did not take them
+function setRules(s, rules, on, then) {
+  let wanted = ""; once(told => { s.vpn.setOnDemandRules_(rules); s.vpn.setOnDemandEnabled_(on); wanted = signOf(s.vpn); s.manager.call("saveConfiguration:withCompletionQueue:handler:", s.config, s.main, told); },
+    ok => ok ? vpnSettings(now => then(now && signOf(now.vpn) === wanted ? now : null)) : then(null));
+}
+function keepRules(vpn) {
+  const rules = vpn.onDemandRules(), on = !!vpn.isOnDemandEnabled(), file = kept();
+  const data = rules ? cls("NSKeyedArchiver").call("archivedDataWithRootObject:requiringSecureCoding:error:", rules, false, 0) : null; if (rules && !data) throw new Error("the rules cannot be kept");
+  if (data) file.call("setObject:forKey:", data, "rules"); else file.removeObjectForKey_("rules");
+  file.call("setObject:forKey:", on ? "yes" : "no", "on"); file.synchronize(); old = { rules, on };
+}
+function keptRules() {
+  if (old) return old; const file = kept(), data = file.objectForKey_("rules"); if (!data) return old = { rules: null, on: false };
+  const reader = make("NSKeyedUnarchiver", "initForReadingFromData:error:", data, 0); reader.setRequiresSecureCoding_(false);
+  const rules = reader.decodeObjectForKey_("root"); if (!rules) throw new Error("the kept rules cannot be read"); return old = { rules, on: file.stringForKey_("on") === "yes" };
+}
+function forgetRules() { old = null; attempt("kept rules", () => { const file = kept(); file.removeObjectForKey_("on"); file.removeObjectForKey_("rules"); file.synchronize(); }); }
+
+function borrow(then) {                       // then(true): iOS connects Tailscale now
+  vpnSettings(s => {
+    const go = s && attempt("VPN settings", () => {
+      if (!s.vpn.isEnabled()) { log("VPN settings: another VPN is chosen"); return false; }
+      if (isKept() && isOurRule(s.vpn)) return true;      // not given back yet: what is kept is older and right
+      if (signOf(s.vpn) === signed(only(CONNECT), true)) return false;
+      log("VPN On Demand:", s.vpn.isOnDemandEnabled() ? "on" : "off", "with", (s.vpn.onDemandRules() || []).length, "rules"); keepRules(s.vpn); return true;
+    });
+    if (!go) return then(false);
+    setRules(s, only(CONNECT), true, now => { borrowed = now; if (!now) log("iOS did not take the change of VPN On Demand"); then(!!now); });
+  });
+}
+function giveBack(tries = 3) {
+  returning = true;
+  const end = ok => {
+    if (!ok && tries > 1) return after(2, () => giveBack(tries - 1));
+    if (ok) forgetRules(); else log("VPN On Demand is not as it was yet, next try at the next sending or start"); borrowed = null; returning = false;
+  };
+  vpnSettings(s => {
+    const was = s && attempt("VPN settings", keptRules); if (!was) return end(false);
+    if (!isOurRule(s.vpn)) { log("VPN On Demand is not as DittoLink left it: nothing to put back"); return end(true); }
+    const back = now => setRules(now, was.rules, was.on, done => { if (done) log("VPN On Demand is as it was. VPN:", vpnIsOn() ? "on" : "off"); end(!!done); });
+    setRules(s, only(DISCONNECT), true, now => now ? waitFor(() => vpnIsOn() !== true, 3, "disconnecting", () => back(now), () => back(now)) : end(false));
+  });
+}
+const giveBackAtStart = () => { if (!returning && !riders && isKept()) giveBack(); };
+// Switched off in the middle: no timer runs any more, so the rules go back at once. The file stays and is looked at next time.
+function dropVpn() {
+  if (borrowed && isKept()) once(told => { const was = keptRules(), s = borrowed; s.vpn.setOnDemandRules_(was.rules); s.vpn.setOnDemandEnabled_(was.on); s.manager.call("saveConfiguration:withCompletionQueue:handler:", s.config, s.main, told); }, () => {});
+  riders = 0; ours = returning = false; borrowed = null;
+}
+
 let riders = 0, ours = false;                 // ours: it was off before
 function overTailscale(far, end, go) {
-  riders++;
+  if (returning) return after(0.2, () => overTailscale(far, end, go));
+  riders++; let over = false;
   const done = (ok, ...words) => {
-    end(ok, ...words); riders--;
-    after(LINGER, () => { if (!riders && ours) { ours = false; if (vpnIsOn() !== false) turnTailscale(false); } });
-  };
-  const began = Date.now(), connect = () => {
-    if (!turnTailscale(true)) return done(false, "not sent: Tailscale is off");
-    ours = true;
-    const wait = () => answers(far, 2, ok => {
-      const s = (Date.now() - began) / 1000;
-      if (ok) { log("the PC answers over Tailscale after", s.toFixed(1), "s"); return go(done); }
-      if (s > REFUSED && vpnIsOn() === false) return done(false, "not sent: Tailscale did not connect." + (byShortcut ? "" : " With VPN On Demand it needs a shortcut named " + MANUAL[0] + ", with iOS's action Set VPN"));
-      if (s > CONNECTING) return done(false, "not sent: the PC does not answer over Tailscale. VPN:", vpnIsOn() === null ? "unknown" : vpnIsOn() ? "on" : "off");
-      after(0.3, wait);
+    over = true; end(ok, ...words); riders--;
+    after(LINGER, () => {
+      if (riders || !ours) return; ours = false; const direct = !!borrowed;
+      if (isKept()) giveBack(); if (!direct && vpnIsOn() !== false) turnTailscale(false);
     });
-    after(0.5, wait);
   };
+  const began = Date.now(), since = () => (Date.now() - began) / 1000, connect = () => borrow(direct => {
+    if (!direct && !turnTailscale(true)) return done(false, "not sent: Tailscale is off");
+    ours = true; let next = 0, was = false;
+    // A question to the PC is also what makes iOS connect. One that was asked before the VPN was there can hang, so others follow.
+    const question = () => answers(far, 2, ok => { if (!ok || over) return; over = true; log("the PC answers over Tailscale after", since().toFixed(1), "s"); go(done); });
+    const wait = () => {
+      if (over) return; const s = since(), on = vpnIsOn();
+      if (on && !was) { log("VPN on after", s.toFixed(1), "s"); next = 0; } was = !!on;
+      if (s > REFUSED && on === false) return done(false, "not sent: Tailscale did not connect" + (direct || byShortcut ? "" : ". With VPN On Demand it needs a shortcut named " + MANUAL[0] + ", with iOS's action Set VPN"));
+      if (s > CONNECTING) return done(false, "not sent: the PC does not answer over Tailscale. VPN:", on === null ? "unknown" : on ? "on" : "off");
+      if (s >= next) { next = s + 1; question(); }
+      after(0.1, wait);
+    };
+    wait();
+  });
   const on = vpnIsOn();
   if (on === false && !ours) return connect();
   answers(far, ours ? 5 : 3, ok => ok ? go(done) : on && !ours ? done(false, "not sent: a VPN is on, but the PC does not answer there") : connect());
@@ -426,9 +514,9 @@ onPrefs(() => {
   if (auto && !wasAuto) skipCurrent();
   wasAuto = auto;
 });
-onSwitch(on => { if (on) skipCurrent(); else { state = null; active = 0; if (ui) { dismiss(); ui.window.setHidden_(true); } } });
+onSwitch(on => { if (on) { skipCurrent(); if (isKept()) giveBack(); } else { dropVpn(); state = null; active = 0; if (ui) { dismiss(); ui.window.setHidden_(true); } } });
 every(0.5, look);
 // jinsb has onPost only where the script lives in SpringBoard without it.
 if (typeof onPost === "function") onPost(SEND_NOW, sendNow); else log("Send to PC does not work here: turn on Stay without jinsb");
-if (address(pref("away"))) after(2, () => attempt("Tailscale", tailscaleOffers));
+if (isKept()) after(2, giveBackAtStart);      // SpringBoard ended before it was done
 log("ready");

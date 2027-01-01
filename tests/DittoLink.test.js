@@ -34,24 +34,41 @@ function shown(p) {
 function play(p) { const pictures = []; for (let i = 0; p.w.timers.length; i++) { assert(i < 900, "endless"); p.w.timers.shift()(); const s = JSON.stringify(shown(p)); if (s !== JSON.stringify(pictures.at(-1) ?? 0)) pictures.push(JSON.parse(s)); } return pictures; }
 // The network. p.wifi: its name; p.there: which addresses answer; p.vpn: whether a VPN is on; p.runs: what was done with Tailscale
 const HOME = "http://pc.local:2243", FAR = "http://100.64.0.1:2243";
+// iOS's VPN settings. p.rules: what is saved, null = SpringBoard cannot see them; p.refuse: changes are not taken; p.history: each change
+const rule = (action, more = {}) => obj("rule", { action: () => action, interfaceTypeMatch: () => more.on || 0, SSIDMatch: () => more.wifi || null });
+const IGNORE = 4, listed = rules => rules && rules.map(r => r.action() + (r.SSIDMatch() ? "@" + r.SSIDMatch() : "")).join();
+function onDemand(p, made) {
+  Object.assign(p, { rules: undefined, demand: true, chosen: true, history: [] });
+  const init = action => ({ alloc: () => obj("new", { init: () => rule(action) }) });
+  return { NEOnDemandRuleConnect: init(1), NEOnDemandRuleDisconnect: init(2),
+    NSKeyedArchiver: { "archivedDataWithRootObject:requiringSecureCoding:error:": list => obj("data", {}, { list }) }, NSKeyedUnarchiver: made("initForReadingFromData:error:", d => obj("reader", { "setRequiresSecureCoding:": () => {}, "decodeObjectForKey:": k => { assert.equal(k, "root"); return d.state.list; } })),
+    NEConfigurationManager: made("init", () => { let all = []; return obj("manager", {
+      "loadConfigurationsWithCompletionQueue:handler:": (q, told) => { assert.equal(q, "main"); let rules = p.rules, demand = p.demand;
+        const vpn = obj("vpn", { onDemandRules: () => rules, isOnDemandEnabled: () => demand, isEnabled: () => p.chosen, "setOnDemandRules:": r => { rules = r; }, "setOnDemandEnabled:": d => { demand = d; } });
+        all = p.rules === undefined ? [] : [obj("other", { VPN: () => null, application: () => "com.apple.x" }), obj("config", { VPN: () => vpn, application: () => "io.tailscale.ipn.ios" })]; told(); },
+      "valueForKeyPath:": k => { assert.equal(k, "loadedConfigurations.@allValues"); return all; },
+      "saveConfiguration:withCompletionQueue:handler:": (c, q, told) => { assert.equal(q, "main"); if (!p.refuse) { const v = c.VPN(); p.rules = v.onDemandRules(); p.demand = v.isOnDemandEnabled(); p.history.push(listed(p.rules));
+        if (p.demand && p.rules && p.rules.length === 1 && !p.rules[0].SSIDMatch()) { if (p.rules[0].action() === 1) p.vpn = true; if (p.rules[0].action() === 2) p.vpn = false; } } told(); } }); }) };
+}
 function net(p) {
   Object.assign(p, { wifi: "Casa", vpn: false, pings: [], runs: [], kept: {}, ids: ["ConnectIntent", "DisconnectIntent", "GetStatusIntent"], cuts: [], pc: true }); p.there = url => p.pc && (url.startsWith(FAR) ? p.vpn : p.wifi === "Casa");
   const run = what => { p.runs.push(what); if (/disconnect|off$/i.test(what)) p.vpn = false; else p.vpn = true; };
   const made = (sel, f) => ({ alloc: () => obj("new", { [sel]: f }) });
-  return { SBWiFiManager: { sharedInstance: () => obj("wifi", { currentNetworkName: () => p.wifi }) }, NSUserDefaults: made("initWithSuiteName:", () => obj("defaults", { "stringForKey:": k => p.kept[k] ?? null, "setObject:forKey:": (v, k) => { p.kept[k] = v; } })),
+  return { SBWiFiManager: { sharedInstance: () => obj("wifi", { currentNetworkName: () => p.wifi }) }, NSUserDefaults: made("initWithSuiteName:", () => obj("defaults", { "stringForKey:": k => p.kept[k] ?? null, "objectForKey:": k => p.kept[k] ?? null, "setObject:forKey:": (v, k) => { p.kept[k] = v; }, "removeObjectForKey:": k => { delete p.kept[k]; }, synchronize: () => true })),
+    ...onDemand(p, made),
     LNMetadataProvider: { new: () => obj("provider", { "actionIdentifiersForBundleIdentifier:error:": b => { assert.equal(b, "io.tailscale.ipn.ios"); return p.ids; }, "actionForBundleIdentifier:andActionIdentifier:error:": (b, id) => obj("intent", { parameters: () => [], identifier: () => id }) }) },
     LNAction: made("initWithMetadata:bundleIdentifier:parameters:", intent => intent), WFLinkActionWorkflowRunnerClient: made("initWithLinkAction:bundleIdentifier:runSource:", a => obj("runner", { start: () => run(a.identifier()) })),
     VCVoiceShortcutClient: { standardClient: () => obj("client", { "accessibilityWorkflowsWithError:": () => p.cuts.map(n => obj("cut", { name: () => n, identifier: () => n })) }) }, WFAccessibilityWorkflowRunnerClient: made("initWithWorkflowIdentifier:", n => obj("runner", { start: () => run(n) })) };
 }
 // values: what each selector gives; asks: iOS puts its question before each read
-function phone({ prefs = {}, status = 200, error = null } = {}) {
+function phone({ prefs = {}, status = 200, error = null, kept = {} } = {}) {
   const p = { count: 5, types: [], values: {}, items: 1, read: [], sent: [], taps: [], asks: false, allowed: 0 };
   const board = obj("board", { changeCount: () => p.count, pasteboardTypes: () => p.types, numberOfItems: () => p.items });
   const request = url => { const r = { url, headers: {} }; const o = obj("request", { "setHTTPMethod:": m => { r.method = m; }, "setTimeoutInterval:": () => {},
     "setValue:forHTTPHeaderField:": (v, k) => { r.headers[k] = v; }, "setHTTPBody:": b => { r.body = b; } }); o.state.request = r; return o; };
   const classes = {
     UIPasteboard: { generalPasteboard: () => board },
-    NSOperationQueue: { alloc: () => obj("new", { init: () => obj("queue", { "setMaxConcurrentOperationCount:": () => {}, "addOperation:": () => {} }) }) },
+    NSOperationQueue: { alloc: () => obj("new", { init: () => obj("queue", { "setMaxConcurrentOperationCount:": () => {}, "addOperation:": () => {} }) }), mainQueue: () => obj("queue", { underlyingQueue: () => "main" }) },
     NSInvocationOperation: { alloc: () => obj("new", { "initWithTarget:selector:object:": (target, sel, type) => { if (sel === "description") { let told = false; return obj("touch", { start: () => { told = true; }, isFinished: () => told }); } assert.equal(target.id, board.id); assert(SELECTORS.includes(sel), sel); p.read.push(sel); let asked = 0, done = !p.asks;
       p.answer = () => { done = true; }; return obj("operation", { isFinished: () => done && ++asked > 2, result: () => p.values[sel] ?? null }); } }) },
     SBUserNotificationAlert: {}, UTType: { "typeWithIdentifier:": t => t in UTIS ? obj("type", { preferredFilenameExtension: () => UTIS[t] }) : null },
@@ -60,7 +77,7 @@ function phone({ prefs = {}, status = 200, error = null } = {}) {
     ...screen(p),
     NSURLSession: { sharedSession: () => obj("session", { "dataTaskWithRequest:": r => { const q = r.state.request, ping = q.url.endsWith("/ditto/stats"), lost = () => ping && !p.there(q.url); return obj("task", { resume: () => { assert(!ping || !q.headers.Authorization, "a token in a question"); (ping ? p.pings : p.sent).push(q); }, state: () => 3,
       error: () => lost() ? obj("error") : error && obj("error", { localizedDescription: () => error }), response: () => error || lost() ? null : obj("response", { statusCode: () => ping ? 401 : status }) }); } }) },
-    ...net(p) };
+    ...net(p) }; Object.assign(p.kept, kept);
   const views = { get STUIStatusBar() { return p.vpn === null ? [] : [obj("bar", { currentData: () => obj("data", { vpnEntry: () => obj("entry", { isEnabled: () => p.vpn, boolValue: () => p.vpn }) }) })]; }, get STUIStatusBarStringView() { return p.clock; }, get SBSystemApertureContainerView() { return p.islands; } };
   p.w = load("com.ngd.dittolink", { classes, views, prefs: { url: "http://pc.local:2243/", token: "secret", ...prefs } });
   p.tick = () => { p.w.repeats.forEach(f => f()); p.w.run(); };
@@ -195,4 +212,23 @@ function copyAway(p, { touch = true, text = "x" } = {}) {
 { // the PC is off: red, and Tailscale goes off again
   const p = phone({ prefs: AWAY }); p.wifi = "Cafe"; p.pc = false; const now = Date.now; let t = now(); Date.now = () => t += 200; const r = copyAway(p); Date.now = now;
   assert.deepEqual(r.pictures, ["arrow.up", "exclamationmark.triangle.fill"]); assert.deepEqual(p.runs, ["ConnectIntent", "DisconnectIntent"]); assert.deepEqual(p.sent, []); }
+{ // VPN On Demand: its rules are put aside, and come back with everything in them; Tailscale and shortcuts are not asked
+  for (const demand of [true, false]) {
+    const p = phone({ prefs: AWAY }), mine = [rule(2, { wifi: ["Casa"] }), rule(IGNORE)]; p.wifi = "Cafe"; p.cuts = ["Tailscale On"]; p.rules = mine; p.demand = demand; const r = copyAway(p);
+    assert.deepEqual(r.pictures, ["arrow.up", "checkmark"]); assert.deepEqual(hosts(p), [FAR]); assert.deepEqual(p.runs, []); assert.deepEqual(p.history, ["1", "2", "2@Casa,4"]); assert.equal(p.rules, mine); assert.equal(p.demand, demand); assert.equal(p.vpn, false); assert.deepEqual(p.kept, {});
+    assert(!p.logged("Error") && !p.logged("no method") && !p.logged("Casa"), p.w.logs.join("\n")); copyAway(p, { text: "y" }); assert.equal(p.sent.length, 2); assert.equal(p.rules, mine); } }
+{ // no rules at all before
+  const p = phone({ prefs: AWAY }); p.wifi = "Cafe"; p.rules = null; p.demand = false; copyAway(p); assert.equal(p.sent.length, 1); assert.equal(p.rules, null); assert.equal(p.demand, false); assert.deepEqual(p.kept, {}); }
+{ // the PC is off: the rules come back all the same
+  const p = phone({ prefs: AWAY }), mine = [rule(IGNORE)]; p.wifi = "Cafe"; p.rules = mine; p.pc = false; const now = Date.now; let t = now(); Date.now = () => t += 200; const r = copyAway(p); Date.now = now;
+  assert(r.pictures.includes("exclamationmark.triangle.fill")); assert.equal(p.rules, mine); assert.equal(p.vpn, false); assert.deepEqual(p.kept, {}); }
+{ // iOS does not take the change, or another VPN is chosen: the other ways are used, the rules stay
+  for (const way of ["refuse", "chosen"]) { const p = phone({ prefs: AWAY }), mine = [rule(IGNORE)]; p.wifi = "Cafe"; p.rules = mine; if (way === "refuse") p.refuse = true; else p.chosen = false; copyAway(p);
+    assert.deepEqual(p.runs, ["ConnectIntent", "DisconnectIntent"]); assert.equal(p.sent.length, 1); assert.equal(p.rules, mine); assert.deepEqual(p.kept, {}); } }
+{ // SpringBoard ends in the middle: the rules come back at the next start, unless they were changed since
+  const p = phone({ prefs: AWAY }), mine = [rule(2, { wifi: ["Casa"] }), rule(IGNORE)]; p.wifi = "Cafe"; p.rules = mine; p.put([TEXT], { string: "x" }); p.w.repeats.forEach(f => f());
+  for (let i = 0; !p.sent.length; i++) { assert(i < 500); p.w.timers.shift()(); const w = p.windows[1]; if (w && !w.state.hidden) p.touched(); } assert.equal(listed(p.rules), "1"); const { kept } = p; assert.equal(kept.on, "yes");
+  const q = phone({ prefs: AWAY, kept }); q.rules = [rule(1)]; q.vpn = true; q.w.run(); assert.equal(listed(q.rules), "2@Casa,4"); assert.equal(q.vpn, false); assert.deepEqual(q.kept, {});
+  const r = phone({ prefs: AWAY, kept: { on: "yes", rules: obj("data", {}, { list: mine }) } }); r.rules = [rule(IGNORE)]; r.w.run(); assert.equal(listed(r.rules), "4"); assert.deepEqual(r.kept, {});
+  p.w.timers.length = 0; p.w.turn(false); assert.equal(p.rules, mine); p.w.turn(true); assert.deepEqual(p.kept, {}); assert.equal(p.rules, mine); }      // switched off in the middle
 console.log("DittoLink passed");
