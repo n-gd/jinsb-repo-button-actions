@@ -37,6 +37,16 @@
    "icon": "icons/com.johndie.cleanlock.png"
   },
   {
+   "id": "com.ngd.clockfontexport",
+   "name": "Clock Font Export",
+   "version": "0.1",
+   "author": "n-gd",
+   "description": "Copies F0nt's backup of the original Lock Screen clock font to jinsb's folder in Files. Remove it afterwards.",
+   "section": "Tests",
+   "file": "packages/com.ngd.clockfontexport-0.1.json",
+   "sha256": "2413b3e312912c43ac5d15331929abb84f84afd2044223d4823aeb3325a4319c"
+  },
+  {
    "id": "com.johndie.faceskip",
    "name": "FaceSkip",
    "version": "1.0.0",
