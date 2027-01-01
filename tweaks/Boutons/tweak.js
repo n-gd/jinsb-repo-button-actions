@@ -160,8 +160,8 @@ function capture(name) {
 
 // Up to three actions, one after the other.
 function runCombo(n) {
-  const steps = ["A", "B", "C"].map(x => pref("combo" + n + x)).filter(name => ACTIONS[name] && !name.startsWith("Combo"));
-  if (!steps.length) return log("Combo", n, "is empty");
+  const steps = ["A", "B", "C"].map(x => pref("combo" + n + x)).filter(name => ACTIONS[name] && !name.startsWith("Sequence"));
+  if (!steps.length) return log("Sequence", n, "is empty");
   const next = () => { ACTIONS[steps.shift()](); if (steps.length) after(setting("comboMs", 300, 0, 3000), next); };
   next();
 }
@@ -238,10 +238,10 @@ function clickCamera(clicks) {
 // "// # Title" starts a group in the menus.
 const ACTIONS = {
   "Do Nothing": () => {},
-  // # Combos
-  "Combo 1": () => runCombo(1),
-  "Combo 2": () => runCombo(2),
-  "Combo 3": () => runCombo(3),
+  // # Sequences
+  "Sequence 1": () => runCombo(1),
+  "Sequence 2": () => runCombo(2),
+  "Sequence 3": () => runCombo(3),
   // # Apps
   "Open App 1": () => openApp(appList(0)[0]),
   "Open App 2": () => openApp(appList(1)[0]),
@@ -351,7 +351,7 @@ const ACTIONS = {
 };
 
 // ---- hooks ----
-const VERSION = "1.0";
+const VERSION = "1.1";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 
@@ -370,7 +370,9 @@ const BUTTONS = {
   "Side then hold": "lockPressHold",
   "Side + Volume Up": "lockVolumeUp",
   "Side + Volume Down": "lockVolumeDown",
-  "Side + Action": "lockAction",
+  "Action + Side": "lockAction",
+  "Action + Volume Up": "actionVolumeUp",
+  "Action + Volume Down": "actionVolumeDown",
   "Volume Up": "volumeUp",
   "Volume Up ×2": "volumeUpDouble",
   "Volume Up hold": "volumeUpHold",
@@ -491,7 +493,8 @@ let counter = 0;
 
 const keys = { up: ["volumeUp", "volumeUpHold", "volumeUpDown", "volumeUpDouble"], down: ["volumeDown", "volumeDownHold", "volumeDownUp", "volumeDownDouble"] };
 const other = which => which === "up" ? "down" : "up";
-const wants = which => keys[which].some(actionFor) || !!actionFor(keys[other(which)][2]) || !!actionFor("volumeBoth");
+const WITH_ACTION = { up: "actionVolumeUp", down: "actionVolumeDown" };
+const wants = which => keys[which].some(actionFor) || !!actionFor(WITH_ACTION[which]) || !!actionFor(keys[other(which)][2]) || !!actionFor("volumeBoth");
 const pause = which => gap() + (actionFor(keys[which][2]) ? 0.1 : 0);         // the other button takes a finger longer to reach
 function systemNeedsButtons() {
   if (frontApp === "com.apple.camera") return true;
@@ -513,6 +516,7 @@ function volume(which, recognizer, orig) {
     b.ours = wants(which) && !systemNeedsButtons();
     if (!b.ours) return orig();
     b.done = false;
+    if (actionAnd(which)) return;
     const o = button[other(which)];
     if (o.held && o.ours && !o.done && actionFor("volumeBoth")) {
       b.done = o.done = true;
@@ -528,6 +532,12 @@ function volume(which, recognizer, orig) {
     }
     flushWaiting();
     if (actionFor(keys[which][1])) after(holdTime(), () => { if (b.hold === id && !b.done) { b.done = true; fire(keys[which][1], true); } });
+    else if (!actionFor(keys[which][0])) after(holdTime(), () => {       // held without an action: the volume moves on, as with iOS
+      if (b.hold !== id || b.done) return;
+      b.done = true; let left = 20;
+      const step = () => { if (b.hold === id && left-- > 0) { stepVolume(which === "up"); after(0.1, step); } };
+      step();
+    });
   } else if (!b.ours) {
     return orig();
   } else if (state === 3 || state === 4 || state === 5) {
@@ -564,6 +574,12 @@ function lockAnd(which) {
 function lockAndAction() {
   if (!act.down || now() - act.at > 1 || act.long || action.held || lock.long || lockPresses.held || !fire("lockAction")) return false;
   lock.chordAt = now(); lock.mute = act.chord = true; lockLetGo(); action.cancel();
+  return true;
+}
+// Action button and a volume button together, in either order.
+function actionAnd(which) {
+  if (!act.down || act.chord || now() - act.at > 1 || act.long || action.held || !fire(WITH_ACTION[which])) return false;
+  button[which].done = act.chord = true; action.cancel();
   return true;
 }
 listen("SBLockHardwareButton", "buttonDown:", (self, orig, r) => {
@@ -611,7 +627,8 @@ function endAssertions(b) {
 }
 listen("SBActionHardwareButton", "performActionsForButtonDown:", (self, orig) => {
   act.down = true; act.at = now(); act.long = act.chord = false;
-  const both = !!lock.button && lock.button.isButtonDown() && lockAndAction();
+  const both = !!lock.button && lock.button.isButtonDown() && lockAndAction()
+    || ["up", "down"].some(which => button[which].held && button[which].ours && !button[which].done && actionAnd(which));
   if (!both && !action.taken()) { action.cancel(); return orig(); }
   if (!both) action.press();
   if (!self.call("valueForKey:", "_buttonActiveAssertion")) endAssertions(self);

@@ -20,7 +20,8 @@ Des tweaks pour [jinsb](https://github.com/34306/jinsb), sur iOS 27. Dans jinsb,
 **Boutons** reconnaît un, deux ou trois appuis, l'appui maintenu et les boutons pressés ensemble. Un bouton sans action reste géré par iOS, et l'appel d'urgence ne change pas.
 
 - **Rules** : une autre action selon l'app ou la situation. La première règle qui convient l'emporte.
-- **Combos** : jusqu'à trois actions avec un seul appui.
+- **Two buttons** : deux boutons pressés en même temps, comme Action + latéral.
+- **Sequences** : jusqu'à trois actions à la suite avec un seul bouton.
 - **Settings** : le délai entre les appuis et la durée de l'appui maintenu.
 
 > Boutons remplace Triggr Lite. N'utilise pas les deux en même temps, car chaque appui compterait deux fois.
@@ -41,7 +42,8 @@ Tweaks for [jinsb](https://github.com/34306/jinsb) on iOS 27. In jinsb, open Sou
 **Boutons** tells one, two and three presses, a hold and buttons pressed together apart. A button without an action stays with iOS, and Emergency SOS is unchanged.
 
 - **Rules**: another action in an app or a situation. The first rule that fits wins.
-- **Combos**: up to three actions with one press.
+- **Two buttons**: two buttons pressed at the same time, such as Action + Side.
+- **Sequences**: up to three actions in a row from one button.
 - **Settings**: the time between presses and the time to hold.
 
 > Boutons replaces Triggr Lite. Don't use both, or each press counts twice.
