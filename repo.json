@@ -47,6 +47,16 @@
    "sha256": "2413b3e312912c43ac5d15331929abb84f84afd2044223d4823aeb3325a4319c"
   },
   {
+   "id": "com.ngd.dittolink",
+   "name": "DittoLink",
+   "version": "1.0",
+   "author": "n-gd",
+   "description": "Sends what you copy to Ditto on your Windows PC.",
+   "section": "Clipboard",
+   "file": "packages/com.ngd.dittolink-1.0.json",
+   "sha256": "82cd5865ec7b0b51af1d46ffce3aca5986da399873e62b1bab6adf62c63d7aeb"
+  },
+  {
    "id": "com.johndie.faceskip",
    "name": "FaceSkip",
    "version": "1.0.0",
