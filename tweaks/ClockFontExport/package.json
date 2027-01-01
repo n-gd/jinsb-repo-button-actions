@@ -1,8 +1,0 @@
-{
-  "id": "com.ngd.clockfontexport",
-  "name": "Clock Font Export",
-  "version": "0.1",
-  "author": "n-gd",
-  "section": "Tests",
-  "description": "Copies F0nt's backup of the original Lock Screen clock font to jinsb's folder in Files. Remove it afterwards."
-}
