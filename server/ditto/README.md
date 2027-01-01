@@ -51,7 +51,7 @@ toi, passe par un VPN comme Tailscale au lieu d'ouvrir le port sur ta box.
 
 1. Installe Tailscale sur le PC et sur l'iPhone, avec le même compte.
 2. Dans l'app Tailscale de l'iPhone, touche ton PC et copie son adresse, `100.x.y.z`. Colle-la dans les réglages de DittoLink, **Away from home**.
-3. Copie un texte une fois chez toi : DittoLink retient ton Wi-Fi.
+3. Dans **Home Wi-Fi**, écris le nom de ton Wi-Fi comme dans l'app Réglages. S'il y en a plusieurs, sépare-les par des virgules.
 
 Ailleurs, chaque copie affiche une flèche sur l'heure pendant 6 secondes. Si tu la touches, DittoLink connecte Tailscale, envoie, puis le coupe.
 Sinon rien ne part. Si Tailscale était déjà connecté, il le reste. Si Tailscale ne se connecte pas, crée deux raccourcis nommés

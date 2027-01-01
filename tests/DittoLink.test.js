@@ -162,32 +162,35 @@ const sendShown = (p, text = "x") => { p.put([TEXT], { string: text }); p.w.repe
 { // a new style shows itself, other settings do not
   const p = phone(); p.w.values.images = true; p.w.prefs(); assert.equal(p.windows.length, 0); p.w.values.light = "Dot"; p.w.prefs(); const colors = play(p).filter(Boolean).map(s => s.plate && s.plate.color); assert(colors.includes("blue") && colors.includes("red")); assert.equal(p.sent.length, 0); assert.deepEqual(p.taps, []); }
 // ---- away from home ----
-const AWAY = { away: "100.64.0.1" }, hosts = p => p.sent.map(r => r.url.replace("/ditto", ""));
+const AWAY = { away: "100.64.0.1", home: "Casa" }, hosts = p => p.sent.map(r => r.url.replace("/ditto", ""));
 // Copies a text. touch: whether the arrow is touched; the pictures of the indicator come back
 function copyAway(p, { touch = true, text = "x" } = {}) {
   p.put([TEXT], { string: text }); p.w.repeats.forEach(f => f()); const pictures = []; let asked = 0;
   for (let i = 0; p.w.timers.length; i++) { assert(i < 3000, "endless"); p.w.timers.shift()(); const w = p.windows[1]; if (w && !w.state.hidden) { asked++; if (touch && asked === 3) p.touched(); } const s = shown(p); if (s && s.symbol) pictures.push(s.symbol.image); }
   return { asked: asked > 0, pictures: [...new Set(pictures)] };
 }
-{ // at home as before; its Wi-Fi is remembered, and then nothing has to be asked
-  const p = phone({ prefs: AWAY }); assert(!copyAway(p).asked); assert.deepEqual(hosts(p), [HOME]); assert.equal(p.kept.home, "Casa"); const n = p.pings.length; copyAway(p); assert.equal(p.pings.length, n); assert.deepEqual(hosts(p), [HOME, HOME]); assert.deepEqual(p.runs, []); assert(!p.w.logs.join().includes("Casa")); }
+{ // at home as before, and only after the PC has answered
+  const p = phone({ prefs: AWAY }); assert(!copyAway(p).asked); assert.deepEqual(hosts(p), [HOME]); assert.equal(p.pings.length, 1); assert.deepEqual(p.runs, []);
+  p.pc = false; const r = copyAway(p); assert(!r.asked); assert.deepEqual(r.pictures, ["exclamationmark.triangle.fill"]); assert.equal(p.sent.length, 1); assert.deepEqual(p.runs, []); }
+{ // no name in the settings: home is where the PC answers
+  const p = phone({ prefs: { away: "100.64.0.1" } }); assert(!copyAway(p).asked); p.wifi = "Cafe"; assert(copyAway(p).asked); assert.deepEqual(hosts(p), [HOME, FAR]); }
 { // elsewhere: an arrow, a touch, Tailscale on, sent, Tailscale off
-  const p = phone({ prefs: AWAY }); p.kept.home = "Casa"; p.wifi = "Cafe"; const r = copyAway(p); assert(r.asked); assert.deepEqual(r.pictures, ["arrow.up", "checkmark"]); assert.deepEqual(hosts(p), [FAR]); assert.deepEqual(p.runs, ["ConnectIntent", "DisconnectIntent"]); assert.equal(p.vpn, false); assert.deepEqual(p.taps, [0]);
+  const p = phone({ prefs: AWAY }); p.wifi = "Cafe"; const r = copyAway(p); assert(r.asked); assert.deepEqual(r.pictures, ["arrow.up", "checkmark"]); assert.deepEqual(hosts(p), [FAR]); assert.deepEqual(p.runs, ["ConnectIntent", "DisconnectIntent"]); assert.equal(p.vpn, false); assert.deepEqual(p.taps, [0]);
   assert(p.pings.every(q => q.url.startsWith(FAR))); const [x, y, w, h] = p.windows[1].state.frame; assert(x === 0 && y === 0 && w < 130 && h >= 44 && h < 70, [x, y, w, h].join()); assert(!p.logged("indicator: Error") && !p.logged("TypeError")); }
 { // not touched: nothing leaves the phone, Tailscale stays off
-  const p = phone({ prefs: AWAY }); p.kept.home = "Casa"; for (const wifi of ["Cafe", "", null]) { p.wifi = wifi; assert(copyAway(p, { touch: false }).asked); } assert.deepEqual(p.sent, []); assert.deepEqual(p.runs, []); assert(p.windows[1].state.hidden && p.windows[0].state.hidden); }
+  const p = phone({ prefs: AWAY }); for (const wifi of ["Cafe", "", null]) { p.wifi = wifi; assert(copyAway(p, { touch: false }).asked); } assert.deepEqual(p.sent, []); assert.deepEqual(p.runs, []); assert(p.windows[1].state.hidden && p.windows[0].state.hidden); }
 { // a button asks nothing; the indicator can be off and still asks
-  const p = phone({ prefs: { ...AWAY, auto: false } }); p.kept.home = "Casa"; p.wifi = "Cafe"; p.put([TEXT], { string: "x" }); p.push(); assert.equal(p.windows[1].state.hidden, true); assert.deepEqual(hosts(p), [FAR]);
-  const q = phone({ prefs: { ...AWAY, light: "Off" } }); q.kept.home = "Casa"; q.wifi = "Cafe"; assert(copyAway(q).asked); assert.deepEqual(hosts(q), [FAR]); assert(q.windows[0].state.hidden); }
+  const p = phone({ prefs: { ...AWAY, auto: false } }); p.wifi = "Cafe"; p.put([TEXT], { string: "x" }); p.push(); assert.equal(p.windows[1].state.hidden, true); assert.deepEqual(hosts(p), [FAR]);
+  const q = phone({ prefs: { ...AWAY, light: "Off" } }); q.wifi = "Cafe"; assert(copyAway(q).asked); assert.deepEqual(hosts(q), [FAR]); assert(q.windows[0].state.hidden); }
 { // a VPN that was on stays on
-  const p = phone({ prefs: AWAY }); p.kept.home = "Casa"; p.wifi = "Cafe"; p.vpn = true; copyAway(p); assert.deepEqual(hosts(p), [FAR]); assert.deepEqual(p.runs, []);
+  const p = phone({ prefs: AWAY }); p.wifi = "Cafe"; p.vpn = true; copyAway(p); assert.deepEqual(hosts(p), [FAR]); assert.deepEqual(p.runs, []);
   p.pc = false; const r = copyAway(p); assert(r.pictures.includes("exclamationmark.triangle.fill")); assert.deepEqual(p.runs, []); assert.equal(p.sent.length, 1); }
 { // two shortcuts do it too; without any way it turns red and says what to do
-  const p = phone({ prefs: AWAY }); p.kept.home = "Casa"; p.wifi = "Cafe"; p.ids = []; p.cuts = ["Tailscale on", "Tailscale Off"]; copyAway(p); assert.deepEqual(p.runs, ["Tailscale on", "Tailscale Off"]); assert.deepEqual(hosts(p), [FAR]);
+  const p = phone({ prefs: AWAY }); p.wifi = "Cafe"; p.ids = []; p.cuts = ["Tailscale on", "Tailscale Off"]; copyAway(p); assert.deepEqual(p.runs, ["Tailscale on", "Tailscale Off"]); assert.deepEqual(hosts(p), [FAR]);
   p.cuts = []; const r = copyAway(p); assert(r.pictures.includes("exclamationmark.triangle.fill")); assert(p.logged("make a shortcut named Tailscale On")); assert.equal(p.sent.length, 1); }
 { // the home Wi-Fi typed by hand, several names
-  const p = phone({ prefs: { ...AWAY, home: "Box, Casa" } }); assert(!copyAway(p).asked); p.wifi = "Autre"; assert(copyAway(p, { touch: false }).asked); assert.deepEqual(hosts(p), [HOME]); }
+  const p = phone({ prefs: { ...AWAY, home: "4G,  ca sa" } }); assert(!copyAway(p).asked); p.wifi = "Autre"; assert(copyAway(p, { touch: false }).asked); assert.deepEqual(hosts(p), [HOME]); }
 { // the PC is off: red, and Tailscale goes off again
-  const p = phone({ prefs: AWAY }); p.kept.home = "Casa"; p.wifi = "Cafe"; p.pc = false; const now = Date.now; let t = now(); Date.now = () => t += 200; const r = copyAway(p); Date.now = now;
+  const p = phone({ prefs: AWAY }); p.wifi = "Cafe"; p.pc = false; const now = Date.now; let t = now(); Date.now = () => t += 200; const r = copyAway(p); Date.now = now;
   assert.deepEqual(r.pictures, ["arrow.up", "exclamationmark.triangle.fill"]); assert.deepEqual(p.runs, ["ConnectIntent", "DisconnectIntent"]); assert.deepEqual(p.sent, []); }
 console.log("DittoLink passed");

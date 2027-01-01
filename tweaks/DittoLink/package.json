@@ -1,7 +1,7 @@
 {
   "id": "com.ngd.dittolink",
   "name": "DittoLink",
-  "version": "1.5",
+  "version": "1.5.1",
   "author": "n-gd",
   "section": "Tweaks",
   "description": "Sends what you copy to Ditto on your Windows PC.",
@@ -14,7 +14,7 @@
     { "key": "url", "title": "Address of the PC", "kind": "text", "default": "" },
     { "key": "token", "title": "Token", "kind": "text", "default": "" },
     { "key": "away", "title": "Away from home: Tailscale address of the PC", "kind": "text", "default": "" },
-    { "key": "home", "title": "Home Wi-Fi (empty: found by itself)", "kind": "text", "default": "" },
-    { "kind": "note", "title": "Texts, links and phone numbers are sent at each copy, images and files if you turn them on. To send what is copied when you want, give a button the action Send to PC in Boutons: the phone vibrates when it has arrived. Files up to 50 MB, one at a time; share larger ones with the shortcut. The indicator is blue while something is sent, then shows a check mark in place of the clock, or red and a triangle if it failed. Choose another one to see it at once. Needs the server from server/ditto in this tweak's repository. It shows the address, like http://my-pc.local:2243, and the token when it starts. Everything you copy goes to the PC, except what a password manager marks as concealed. Not all of them do. With a Tailscale address, like 100.64.0.1, a copy made away from home shows an arrow on the clock for 6 seconds: touch it and DittoLink connects Tailscale, sends, and disconnects it. Send to PC does it without the arrow. The home Wi-Fi is remembered at the first copy that arrives there; write several names with commas. If Tailscale does not connect, make two shortcuts named Tailscale On and Tailscale Off with its actions. Allow the paste answers iOS's question for DittoLink only, other apps still ask." }
+    { "key": "home", "title": "Home Wi-Fi, several with commas", "kind": "text", "default": "" },
+    { "kind": "note", "title": "Texts, links and phone numbers are sent at each copy, images and files if you turn them on. To send what is copied when you want, give a button the action Send to PC in Boutons: the phone vibrates when it has arrived. Files up to 50 MB, one at a time; share larger ones with the shortcut. The indicator is blue while something is sent, then shows a check mark in place of the clock, or red and a triangle if it failed. Choose another one to see it at once. Needs the server from server/ditto in this tweak's repository. It shows the address, like http://my-pc.local:2243, and the token when it starts. Everything you copy goes to the PC, except what a password manager marks as concealed. Not all of them do. With a Tailscale address, like 100.64.0.1, a copy made away from home shows an arrow on the clock for 6 seconds: touch it and DittoLink connects Tailscale, sends, and disconnects it. Send to PC does it without the arrow. Write the names of your Wi-Fi at home as the Settings app shows them. Without a name, home is where the PC answers at its usual address. If Tailscale does not connect, make two shortcuts named Tailscale On and Tailscale Off with its actions. Allow the paste answers iOS's question for DittoLink only, other apps still ask." }
   ]
 }

@@ -229,16 +229,17 @@ function upload(path, headers, data, seconds, what, byHand) {
   const begin = byHand => { light.begin(); return (ok, ...words) => { log(...words); light.end(ok); if (byHand || !ok && !failing) tap(ok); failing = !ok; }; };
   if (!far) return deliver(job, base, begin(byHand));
   const fromAway = byHand => { const end = begin(byHand); overTailscale(far, end, done => deliver(job, far, done)); };
-  atHome(base, (home, name) => {
-    if (home) { const end = begin(byHand); deliver(job, base, (ok, ...words) => { if (ok) remember(name); end(ok, ...words); }); }
+  atHome(base, home => {
+    if (home) deliver(job, base, begin(byHand));
+    else if (home === null) begin(byHand)(false, "not sent: at home, but the PC does not answer");
     else if (byHand) fromAway(true);
     else { log("away from home: touch the arrow on the clock to send the", what); light.ask(() => fromAway(true)); }
   });
 }
 
 // ---- away from home ----
-// There the PC is reached over Tailscale, which is connected for this and put back afterwards. A network that only looks
-// like the one at home never gets anything: it is known by its name, or the PC has to answer there first, without the token.
+// There the PC is reached over Tailscale, which is connected for this and put back afterwards. The home Wi-Fi is known by
+// its name from the settings, and nothing is sent before the PC has answered there, without the token.
 const TAILSCALE = "io.tailscale.ipn.ios", CONNECTING = 20, LINGER = 3, MANUAL = ["Tailscale On", "Tailscale Off"];
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
 const make = (name, sel, ...a) => cls(name).call("alloc").call(sel, ...a);
@@ -251,14 +252,15 @@ function address(text) {                      // 100.64.0.1 is enough
 function wifiName() {                         // "" = no Wi-Fi, or iOS does not tell
   return String(attempt("Wi-Fi", () => { const c = cls("SBWiFiManager"); return ask(ask(cls("UIApplication").sharedApplication(), "wifiManager") || ask(c, "sharedInstance"), "currentNetworkName"); }) || "").trim();
 }
-let store = null;
-const notes = () => store = store || make("NSUserDefaults", "initWithSuiteName:", "com.ngd.dittolink");      // kept on the phone
-const homes = () => { const typed = String(pref("home") || "").split(",").map(s => s.trim()).filter(Boolean); return typed.length ? typed : [attempt("home", () => notes().call("stringForKey:", "home"))].filter(Boolean).map(String); };
-function remember(name) { if (name && !homes().length) attempt("home", () => { notes().call("setObject:forKey:", name, "home"); log("this Wi-Fi is remembered as the one at home"); }); }
+// The names in the settings, with or without the same spaces and capitals
+const bare = name => String(name).normalize("NFC").replace(/[\u2010-\u2015]/g, "-").replace(/\s+/g, "").toLowerCase();
+const homes = () => String(pref("home") || "").split(",").map(bare).filter(Boolean);
+// then(true) at home, then(false) elsewhere, then(null) at home while the PC does not answer. Another network can have the
+// same name, so the PC is asked first even then.
 function atHome(base, then) {
-  const name = wifiName(), known = homes();
-  if (name && known.length) return then(known.includes(name), name);
-  answers(base, 1.5, ok => then(ok, name));
+  const name = wifiName(), known = homes(), listed = known.includes(bare(name));
+  if (name && known.length && !listed) return then(false);
+  answers(base, listed ? 3 : 1.5, ok => then(ok || (listed ? null : false)));
 }
 // Whether the server is there: it refuses a request without the token.
 function answers(base, seconds, then) {
