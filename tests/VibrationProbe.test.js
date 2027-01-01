@@ -21,5 +21,5 @@ p.w.set("off", false); assert.equal(p.stored[KEY], false); assert.equal(p.taps.l
 p.posted.length = 0; p.front("com.apple.Preferences"); p.stored[KEY] = true; p.front("jinsb");
 assert(p.said("CHANGED in Settings: three taps. You should feel nothing")); assert.equal(p.taps.length, 9); assert.deepEqual(p.posted, []); assert.equal(p.stored[KEY], true);      // the change in Settings stays
 p.front("com.apple.Preferences"); p.front("jinsb"); assert.equal(p.taps.length, 9);
-const one = phone({ [KEY]: 1 }, false); assert(one.said("vibrations are off now")); one.w.set("off", true); assert.equal(one.posted.length, 0);
+const one = phone({ [KEY]: 1 }, false); assert(one.said("vibrations are off now")); one.w.set("off", true); assert.deepEqual(one.posted.slice(0, 2), [CACHE, CHANGED]);      // moved by hand: iOS is told again, even if the value is the same
 console.log("VibrationProbe passed");
