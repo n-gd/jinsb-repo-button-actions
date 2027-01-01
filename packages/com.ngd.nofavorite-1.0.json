@@ -1,0 +1,25 @@
+{
+ "id": "com.ngd.nofavorite",
+ "name": "No Favorite Button",
+ "version": "1.0",
+ "author": "n-gd",
+ "description": "Removes the star from the player on the Lock Screen and in Control Center.",
+ "section": "Lock Screen",
+ "prefs": [
+  {
+   "key": "apps",
+   "title": "Remove it from",
+   "kind": "choice",
+   "default": "Apple Music",
+   "options": [
+    "Apple Music",
+    "Every app"
+   ]
+  },
+  {
+   "kind": "note",
+   "title": "The button inside the Music app stays. If the star is still there, play the next song, then send the log."
+  }
+ ],
+ "script": "// No Favorite Button for jinsb, iOS 27: removes the star from the player on the Lock Screen and in Control Center.\n//\n// The player has a place of its own for that button, the leading one. Many apps have nothing there, so iOS already knows\n// how to draw the player without it. Other apps can have another button there, so those keep it unless its name fits.\nconst VERSION = \"1.0\";\nconst CONTROLS = \"MRUTransportControls\", VIEW = \"MRUNowPlayingTransportControlsView\", MUSIC = \"com.apple.Music\", STAR = /fav|like|love|star|rating|wish/i;\nconst has = (o, sel) => !!o && !!o.call(\"respondsToSelector:\", sel);\nlet on = true, hooked = false;\nconst seen = new Set();\nfunction playing() {\n  const c = cls(\"SBMediaController\"), m = c && c.call(\"sharedInstance\"), app = has(m, \"nowPlayingApplication\") ? m.call(\"nowPlayingApplication\") : null;\n  return app ? String(app.call(\"bundleIdentifier\")) : \"\";\n}\nfunction without(item) {\n  if (!item || !on) return item;\n  const app = playing(), name = has(item, \"identifier\") ? String(item.call(\"identifier\")) : \"\", music = app === MUSIC;\n  const star = STAR.test(name), gone = music || star && pref(\"apps\") === \"Every app\", line = `${app || \"?\"}: ${name || \"no name\"}, ${gone ? \"removed\" : \"kept\"}`;\n  if (!seen.has(line)) { seen.add(line); log(line); }\n  return gone ? null : item;\n}\nfunction start() {\n  if (hooked || !cls(CONTROLS)) return hooked;\n  hook(CONTROLS, \"leadingItem\", (self, orig) => without(orig()));\n  return hooked = true;\n}\nfunction redraw() {                           // players on the screen; the others ask for their buttons when they appear\n  let n = 0;\n  for (const v of views(VIEW)) if (has(v, \"configureLeadingButton\")) { v.call(\"configureLeadingButton\"); v.call(\"setNeedsLayout\"); n++; }\n  return n;\n}\nonSwitch(v => { on = !!v; redraw(); });\nonPrefs(() => redraw());\n// iOS can load the player after the tweak.\nif (!start()) { let tries = 0; const again = () => { if (start()) { log(\"player found\"); redraw(); } else if (++tries < 60) after(2, again); else log(\"iOS has no\", CONTROLS, \"here\"); }; after(2, again); }\nafter(1, () => log(\"No Favorite Button\", VERSION, \"ready,\", hooked ? \"players: \" + redraw() : \"waiting for the player\"));\n"
+}
