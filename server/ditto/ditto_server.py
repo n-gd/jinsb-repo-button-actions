@@ -6,6 +6,8 @@ Routes (toutes protégées par jeton, en-tête « Authorization: Bearer <jeton> 
     GET  /ditto/latest       PC -> iPhone : dernier élément copié
     GET  /ditto/history      PC -> iPhone : derniers éléments, en vCards (pour « Choisir dans la liste »)
     GET  /ditto/item/<id>    PC -> iPhone : un élément précis
+    GET  /ditto/list         PC -> iPhone : derniers éléments, en JSON (pour le tweak)
+    GET  /ditto/raw/<id>     PC -> iPhone : un élément tel quel, son type dans X-Kind et son nom dans X-Filename
     GET  /ditto/stats        compteurs pour l'icône de la barre des tâches
 
 Variables d'environnement facultatives : DITTO_TOKEN, DITTO_DB, DITTO_DROPS, DITTO_PORT.
@@ -34,7 +36,7 @@ from contextlib import closing
 from datetime import date, datetime, timedelta
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 import win32clipboard
 from flask import Flask, Response, g, jsonify, request
@@ -173,7 +175,7 @@ def count_request(response):
             stats.add("errors")
         elif "received" in g:  # absent quand le texte était déjà sur le PC
             stats.add(*g.received)
-    elif request.endpoint in ("get_latest", "get_item"):
+    elif request.endpoint in ("get_latest", "get_item", "get_raw"):
         stats.add("sent" if response.status_code < 400 else "errors")
     return response
 
@@ -447,6 +449,48 @@ def get_history():
         cards = [vcard(clip_id, *describe(db, clip_id, preview, kind_of(formats)))
                  for clip_id, preview, formats in find_clips(db, limit)]
     return Response("\n".join(cards), mimetype="text/vcard")
+
+
+# ---------------------------------------------------------------- historique pour le tweak
+
+def summary(db, clip_id, preview, kind):
+    """Ce que la liste affiche ; une donnée illisible ne doit pas casser toute la liste."""
+    item = {"id": clip_id, "kind": kind, "title": "", "more": ""}
+    try:
+        if kind == "text":
+            lines = [line for line in (re.sub(r"\s+", " ", part).strip() for part in preview.splitlines()) if line]
+            item.update(title=lines[0][:100] if lines else "", more=" ".join(lines[1:])[:100])
+        elif kind == "file":
+            paths = read_paths(db, clip_id)
+            item.update(title=paths[0].name, count=len(paths))
+            if len(paths) == 1 and paths[0].is_file():
+                item["size"] = paths[0].stat().st_size
+        else:
+            image = read_image(db, clip_id)[0]
+            item.update(width=image.width, height=image.height)
+            item["thumb"] = jpeg_thumbnail(ImageOps.fit(image.convert("RGB"), THUMBNAIL_SIZE))
+    except Exception as error:
+        log.warning("Aperçu impossible pour l'élément %s : %s", clip_id, error)
+    return item
+
+
+@app.get("/ditto/list")
+def get_list():
+    limit = min(max(request.args.get("limit", HISTORY_DEFAULT, type=int), 1), HISTORY_MAX)
+    with open_database() as db:
+        return jsonify(items=[summary(db, clip_id, preview, kind_of(formats)) for clip_id, preview, formats in find_clips(db, limit)])
+
+
+@app.get("/ditto/raw/<int:clip_id>")
+def get_raw(clip_id):
+    with open_database() as db:
+        clips = find_clips(db, clip_id=clip_id)
+        if not clips:
+            raise ApiError("Élément introuvable", 410)  # 404 voudrait dire : serveur trop ancien
+        payload = clip_payload(db, clip_id, clips[0][2])
+    data = payload["content"].encode("utf-8") if payload["type"] == "text" else base64.b64decode(payload["content"])
+    return Response(data, mimetype="application/octet-stream",
+                    headers={"X-Kind": payload["type"], "X-Filename": quote(payload.get("filename", ""), safe="")})
 
 
 # ---------------------------------------------------------------- iPhone -> PC

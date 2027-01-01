@@ -87,7 +87,7 @@ class ServerTest(unittest.TestCase):
 
     def get(self, path, status=200):
         response = self.client.get(path, headers=AUTH)
-        self.assertEqual(response.status_code, status, response.get_data(as_text=True))
+        self.assertEqual(response.status_code, status, response.data[:300])
         return response
 
     def post(self, status=200, **body):
@@ -97,7 +97,7 @@ class ServerTest(unittest.TestCase):
 
     # ---- sécurité
     def test_token_is_required_everywhere(self):
-        for path in ("/ditto/latest", "/ditto/history", "/ditto/item/1", "/ditto/stats", "/inconnu"):
+        for path in ("/ditto/latest", "/ditto/history", "/ditto/item/1", "/ditto/stats", "/ditto/list", "/ditto/raw/1", "/inconnu"):
             self.assertEqual(self.client.get(path).status_code, 401, path)
         self.assertEqual(self.client.post("/ditto", json={"type": "text", "content": "x"}).status_code, 401)
         self.assertEqual(self.client.get("/ditto/latest", headers={"Authorization": "Bearer é"}).status_code, 401)
@@ -163,6 +163,32 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.get("/ditto/history?limit=1").get_data(as_text=True).count("BEGIN:VCARD"), 1)
         # la liste et l'élément doivent annoncer la même chose
         self.assertEqual(self.get(f"/ditto/item/{clip}").json["type"], "text")
+
+    def test_list_for_the_tweak(self):
+        self.assertEqual(self.get("/ditto/list").json, {"items": []})
+        note = self.dir / "Été 1.pdf"
+        note.write_bytes(b"12345")
+        broken = self.add(CF_DIB=b"abime")
+        file = self.add(CF_HDROP=hdrop(note))
+        image = self.add(PNG=png_bytes(size=(40, 30)))
+        text = self.add("\n  un   deux \n\ntrois\nquatre", CF_UNICODETEXT="x".encode("utf-16-le"))
+        items = self.get("/ditto/list").json["items"]
+        self.assertEqual(items[0], {"id": text, "kind": "text", "title": "un deux", "more": "trois quatre"})
+        self.assertEqual(Image.open(io.BytesIO(base64.b64decode(items[1].pop("thumb")))).size, (128, 128))
+        self.assertEqual(items[1], {"id": image, "kind": "image", "title": "", "more": "", "width": 40, "height": 30})
+        self.assertEqual(items[2], {"id": file, "kind": "file", "title": "Été 1.pdf", "more": "", "count": 1, "size": 5})
+        self.assertEqual(items[3], {"id": broken, "kind": "image", "title": "", "more": ""})
+        self.assertEqual(len(self.get("/ditto/list?limit=1").json["items"]), 1)
+
+    def test_raw(self):
+        note = self.dir / "Été 1.pdf"
+        note.write_bytes(b"12345")
+        png = png_bytes()
+        for formats, kind, name, data in (({"CF_UNICODETEXT": "Été\r\n👋\0".encode("utf-16-le")}, "text", "", "Été\n👋".encode()),
+                                          ({"PNG": png}, "image", "", png), ({"CF_HDROP": hdrop(note)}, "file", quote("Été 1.pdf"), b"12345")):
+            response = self.get(f"/ditto/raw/{self.add(**formats)}")
+            self.assertEqual((response.headers["X-Kind"], response.headers["X-Filename"], response.data), (kind, name, data))
+        self.get("/ditto/raw/99", 410)
 
     # ---- iPhone -> PC
     def test_receive_text(self):

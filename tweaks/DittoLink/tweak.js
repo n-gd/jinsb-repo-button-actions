@@ -5,6 +5,7 @@
 
 const MAX_TEXT = 1000000, MAX_DATA = 50000000;          // a copied file passes through SpringBoard's memory
 const SEND_NOW = "com.ngd.dittolink.send";              // posted by the action "Send to PC" of Boutons
+const SHOW_LIST = "com.ngd.dittolink.history";          // and by "PC Clipboard"
 const IMAGES = ["public.png", "public.jpeg", "public.heic", "public.heif", "org.webmproject.webp", "public.tiff"];
 const TEXTS = ["public.utf8-plain-text", "public.utf16-plain-text", "public.utf16-external-plain-text", "public.plain-text", "public.text"];
 
@@ -54,7 +55,7 @@ const STEP = 0.1, SHORTEST = 3, DONE = 7, FAILED = 20, ASK = 60;      // in step
 const STYLES = ["Behind the clock", "Dot", "Symbol", "Dynamic Island"];
 const ISLAND = "SBSystemApertureContainerView", CLOCK = "STUIStatusBarStringView";
 const color = name => cls("UIColor")[name](), round = n => Math.round(n * 2) / 2;
-let ui = null, state = null, result = null, active = 0, steps = 0, ticking = false, clock = null, told = "";
+let ui = null, state = null, result = null, active = 0, steps = 0, arrow = "arrow.up", ticking = false, clock = null, told = "";
 const style = () => STYLES.includes(String(pref("light"))) ? String(pref("light")) : null;
 // Nothing that goes wrong here may keep something from being sent.
 function safely(fn) { try { return fn(); } catch (e) { log("indicator:", String(e)); state = null; closeIsle(); if (ui) try { ui.window.setHidden_(true); ui.touch.setHidden_(true); } catch (again) { } } }
@@ -169,8 +170,8 @@ function openIsle() {
   log("indicator: a real activity in the Dynamic Island"); return s;
 }
 function isleShow(s) {
-  if (s.shows === state) return; s.shows = state;
-  const name = state === "done" ? "checkmark" : state === "failed" ? "exclamationmark.triangle.fill" : "arrow.up", tint = color(state === "done" ? "systemGreenColor" : state === "failed" ? "systemRedColor" : "systemBlueColor");
+  if (s.shows === state + arrow) return; s.shows = state + arrow;
+  const name = state === "done" ? "checkmark" : state === "failed" ? "exclamationmark.triangle.fill" : arrow, tint = color(state === "done" ? "systemGreenColor" : state === "failed" ? "systemRedColor" : "systemBlueColor");
   for (const v of s.marks) { v.setImage_(symbolOf(name, 15)); v.setTintColor_(tint); fade(1, 0.1, v); }
 }
 function inIsle() {
@@ -191,10 +192,10 @@ function place() {
   if (!clock || steps % 5 === 0) clock = turned ? { frame: [width / 2 - 21, 6, 42, 20], seen: false } : findClock(width);
   if (clock.edge === undefined) clock.edge = !turned && hasIsland() ? Math.min(...islands(width).map(p => p.frame[0]).filter(left => left > clock.frame[0] + clock.frame[2] - 2), Infinity) - 3 : Infinity;      // nothing goes past it
   const [x, y, w, h] = clock.frame, middle = y + h / 2, tint = color(state === "failed" ? "systemRedColor" : "systemBlueColor");
-  const picture = state === "done" ? "checkmark" : state === "failed" ? "exclamationmark.triangle.fill" : how === "Behind the clock" || how === "Symbol" ? "arrow.up" : null;
+  const picture = state === "done" ? "checkmark" : state === "failed" ? "exclamationmark.triangle.fill" : how === "Behind the clock" || how === "Symbol" ? arrow : null;
   const parts = how === "Dynamic Island" ? islands(width) : [];
 
-  const look = [how, state].join();
+  const look = [how, state, arrow].join();
   if (ui.look !== look) {
     ui.look = look; ui.at = {}; ui.plate.setBackgroundColor_(tint); ui.symbol.setTintColor_(how === "Symbol" ? tint : color("whiteColor"));
     if (picture) ui.symbol.setImage_(cls("UIImage").systemImageNamed_(picture));
@@ -241,10 +242,10 @@ function showLight(next) {
   keepTicking();
 }
 const light = {
-  begin() { active++; if (state !== "sending") showLight("sending"); },
+  begin(way = "arrow.up") { arrow = way; active++; if (state !== "sending") showLight("sending"); },
   end(ok) { active = Math.max(0, active - 1); if (state === "sending") result = result === false ? false : ok; else if (!ok) showLight("failed"); },
   fail() { showLight("failed"); },
-  ask(run) { showLight("ask"); if (state === "ask") question = run; },
+  ask(run) { arrow = "arrow.up"; showLight("ask"); if (state === "ask") question = run; },
 };
 
 // ---- sending ----
@@ -541,10 +542,122 @@ function sendCopied(byHand) {
   });
 }
 
+// ---- what was copied on the PC ----
+// A sheet of iOS with the last things in Ditto. What is touched there is fetched and copied on the phone.
+const LISTED = 120, L = String((attempt("language", () => cls("NSLocale").preferredLanguages()) || [])[0] || "").startsWith("fr")
+  ? { title: "Copié sur le PC", wait: "Chargement…", empty: "Rien dans Ditto", away: "Le PC ne répond pas", old: "Mets à jour le serveur sur le PC", failed: "Le PC a refusé", settings: "Remplis l'adresse du PC et le jeton dans les réglages", image: "Image", text: "Texte", file: "Fichier", files: "fichiers", units: ["o", "Ko", "Mo", "Go"] }
+  : { title: "Copied on the PC", wait: "Loading…", empty: "Nothing in Ditto", away: "The PC does not answer", old: "Update the server on the PC", failed: "The PC refused", settings: "Fill in the address of the PC and the token in the settings", image: "Image", text: "Text", file: "File", files: "files", units: ["B", "KB", "MB", "GB"] };
+let list = null, session = null, ownUntil = 0;
+const readers = new Map();                    // the answers on their way, by the number of their task
+// A task without a delegate keeps what it got to itself. The delegate is told on the main queue.
+function openSession() {
+  const ended = (task, ok) => { const n = Number(task.taskIdentifier()), r = readers.get(n); readers.delete(n); if (r) r.then(ok ? task.response() : null, r.data); };
+  const Reader = newClass("DittoLinkReader", "NSObject", {
+    "URLSession:dataTask:didReceiveData:": ["v@:@@@", (self, orig, s, task, data) => { const r = readers.get(Number(task.taskIdentifier())); if (r) r.data.appendData_(data); }],
+    "URLSession:task:didCompleteWithError:": ["v@:@@@", (self, orig, s, task, error) => ended(task, !error)] });
+  return cls("NSURLSession").call("sessionWithConfiguration:delegate:delegateQueue:", cls("NSURLSessionConfiguration").ephemeralSessionConfiguration(), Reader.alloc().init(), cls("NSOperationQueue").mainQueue());
+}
+// then(code, data, response); code 0 = no answer
+function fetch(base, path, seconds, then) {
+  const go = attempt("the PC", () => {
+    session = session || openSession(); const request = cls("NSMutableURLRequest").requestWithURL_(cls("NSURL").URLWithString_(base + path)); request.setTimeoutInterval_(10);
+    request.call("setValue:forHTTPHeaderField:", "Bearer " + String(pref("token") || "").trim(), "Authorization");
+    const task = session.dataTaskWithRequest_(request), n = Number(task.taskIdentifier());
+    readers.set(n, { data: cls("NSMutableData").data(), then: (response, data) => then(response ? Number(response.statusCode()) : 0, data, response) });
+    task.resume(); after(seconds, () => { if (readers.has(n)) { readers.delete(n); task.call("cancel"); then(0); } }); return true;
+  });
+  if (!go) then(0);
+}
+const textOf = data => String(make("NSString", "initWithData:encoding:", data, 4) ?? "");
+const sizeOf = n => { let i = 0; while (n >= 1000 && i < 3) { n /= 1000; i++; } return (i && n < 10 ? n.toFixed(1) : Math.round(n)) + " " + L.units[i]; };
+const isLocked = () => { const c = cls("SBLockScreenManager"), l = ask(c, "sharedInstanceForMainDisplay") || ask(c, "sharedInstance"); return !!ask(l, "isUILocked"); };
+const pin = (a, b, by = 0) => a.call("constraintEqualToAnchor:constant:", b, by).setActive_(true);
+
+function openSheet() {
+  const scene = interfaceScene(); if (!scene) throw new Error("no scene");
+  const window = cls("UIWindow").alloc().initWithWindowScene_(scene), under = cls("UIViewController").alloc().init(), page = cls("UIViewController").alloc().init(), view = page.view();
+  window.setWindowLevel_(999999999); window.setBackgroundColor_(color("clearColor")); window.setRootViewController_(under); under.view().setBackgroundColor_(color("clearColor"));      // the indicator is above it
+  const head = cls("UILabel").alloc().init(), scroll = cls("UIScrollView").alloc().init(), rows = cls("UIStackView").alloc().init(), font = style => cls("UIFont").preferredFontForTextStyle_(style);
+  view.setBackgroundColor_(color("systemBackgroundColor")); head.setText_(L.title); head.setFont_(font("UICTFontTextStyleHeadline")); head.setTextAlignment_(1); rows.setAxis_(1);
+  for (const [v, parent] of [[head, view], [scroll, view], [rows, scroll]]) { v.setTranslatesAutoresizingMaskIntoConstraints_(false); parent.addSubview_(v); }
+  pin(head.topAnchor(), view.topAnchor(), 24); pin(head.leadingAnchor(), view.leadingAnchor(), 16); pin(head.trailingAnchor(), view.trailingAnchor(), -16);
+  pin(scroll.topAnchor(), head.bottomAnchor(), 12); for (const side of ["leadingAnchor", "trailingAnchor", "bottomAnchor"]) pin(scroll[side](), view[side]());
+  const inside = scroll.contentLayoutGuide(); for (const side of ["topAnchor", "leadingAnchor", "trailingAnchor", "bottomAnchor"]) pin(rows[side](), inside[side]());
+  pin(rows.widthAnchor(), scroll.frameLayoutGuide().widthAnchor());
+  page.setModalPresentationStyle_(1); const sheet = page.sheetPresentationController(), D = cls("UISheetPresentationControllerDetent");
+  sheet.setDetents_([D.mediumDetent(), D.largeDetent()]); sheet.setPrefersGrabberVisible_(true);
+  window.setHidden_(false); return { window, under, page, rows, font, shown: [], open: true, began: Date.now(), presented: false };
+}
+function fill(s, views) { for (const v of s.shown) v.removeFromSuperview(); s.shown = views; for (const v of views) s.rows.addArrangedSubview_(v); }
+function message(s, text) {
+  if (!s.open) return; const label = cls("UILabel").alloc().init(); label.setText_(text); label.setFont_(s.font("UICTFontTextStyleBody")); label.setTextColor_(color("secondaryLabelColor"));
+  label.setTextAlignment_(1); label.setNumberOfLines_(0); const h = label.heightAnchor().constraintEqualToConstant_(120); h.setActive_(true); fill(s, [label]);
+}
+const presses = [];                           // iOS keeps a handler for good, so each place in the list has one for all times
+const press = i => presses[i] = presses[i] || callback(() => { const s = list, item = s && s.items && s.items[i]; if (item) pick(s, item); });
+function row(s, item, i) {
+  const c = cls("UIButtonConfiguration").plainButtonConfiguration(), name = L[item.kind] || L.file;
+  const more = item.kind === "image" ? item.width ? item.width + " × " + item.height : "" : item.kind === "file" ? item.count > 1 ? item.count + " " + L.files : item.size >= 0 ? sizeOf(item.size) : "" : item.more;
+  c.setTitle_(item.title || name); if (more) c.setSubtitle_(more); c.setTitleAlignment_(1); c.setTitleLineBreakMode_(4); if (has(c, "setSubtitleLineBreakMode:")) c.setSubtitleLineBreakMode_(4);
+  const data = item.thumb ? make("NSData", "initWithBase64EncodedString:options:", item.thumb, 0) : null, picture = data && cls("UIImage").call("imageWithData:scale:", data, 3);
+  c.setImage_(picture || symbolOf(item.kind === "text" ? "text.alignleft" : item.kind === "image" ? "photo" : "doc", 19).call("imageWithTintColor:renderingMode:", color("systemBlueColor"), 1));
+  c.setImagePadding_(12); if (has(c, "setImageReservation:")) c.setImageReservation_(44); c.setContentInsets_([10, 16, 10, 16]); c.setBaseForegroundColor_(color("labelColor"));
+  const b = cls("UIButton").call("buttonWithConfiguration:primaryAction:", c, cls("UIAction").call("actionWithTitle:image:identifier:handler:", "", null, null, press(i)));
+  b.setContentHorizontalAlignment_(4); return b;
+}
+// The connection is kept as long as the list is open: over Tailscale a second one would take as long as the first.
+function closeSheet(s, picked) {
+  if (!s.open) return; s.open = false; if (list === s) list = null;
+  attempt("list", () => s.under.call("dismissViewControllerAnimated:completion:", true, null)); after(0.6, () => attempt("list", () => s.window.setHidden_(true)));
+  if (!picked && s.done) s.done(true, "list closed");
+}
+function watchSheet(s) {
+  if (!s.open) return;
+  if (attempt("list", () => !s.presented || !!s.under.presentedViewController()) && Date.now() - s.began < LISTED * 1000 && !isLocked()) return after(0.3, () => watchSheet(s)); closeSheet(s);
+}
+function pick(s, item) {
+  if (!s.open || !s.base) return; const { base, done } = s; closeSheet(s, true); light.begin("arrow.down");
+  const end = (ok, ...words) => { light.end(ok); tap(ok); if (done) done(ok, ...words); else log(...words); };
+  fetch(base, "/ditto/raw/" + Number(item.id), item.kind === "text" ? 20 : 300, (code, data, response) => {
+    if (code !== 200) return end(false, "not copied from the PC, code", code || "none");
+    const name = attempt("name", () => decodeURIComponent(String(response.valueForHTTPHeaderField_("X-Filename") || ""))) || "", kind = String(response.valueForHTTPHeaderField_("X-Kind"));
+    end(!!attempt("copying", () => { copyHere(kind, name, data); return true; }), kind, "copied from the PC");
+  });
+}
+function copyHere(kind, name, data) {
+  const b = board(); ownUntil = Date.now() + 1200;      // so that it is not sent back
+  if (kind === "text") { last = textOf(data); b.setString_(last); }
+  else {
+    last = Number(data.length()) + "/" + data.call("hash"); const ending = (/\.([^.]+)$/.exec(name) || [])[1], type = kind === "image" ? "public.png" : String(attempt("type", () => cls("UTType").typeWithFilenameExtension_(ending).identifier()) || "public.data");
+    if (kind === "image") b.call("setData:forPasteboardType:", data, type);
+    else { const p = make("NSItemProvider", "initWithItem:typeIdentifier:", data, type); p.setSuggestedName_(name); b.setItemProviders_([p]); }
+  }
+  seen = Number(b.changeCount());
+}
+function showList() {
+  if (list) return closeSheet(list);            // the same button closes it
+  if (isLocked()) { log("the list of the PC is not shown while the phone is locked"); return tap(false); }
+  const s = list = attempt("list", openSheet); if (!s) return tap(false);
+  message(s, L.wait); after(0.05, () => { if (!s.open) return; attempt("list", () => s.under.call("presentViewController:animated:completion:", s.page, true, null)); s.presented = true; }); watchSheet(s);
+  const base = String(pref("url") || "").trim().replace(/\/+$/, ""), far = address(pref("away")), no = (text, ...words) => { log(...words); message(s, text); };
+  if (!String(pref("token") || "").trim() || !/^https?:\/\/[^\/\s]+$/.test(base)) return no(L.settings, "fill in the address of the PC and the token in the settings");
+  const load = (from, done) => {
+    s.base = from; s.done = done; if (!s.open) return done && done(true, "list closed");
+    fetch(from, "/ditto/list?limit=" + (Number(pref("listed")) || 20), 15, (code, data) => {
+      if (!s.open) return; const items = code === 200 && attempt("list", () => JSON.parse(textOf(data)).items);
+      if (!items) return no(code === 404 ? L.old : code ? L.failed : L.away, "no list from the PC, code", code || "none");
+      if (!items.length) return message(s, L.empty); s.items = items; attempt("list", () => fill(s, items.map((item, i) => row(s, item, i)))); log("list of the PC:", items.length, "things");
+    });
+  };
+  if (!far) return load(base);
+  atHome(base, home => home ? load(base) : home === null ? no(L.away, "at home, but the PC does not answer") : s.open && overTailscale(far, (ok, ...words) => { log(...words); if (!ok) message(s, L.away); }, done => load(far, done)));
+}
+
 function look() {
   if (!pref("auto")) return;
   const count = Number(board().changeCount());
   if (count === seen) return;
+  if (Date.now() < ownUntil) { seen = count; return; }      // it came from the PC
   seen = count;
   sendCopied(false);
 }
@@ -563,10 +676,10 @@ onPrefs(() => {
   if (auto && !wasAuto) skipCurrent();
   wasAuto = auto;
 });
-onSwitch(on => { if (on) { skipCurrent(); if (isKept()) giveBack(); } else { dropVpn(); closeIsle(); state = null; active = 0; if (ui) { dismiss(); ui.window.setHidden_(true); } } });
+onSwitch(on => { if (on) { skipCurrent(); if (isKept()) giveBack(); } else { if (list) { const s = list; s.done = null; closeSheet(s); s.window.setHidden_(true); } readers.clear(); dropVpn(); closeIsle(); state = null; active = 0; if (ui) { dismiss(); ui.window.setHidden_(true); } } });
 every(0.5, look);
 // jinsb has onPost only where the script lives in SpringBoard without it.
-if (typeof onPost === "function") onPost(SEND_NOW, sendNow); else log("Send to PC does not work here: turn on Stay without jinsb");
+if (typeof onPost === "function") { onPost(SEND_NOW, sendNow); onPost(SHOW_LIST, showList); } else log("Send to PC does not work here: turn on Stay without jinsb");
 if (isKept()) after(2, giveBackAtStart);      // SpringBoard ended before it was done
 if (attempt("kept", () => kept().stringForKey_("island"))) { isleBad = true; log("SpringBoard ended just after the activity in the Dynamic Island: only the line is drawn. Choose the indicator again to try once more"); }
 log("ready");

@@ -13,7 +13,7 @@ Des tweaks pour [jinsb](https://github.com/34306/jinsb), sur iOS 27. Dans jinsb,
 | Tweak | Ce qu'il fait |
 |---|---|
 | **Boutons** | Choisis ce que font les boutons Action, latéral, volume et Commande de l'appareil photo |
-| **DittoLink** | Envoie ce que tu copies vers [Ditto](https://github.com/sabrogden/Ditto) sur ton PC Windows ([guide](server/ditto/README.md)) |
+| **DittoLink** | Envoie ce que tu copies vers [Ditto](https://github.com/sabrogden/Ditto) sur ton PC Windows, et montre ce que tu y as copié ([guide](server/ditto/README.md)) |
 | **No Favorite Button** | Enlève l'étoile du lecteur, sur l'écran verrouillé et dans le centre de contrôle |
 | **PC Battery** | Ajoute la batterie de ton PC Windows au widget Batteries ([guide](server/battery/README.md)) |
 | **Vibration Tile** | Un bouton du centre de contrôle pour couper ou remettre les vibrations |
@@ -36,7 +36,7 @@ Tweaks for [jinsb](https://github.com/34306/jinsb) on iOS 27. In jinsb, open Sou
 | Tweak | What it does |
 |---|---|
 | **Boutons** | Choose what the Action, side and volume buttons and Camera Control do |
-| **DittoLink** | Sends what you copy to [Ditto](https://github.com/sabrogden/Ditto) on your Windows PC ([guide, in French](server/ditto/README.md)) |
+| **DittoLink** | Sends what you copy to [Ditto](https://github.com/sabrogden/Ditto) on your Windows PC, and lists what you copied there ([guide, in French](server/ditto/README.md)) |
 | **No Favorite Button** | Removes the star from the player on the Lock Screen and in Control Center |
 | **PC Battery** | Adds the battery of your Windows PC to the Batteries widget ([guide, in French](server/battery/README.md)) |
 | **Vibration Tile** | A Control Center button that turns vibrations on and off |

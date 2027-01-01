@@ -339,6 +339,7 @@ const ACTIONS = {
   "Shortcut 2": () => runShortcut("shortcut2"),
   "Shortcut 3": () => runShortcut("shortcut3"),
   "Send to PC": () => post("com.ngd.dittolink.send"),            // DittoLink sends what is copied
+  "PC Clipboard": () => post("com.ngd.dittolink.history"),       // DittoLink lists what was copied on the PC
   "Open Link": () => openURL(String(pref("url") || "").trim()),
   "Last App": () => openApp(lastApp),
   "Music App": () => { const app = send(media(), "nowPlayingApplication"); if (app) openApp(app.bundleIdentifier()); },
@@ -438,7 +439,7 @@ const ACTIONS = {
 };
 
 // ---- hooks ----
-const VERSION = "1.2.1";
+const VERSION = "1.3";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 

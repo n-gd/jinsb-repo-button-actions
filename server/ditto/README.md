@@ -4,7 +4,7 @@ Deux méthodes, qui se complètent :
 
 | | Raccourcis | Tweak jinsb « DittoLink » |
 |---|---|---|
-| PC → iPhone | oui, bouton Action ou toucher le dos | non |
+| PC → iPhone | oui, bouton Action ou toucher le dos | oui, une liste qui s'ouvre avec un bouton |
 | iPhone → PC | oui, à la demande | oui, **automatique à chaque copie** |
 | Prérequis | aucun | iOS 27.0 à 27.2.1 et jinsb installé |
 | Risque | aucun | jinsb exploite une faille du noyau iOS : plantages et redémarrages de SpringBoard possibles |
@@ -134,6 +134,19 @@ presse-papiers et envoie chaque nouvelle copie au serveur, ce que Raccourcis ne 
 
 **Envoyer à la main** ce qui est copié, quel que soit son type : dans **Boutons**, donne à un bouton l'action *Send to PC*. L'iPhone
 vibre quand c'est arrivé, et autrement en cas d'échec. Limite : 50 Mo et un seul élément. Pour plus, utilise « Partager vers le PC ».
+
+**La liste du PC** : dans **Boutons**, donne à un bouton l'action *PC Clipboard*. Une feuille s'ouvre avec les derniers éléments de Ditto : touche-en un
+et il est copié sur l'iPhone, prêt à coller. Tire la feuille vers le bas ou appuie de nouveau sur le bouton pour la fermer. Elle ne s'ouvre pas quand l'iPhone
+est verrouillé. Hors de chez toi, elle passe par Tailscale, connecté tant qu'elle est ouverte. Il faut un `ditto_server.py` à jour sur le PC.
+
+Pour mettre à jour un serveur installé avec `demarrage.ps1` :
+
+```powershell
+$d = (Get-ScheduledTask 'Serveur Ditto iPhone').Actions[0].WorkingDirectory
+Copy-Item "$d\ditto_server.py" "$d\ditto_server.old.py" -Force
+irm https://raw.githubusercontent.com/n-gd/GD/main/server/ditto/ditto_server.py -OutFile "$d\ditto_server.py"
+Stop-ScheduledTask 'Serveur Ditto iPhone'; Start-Sleep 2; Start-ScheduledTask 'Serveur Ditto iPhone'
+```
 
 **L'indicateur** apparaît par-dessus tout, même une vidéo en plein écran, seulement pendant un envoi : bleu qui pulse pendant l'envoi, bleu avec une
 coche à l'arrivée, rouge avec un triangle en cas d'échec. Le réglage « Indicator » choisit sa forme, et la montre dès que tu en changes :
