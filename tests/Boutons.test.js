@@ -32,7 +32,7 @@ function world(prefs, state = {}) {
       if (sel === "accessibilityWorkflowsWithError:") { const list = w.shortcuts; return list === undefined ? [] : list; }
       if (sel === "initWithWorkflowIdentifier:") sent.push([sel, ...a]);
       if (w.intent !== undefined) {
-        if (sel === "actionForBundleIdentifier:andActionIdentifier:error:") { w.reads = (w.reads || 0) + 1; return a[1] === "StartCaptureIntent" ? w.intent : null; }
+        if (sel === "actionForBundleIdentifier:andActionIdentifier:error:") { if (a[1] !== "StartCaptureIntent") return w.openIntent || null; w.reads = (w.reads || 0) + 1; return w.intent; }
         if (sel === "enumsForBundleIdentifier:error:") return w.enums;
         if (sel === "actionIdentifiersForBundleIdentifier:error:") return ["OtherIntent"];
         const made = { "initWithIdentifier:value:": () => [a[0], a[1]], "initWithValue:valueType:": () => a[0], "initWithMetadata:bundleIdentifier:parameters:": () => a[2], "initWithLinkAction:bundleIdentifier:runSource:": () => { sent.push(["record", a[0], a[1]]); return obj(sel); } }[sel];
@@ -50,7 +50,7 @@ function world(prefs, state = {}) {
     return new Proxy({}, { get: (_, k) => k === "call" ? call : typeof k === "string" ? (...a) => call(k.replace(/_$/, ":"), ...a) : undefined });
   };
   const env = {
-    cls: n => obj(n), log: (...a) => logs.push(a.join(' ')), device: { model: state.model || "t", system: "27" }, pref: k => ({ ...defaults, ...prefs })[k],
+    cls: n => w.ax && w.ax(n) || obj(n), log: (...a) => logs.push(a.join(' ')), device: { model: state.model || "t", system: "27" }, pref: k => ({ ...defaults, ...prefs })[k],
     hook: (c, s, f) => { hooks[c + " " + s] = f; return true; }, onSwitch: () => {}, onPrefs: f => { w.changed = f; }, views: () => [], whenGone: () => {}, every: () => {}, post: n => { sent.push(["post", n]); },
     after: (s, f) => timers.push({ at: t + s, f }), Date: class { static now() { return t * 1000; } getHours() { return values.hour ?? 12; } },
   };
@@ -184,13 +184,34 @@ function record({ modes = ["photo", "slomo", "video", "spatialVideo"], lenses = 
   const w = world({ actionPress: action }, state), type = id => ({ call: (s, a) => s === "respondsToSelector:" ? !!id : id });
   w.intent = none ? null : thing({ parameters: [thing({ name: "captureMode", valueType: type("CaptureMode") }), thing({ name: "timer", valueType: type(null) }), thing({ name: "device", valueType: type("CaptureDevice") })] });
   w.enums = [["CaptureMode", modes], ["CaptureDevice", lenses]].map(([identifier, cases]) => thing({ identifier, cases: cases.map(c => thing({ identifier: c })) }));
-  w.wait(1.5); w.before = w.reads; w.act(); w.wait(0.5); if (opens) w.front("com.apple.camera"); w.wait(4); return w;
+  w.wait(1.5); w.before = w.reads; w.act(); w.wait(0.5); if (opens) w.front("com.apple.camera"); w.wait(8); return w;
 }
 const started = w => w.sent.filter(s => s[0] === "record").map(s => s[1]), opened = w => w.names().includes("openURL:options:completionHandler:");
 test("Record: video with the ultra wide camera, prepared before the press", () => { for (const lens of ["backUltraWide", "superWide", "ultra_wide", "0.5x"]) { const w = record({ lenses: ["front", "back", lens] }); assert.deepEqual(started(w), [[["captureMode", "video"], ["device", lens]]], lens); assert.equal(w.before, 1); assert.equal(w.reads, 1); assert(!opened(w)); } });
 test("Record: without a 0.5x option it still records, and the log lists the options", () => { const w = record({ lenses: ["front", "back"] }); assert.deepEqual(started(w), [[["captureMode", "video"]]]); assert(w.logs.some(l => l.includes("device can be front, back. No 0.5x"))); });
 test("Record: never starts a photo: without the video mode or the intent it only opens Camera", () => { for (const o of [{ modes: ["photo", "spatialVideo"] }, { none: true }]) { const w = record(o); assert.deepEqual(started(w), []); assert(opened(w)); } });
 test("Record: opens Camera if the intent did not, but not over the Lock Screen", () => { assert(opened(record({ opens: false }))); assert(!opened(record({ opens: false, state: { uiLocked: true } }))); });
+// Camera's screen as VoiceOver sees it. by: what lowers the zoom; press: whether the shutter takes a press; opening: whether the intent that opens a mode exists
+function lens({ by = 2005, action = "Photo 0.5x", at = 1, press = true, opening = true, before = 0, front = 0.5, shutter = "Prendre une photo", app = "com.apple.camera", state } = {}) {
+  const LEVELS = [0.5, 1, 2], w = world({ actionPress: action }, state), cam = w.camera = { zoom: at, shots: [], setting: before, touches: [], took: null }, type = { call: s => s === "respondsToSelector:" ? true : "CaptureMode" };
+  const element = (values, more = {}) => ({ call: (s, ...a) => s === "respondsToSelector:" ? true : s in more ? more[s](...a) : values[s] ?? null });
+  const shift = d => { cam.zoom = LEVELS[Math.max(0, Math.min(2, LEVELS.indexOf(cam.zoom) + d))]; };
+  const screen = () => cam.setting && cam.open ? [element({ label: "Viseur", frame: [0, 60, 320, 420] }), element({ label: "Zoom", value: String(cam.zoom).replace(".", ",") + (cam.zoom === 1 ? ",0x" : "x"), frame: [100, 440, 120, 40] }, { "performAction:": n => { if (n === by) shift(-1); else if (n === 2004 || n === 2005) shift(1); } }),
+    element({ label: shutter, frame: [125, 560, 70, 70] }, { press: () => { if (press) cam.shots.push(cam.zoom); return press; } }), element({ label: "Photo", frame: [130, 640, 60, 20] })] : [];
+  w.ax = n => ({ AXElement: element({}, { primaryApp: () => cam.setting ? element({ bundleId: app }, { visibleElements: screen }) : null }), AXUIElement: element({}), AXBackBoardServer: element({}, { server: () => element({}, { "postEvent:systemEvent:": e => { cam.touches.push(e); if (e[0] === 1 && e[2] > 500) cam.shots.push(cam.zoom); if (e[0] === 1 && e[2] < 500 && e[1] < 140 && by === "touch") cam.zoom = 0.5; } }) }),
+    AXEventRepresentation: element({}, { "touchRepresentationWithHandType:location:": (t, p) => [t, ...p] }), NSUserDefaults: element({}, { alloc: () => element({}, { "initWithSuiteName:": () => element({}, { "objectForKey:": () => cam.setting, "setObject:forKey:": v => { cam.setting = v; }, "removeObjectForKey:": () => { cam.setting = null; } }) }) }) })[n];
+  w.openIntent = opening ? thing({ parameters: [thing({ name: "target", valueType: type })] }) : null;
+  w.intent = thing({ parameters: [thing({ name: "captureMode", valueType: type })] }); w.enums = [thing({ identifier: "CaptureMode", cases: ["photo", "video"].map(c => thing({ identifier: c })) })];
+  w.wait(1.5); w.act(); w.wait(front); if (front < 5) { cam.open = true; w.front("com.apple.camera"); } w.wait(9); return w;
+}
+const wideShot = (w, zoom = 0.5) => { assert.deepEqual(w.camera.shots, [zoom], w.logs.join("\n")); assert(!w.camera.setting, "the setting was left on"); };
+test("0.5x: opens Camera in the right mode, lowers the zoom, then presses the shutter", () => { for (const [action, mode] of [["Photo 0.5x", "photo"], ["Video 0.5x", "video"]]) { const w = lens({ action }); wideShot(w); assert.deepEqual(started(w), [[["target", mode]]]); assert.deepEqual(w.camera.touches, []); } });
+test("0.5x: another way to lower the zoom if the first does nothing or the opposite", () => { for (const by of [2004, "touch"]) { const w = lens({ by }); wideShot(w); } wideShot(lens({ at: 2 })); wideShot(lens({ at: 0.5 })); });
+test("0.5x: a shutter that takes no press is touched, one with an unknown name is found by its place", () => { const w = lens({ press: false }); wideShot(w); assert.deepEqual(w.camera.touches, [[1, 160, 595], [6, 160, 595]]); wideShot(lens({ shutter: "写真を撮る" })); });
+test("0.5x: without the opening intent Camera opens by its address", () => { const w = lens({ opening: false }); wideShot(w); assert(opened(w)); assert.deepEqual(started(w), []); });
+test("0.5x: if it cannot be reached a photo is taken all the same, and the setting is put back", () => { const w = lens({ by: "nothing" }); assert.deepEqual(w.camera.shots, []); assert.deepEqual(started(w).at(-1), [["captureMode", "photo"]]); assert(!w.camera.setting); const v = lens({ front: 9 }); assert.deepEqual(started(v).at(-1), [["captureMode", "photo"]]); assert(!v.camera.setting); });
+test("0.5x: the screen of another app is never touched", () => { const w = lens({ app: "a.b" }); assert.deepEqual(w.camera.shots, []); assert.deepEqual(w.camera.touches, []); assert.deepEqual(started(w).at(-1), [["captureMode", "photo"]]); });
+test("0.5x: the setting stays on for someone who uses it", () => { const w = lens({ before: 1 }); assert.deepEqual(w.camera.shots, [0.5]); assert.equal(w.camera.setting, 1); });
 const PHOTO = "Photo 0.5x";
 test("Photo: a photo with the ultra wide camera, prepared before the press", () => { const w = record({ action: PHOTO }); assert.deepEqual(started(w), [[["captureMode", "photo"], ["device", "backUltraWide"]]]); assert.equal(w.before, 1); assert.equal(w.reads, 1); assert(w.logs.some(l => l.startsWith("Photo: device can be"))); assert(!opened(w)); });
 test("Photo: never starts a video, and opens Camera in photo mode instead", () => { const w = record({ action: PHOTO, modes: ["video", "spatialPhoto"] }); assert.deepEqual(started(w), []); assert(opened(w)); });

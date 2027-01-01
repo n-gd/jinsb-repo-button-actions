@@ -124,7 +124,7 @@ function runShortcut(key) {
 // Its options are read from iOS, as their names are not public: the mode, and the ultra wide camera (0.5x) if offered.
 const CAMERA = "com.apple.camera", CAPTURES = { "Video 0.5x": ["video", "Record:"], "Photo 0.5x": ["photo", "Photo:"] };
 const make = (name, sel, ...args) => cls(name).call("alloc").call(sel, ...args);
-const captures = {};                          // mode => the action to run, ready before the press
+const captures = {}, openers = {}, lensChosen = {};      // mode => the action that starts, the one that only opens Camera, whether the first one takes 0.5x
 function readCapture(name) {
   const [mode, tag] = CAPTURES[name], say = (...a) => { log(tag, ...a); return null; };
   if (!["LNMetadataProvider", "LNAction", "LNProperty", "LNValue", "WFLinkActionWorkflowRunnerClient"].every(n => cls(n))) return say("iOS has no app intents here");
@@ -139,19 +139,94 @@ function readCapture(name) {
     if (!options) continue;                   // the timer
     const cases = (send(options, "cases") || []).map(c => send(c, "identifier")), lens = /device|lens|camera/i.test(name + id) && !/mode/i.test(name);
     const pick = cases.find(c => lens ? /ultra|super|0[._]?5/i.test(c) : c.toLowerCase() === mode);
-    say(name, "can be", cases.join(", ") + ".", pick ? "Using " + pick : lens ? "No 0.5x among them, so Camera chooses" : "None used");
+    say(name, "can be", cases.join(", ") + ".", pick ? "Using " + pick : lens ? "No 0.5x among them" : "None used");
     if (!pick) continue;
-    if (!lens) right = true;
+    if (lens) lensChosen[mode] = true; else right = true;
     values.push(make("LNProperty", "initWithIdentifier:value:", name, make("LNValue", "initWithValue:valueType:", pick, type)));
   }
   if (!right) return say("no " + mode + " mode");             // else a photo could become a video, or the other way round
+  const opening = send(provider, "actionForBundleIdentifier:andActionIdentifier:error:", CAMERA, "OpenCaptureModeIntent", 0), target = (send(opening, "parameters") || [])[0], type = send(target, "valueType");
+  if (has(type, "enumerationIdentifier")) openers[mode] = make("LNAction", "initWithMetadata:bundleIdentifier:parameters:", opening, CAMERA,
+    [make("LNProperty", "initWithIdentifier:value:", send(target, "name"), make("LNValue", "initWithValue:valueType:", mode, type))]);
   return captures[mode] = make("LNAction", "initWithMetadata:bundleIdentifier:parameters:", intent, CAMERA, values);
+}
+const runIntent = action => send(kept.capture = make("WFLinkActionWorkflowRunnerClient", "initWithLinkAction:bundleIdentifier:runSource:", action, CAMERA, 0), "start");
+
+// iOS 27 offers only back and front there, not 0.5x. Then Camera is used the way VoiceOver does it: open it, lower its zoom,
+// see whether that has worked, press the shutter. Apps describe their screen only while this setting is on, so it is
+// turned on for these seconds and put back.
+const DESCRIBE = "ApplicationAccessibilityEnabled";
+function describing(on) {
+  const store = kept.accessibility = kept.accessibility || make("NSUserDefaults", "initWithSuiteName:", "com.apple.Accessibility");
+  const tell = () => { store.call("synchronize"); post("com.apple.accessibility.cache.app.ax"); post("com.apple.accessibility.cache.ax"); };
+  if (on) { const was = store.call("objectForKey:", DESCRIBE); if (Number(was || 0)) return; kept.described = was === undefined ? null : was; store.call("setObject:forKey:", true, DESCRIBE); return tell(); }
+  if (kept.described === undefined) return;
+  if (kept.described === null) store.call("removeObjectForKey:", DESCRIBE); else store.call("setObject:forKey:", kept.described, DESCRIBE);
+  kept.described = undefined; tell();
+}
+function cameraScreen() {
+  const c = cls("AXElement"); let app = c && send(c, "primaryApp"); const id = send(app, "bundleId");
+  if (!app || id && id !== CAMERA || !id && frontApp !== CAMERA) {
+    const pid = Number(send(send(send(shared("SBApplicationController"), "applicationWithBundleIdentifier:", CAMERA), "processState"), "pid") || 0);
+    const ui = pid > 0 && cls("AXUIElement") ? send(cls("AXUIElement"), "uiApplicationWithPid:", pid) : null; app = ui ? c.call("elementWithUIElement:", ui) : null;
+  }
+  const all = send(app, "visibleElements"); return Array.isArray(all) ? all : [];
+}
+const frameOf = e => (send(e, "frame") || []).map(Number), around = f => f.map(Math.round).join(" ");
+const zoomOf = e => { const m = /^\D{0,3}(\d+(?:[.,]\d+)?)\s?[x×]$/i.exec(String(send(e, "value") || "").trim()); return m ? Number(m[1].replace(",", ".")) : null; };
+function touchAt(x, y) {
+  const event = type => send(send(cls("AXBackBoardServer"), "server"), "postEvent:systemEvent:", cls("AXEventRepresentation").call("touchRepresentationWithHandType:location:", type, [x, y]), true);
+  event(1); after(0.06, () => event(6));      // down, up
+}
+// Ways to lower the zoom. The one that has worked is the first one the next time. 0.5x is the left one of the lens buttons.
+const LOWER = { "step 2005": e => send(e, "performAction:", 2005), "step 2004": e => send(e, "performAction:", 2004),
+  "touch": e => { const [x, y, w, h] = frameOf(e); touchAt(w > 80 ? x + w / 6 : x - 20, y + h / 2); } };
+const SHUTTER = /prendre|take|shoot|shutter|capture|record|enreg|démarrer|scatta|registra|tomar|hacer|grabar|aufn|foto machen/i;
+function shutterOf(all) {
+  const named = all.find(e => SHUTTER.test(String(send(e, "label") || ""))); if (named) return named;
+  const frames = all.map(frameOf), right = Math.max(...frames.map(f => f[0] + f[2])), low = Math.max(...frames.map(f => f[1] + f[3]));      // round, in the middle, below
+  return all.find((e, i) => { const [x, y, w, h] = frames[i]; return w >= 50 && w < 120 && Math.abs(w - h) < 12 && Math.abs(x + w / 2 - right / 2) < 20 && y > low * 0.6; });
+}
+function captureWide(mode, tag, start, open) {
+  if (kept.wide) return log(tag, "still busy with the last one");
+  kept.wide = true;
+  const began = Date.now(), passed = () => (Date.now() - began) / 1000, wasOpen = frontApp === CAMERA; let again = false, lowered = 0;
+  const end = why => { kept.wide = false; after(why ? 0 : 1, () => { if (!kept.wide) describing(false); }); if (why) { log(tag, why + ", so Camera chooses the lens"); runIntent(start); } };
+  const step = (seconds, run) => after(seconds, () => { try { run(); } catch (e) { end("failed: " + (e && e.message || e)); } });
+  const look = () => {
+    const all = cameraScreen(), zoom = all.find(e => zoomOf(e) !== null);
+    if (zoom) return zoomOf(zoom) < 0.7 ? step(0.25, shoot) : lower(zoom, zoomOf(zoom));
+    if (passed() > 6) return end(all.length ? "no zoom among " + all.length + " elements" : "its screen could not be read");
+    if (!again && passed() > 2.5 && frontApp !== CAMERA && !locked()) { again = true; log(tag, "Camera did not open, opening it in " + mode + " mode"); open(); }
+    step(0.15, look);
+  };
+  const ways = Object.keys(LOWER).sort((a, b) => (b === kept.lower) - (a === kept.lower));
+  const lower = (zoom, from) => {
+    const way = ways[0]; if (!way || ++lowered > 8) return end("the zoom stays at " + from + "x");
+    LOWER[way](zoom);
+    step(0.35, () => {
+      const now = cameraScreen().map(zoomOf).find(n => n !== null);
+      log(tag, "zoom", from, "->", now === undefined ? "?" : now, "by", way, "at", around(frameOf(zoom)));
+      if (now < from) kept.lower = way; else ways.shift();
+      look();
+    });
+  };
+  const shoot = () => {
+    const button = shutterOf(cameraScreen()); if (!button) return end("no shutter found");
+    const ok = send(button, "press"), f = frameOf(button);
+    if (!ok && f.length === 4) touchAt(f[0] + f[2] / 2, f[1] + f[3] / 2);
+    log(tag, "0.5x, shutter", send(button, "label"), "at", around(f), ok ? "pressed" : "touched", "after", passed().toFixed(1), "s"); end();
+  };
+  describing(true);
+  if (openers[mode]) runIntent(openers[mode]); else open();
+  step(wasOpen ? 0.6 : 0.3, look);            // Camera can still be in the other mode
 }
 function capture(name) {
   const [mode, tag] = CAPTURES[name], open = () => openURL("camera://configuration?capturemode=" + mode + "&capturedevice=back");
   const start = captures[mode] || readCapture(name);
   if (!start) return open();                  // at least Camera, in the right mode
-  send(kept.capture = make("WFLinkActionWorkflowRunnerClient", "initWithLinkAction:bundleIdentifier:runSource:", start, CAMERA, 0), "start");
+  if (!lensChosen[mode] && cls("AXElement")) return captureWide(mode, tag, start, open);
+  runIntent(start);
   after(2.5, () => {
     if (frontApp === CAMERA || locked()) return;
     log(tag, "Camera did not open, opening it in " + mode + " mode"); open();
@@ -351,7 +426,7 @@ const ACTIONS = {
 };
 
 // ---- hooks ----
-const VERSION = "1.1";
+const VERSION = "1.2";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 
