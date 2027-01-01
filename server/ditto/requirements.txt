@@ -1,0 +1,6 @@
+flask>=3.0
+pillow>=10.1
+pywin32>=306
+waitress>=3.0
+# Facultatif, pour coller les photos HEIC comme images :
+# pillow-heif
