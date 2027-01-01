@@ -105,6 +105,19 @@ presse-papiers et envoie chaque nouvelle copie au serveur, ce que Raccourcis ne 
 **Envoyer à la main** ce qui est copié, quel que soit son type : dans **Boutons**, donne à un bouton l'action *Send to PC*. L'iPhone
 vibre quand c'est arrivé, et autrement en cas d'échec. Limite : 50 Mo et un seul élément. Pour plus, utilise « Partager vers le PC ».
 
+**L'indicateur** apparaît par-dessus tout, même une vidéo en plein écran, seulement pendant un envoi : bleu qui pulse pendant l'envoi, bleu avec une
+coche à l'arrivée, rouge avec un triangle en cas d'échec. Le réglage « Indicator » choisit sa forme, et la montre dès que tu en changes :
+
+| Réglage | Forme |
+|---|---|
+| Behind the clock | pastille derrière l'heure |
+| Dot | petit point à côté de l'heure |
+| Symbol | flèche, coche ou triangle à côté de l'heure |
+| Dynamic Island | contour de la Dynamic Island, qui suit sa taille avec la musique |
+| Off | rien |
+
+Hors de chez toi, chaque copie échoue : seul le premier échec vibre. Coupe l'envoi si le rouge te gêne.
+
 Pour couper ou remettre l'envoi sans ouvrir jinsb : dans Raccourcis, l'action **Change Tweak Setting** (jinsb 2.5 ou plus)
 avec le réglage « Send each copy ». Et **Boutons** peut lancer « Depuis le PC » avec un bouton : action *Shortcut 1*.
 

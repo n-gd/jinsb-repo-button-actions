@@ -26,7 +26,7 @@ Des tweaks pour [jinsb](https://github.com/34306/jinsb), sur iOS 27. Dans jinsb,
 
 > Boutons remplace Triggr Lite. N'utilise pas les deux en même temps, car chaque appui compterait deux fois.
 
-**DittoLink** envoie tes copies sur ton réseau sans chiffrement, sauf ce qu'un gestionnaire de mots de passe marque comme confidentiel.
+**DittoLink** envoie tes copies sur ton réseau sans chiffrement, sauf ce qu'un gestionnaire de mots de passe marque comme confidentiel. Une pastille derrière l'heure, un point, un symbole ou le contour de la Dynamic Island montre l'envoi en cours, l'arrivée ou l'échec.
 
 ## English
 
@@ -48,7 +48,7 @@ Tweaks for [jinsb](https://github.com/34306/jinsb) on iOS 27. In jinsb, open Sou
 
 > Boutons replaces Triggr Lite. Don't use both, or each press counts twice.
 
-**DittoLink** sends your copies over your network without encryption, except what a password manager marks as concealed.
+**DittoLink** sends your copies over your network without encryption, except what a password manager marks as concealed. A pill behind the clock, a dot, a symbol or the outline of the Dynamic Island shows that something is being sent, has arrived or failed.
 
 ## Code
 

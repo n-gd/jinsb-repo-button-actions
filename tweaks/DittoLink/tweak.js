@@ -15,10 +15,10 @@ queue.setMaxConcurrentOperationCount_(1);
 let seen = Number(board().changeCount());       // what was copied before the start is not sent
 
 // Calls then() once done() is true, gives up after `seconds`.
-function waitFor(done, seconds, what, then) {
+function waitFor(done, seconds, what, then, tooLate) {
   if (done()) return then();
-  if (seconds <= 0) return log(what + ": no answer");
-  after(0.25, () => waitFor(done, seconds - 0.25, what, then));
+  if (seconds <= 0) { log(what + ": no answer"); if (tooLate) tooLate(); return; }
+  after(0.25, () => waitFor(done, seconds - 0.25, what, then, tooLate));
 }
 
 // iOS asks "Allow Paste" for each read. The question comes from the process "pasted" as an alert of SpringBoard. It is
@@ -47,13 +47,140 @@ function read(selector, argument, use) {
   });
 }
 
+// ---- the indicator ----
+// A window over everything SpringBoard shows, also over full screen video. It is there only while something is sent:
+// blue and pulsing, then blue with a check mark, or red with a triangle. Green and orange belong to camera and microphone.
+const STEP = 0.1, SHORTEST = 10, DONE = 14, FAILED = 40;      // in steps: a text is sent too fast to be seen otherwise
+const STYLES = ["Behind the clock", "Dot", "Symbol", "Dynamic Island"];
+const ISLAND = "SBSystemApertureContainerView", CLOCK = "STUIStatusBarStringView";
+const color = name => cls("UIColor")[name](), round = n => Math.round(n * 2) / 2;
+let ui = null, state = null, result = null, active = 0, steps = 0, ticking = false, clock = null, told = "";
+const style = () => STYLES.includes(String(pref("light"))) ? String(pref("light")) : null;
+// Nothing that goes wrong here may keep something from being sent.
+function safely(fn) { try { return fn(); } catch (e) { log("indicator:", String(e)); state = null; if (ui) try { ui.window.setHidden_(true); } catch (again) { } } }
+
+function interfaceScene() {                     // SpringBoard has more scenes, the Dynamic Island has its own
+  let best = null, most = -1;
+  for (const s of cls("UIApplication").sharedApplication().connectedScenes().allObjects()) {
+    if (!s.isKindOfClass_(cls("UIWindowScene"))) continue;
+    const n = (Number(s.activationState()) === 0 ? 1 : 0) + (s.session().role() === "UIWindowSceneSessionRoleApplication" ? 2 : 0);
+    if (n > most) { most = n; best = s; }
+  }
+  return best;
+}
+function build() {
+  const scene = interfaceScene(); if (!scene) throw new Error("no scene");
+  const window = cls("UIWindow").alloc().initWithWindowScene_(scene), page = cls("UIViewController").alloc().init(), root = page.view();
+  const add = view => { view.setUserInteractionEnabled_(false); view.setHidden_(true); root.addSubview_(view); return view; }, make = name => cls(name).alloc().initWithFrame_([0, 0, 10, 10]);
+  window.setFrame_(cls("UIScreen").mainScreen().bounds()); window.setWindowLevel_(1000000000);
+  window.setBackgroundColor_(color("clearColor")); window.setUserInteractionEnabled_(false); window.setRootViewController_(page);
+  root.setBackgroundColor_(color("clearColor")); root.setUserInteractionEnabled_(false);
+  whenGone(window, "setHidden:", 1);
+  const plate = add(make("UIView")), text = add(make("UILabel")), symbol = add(make("UIImageView"));
+  symbol.setContentMode_(1);
+  // A button's background takes its outline as a UIColor. A layer wants a CGColor, which a script must not pass.
+  return { window, root, plate, text, symbol, rings: [0, 1].map(() => add(cls("UIButton").buttonWithType_(0))), at: {} };
+}
+function move(name, view, frame, radius) {      // only what has changed is sent
+  const key = frame ? frame.map(round).join() + "/" + round(radius || 0) : "";
+  if (ui.at[name] === key) return false;
+  ui.at[name] = key; view.setHidden_(!frame); if (frame) view.setFrame_(frame.map(round)); return true;
+}
+function fade(alpha, seconds) {
+  const V = cls("UIView"); V.call("beginAnimations:context:", null, null); V.setAnimationDuration_(seconds); ui.root.setAlpha_(alpha); V.commitAnimations();
+}
+const onScreen = view => view.call("convertRect:toView:", view.bounds(), null).map(Number);
+const seenIn = view => !!view.window() && !view.isHidden() && Number(view.alpha()) > 0.05;
+
+function findClock(width) {
+  for (const view of views(CLOCK)) {
+    const text = String(view.text() || "").split("\n")[0]; if (!/^\D{0,8}\d{1,2}[:.]\d{2}\D{0,8}$/.test(text)) continue;
+    const r = onScreen(view); if (r[2] > 10 && r[1] >= 0 && r[1] < 90 && r[0] >= 0 && r[0] + r[2] / 2 < width / 2) return { frame: r, text, font: view.font() };
+  }
+  const now = new Date(), two = n => String(n).padStart(2, "0");      // hidden, for example by a full screen video
+  return { frame: [width * 0.165 - 21, hasIsland() ? 21 : 12, 42, 20], text: two(now.getHours()) + ":" + two(now.getMinutes()), font: null };
+}
+const hasIsland = () => Number(ui.window.safeAreaInsets()[0]) > 51;
+// Every part of the island with its corner radius: it grows with music, and a second activity makes a circle beside it.
+function islands(width) {
+  const found = [], keys = new Set();
+  for (const view of views(ISLAND)) {
+    if (!seenIn(view)) continue;
+    const r = onScreen(view), key = r.map(Math.round).join();
+    if (r[2] < 30 || r[3] < 30 || r[2] > width || r[3] > 400 || r[1] < 0 || r[1] > 90 || keys.has(key)) continue;
+    keys.add(key); const radius = Number(view.layer().cornerRadius()); found.push({ frame: r, radius: radius > 4 ? Math.min(radius, r[3] / 2) : Math.min(44, r[3] / 2) });
+  }
+  if (found.length) return found.slice(0, 2);
+  return [{ frame: [width / 2 - 63, width > 400 && width < 430 || width > 435 ? 14 : 11, 126, 37], radius: 18.5 }];      // at rest: the hole of the camera
+}
+function outline(button, radius) {
+  const c = cls("UIButtonConfiguration").plainButtonConfiguration(), b = c.background();
+  c.setCornerStyle_(-1); b.setCornerRadius_(radius); b.setBackgroundColor_(color("clearColor")); b.setStrokeColor_(color(state === "failed" ? "systemRedColor" : "systemBlueColor")); b.setStrokeWidth_(3); button.setConfiguration_(c);
+}
+
+function place() {
+  const [, , width, height] = ui.root.bounds().map(Number), turned = width > height; let how = style();
+  if (how === "Dynamic Island" && (turned || !hasIsland())) how = "Behind the clock";
+  if (!clock || steps % 5 === 0) clock = turned ? { frame: [width / 2 - 21, 6, 42, 20], text: "", font: null } : findClock(width);
+  const [x, y, w, h] = clock.frame, middle = y + h / 2, tint = color(state === "failed" ? "systemRedColor" : "systemBlueColor");
+  const picture = state === "done" ? "checkmark" : state === "failed" ? "exclamationmark.triangle.fill" : how === "Symbol" ? "arrow.up" : null;
+  const parts = how === "Dynamic Island" ? islands(width) : [];
+
+  const look = [how, state, clock.text].join();
+  if (ui.look !== look) {
+    ui.look = look; ui.at = {}; ui.plate.setBackgroundColor_(tint); ui.symbol.setTintColor_(how === "Symbol" ? tint : color("whiteColor"));
+    if (picture) ui.symbol.setImage_(cls("UIImage").systemImageNamed_(picture));
+    ui.text.setFont_(clock.font || cls("UIFont").call("systemFontOfSize:weight:", 17, 0.3)); ui.text.setTextColor_(color("whiteColor")); ui.text.setText_(clock.text); ui.text.sizeToFit();
+  }
+  const pill = how === "Behind the clock", size = ui.text.bounds().map(Number), wide = clock.text ? size[2] : 0, left = x + w / 2 - wide / 2;
+  const plate = pill ? [left - 9, middle - 12, wide + 18 + (picture ? 19 : 0), 24] : how === "Dot" ? [x + w + 5, middle - 4, 8, 8] : null;
+  if (move("plate", ui.plate, plate, plate && plate[3] / 2) && plate) ui.plate.layer().setCornerRadius_(plate[3] / 2);
+  move("text", ui.text, pill && wide ? [left, middle - size[3] / 2, wide, size[3]] : null);
+  move("symbol", ui.symbol, pill && picture ? [left + wide + 4, middle - 8, 16, 16] : how === "Symbol" ? [x + w + 4, middle - 8, 16, 16] : null);
+  ui.rings.forEach((ring, i) => { const p = parts[i], f = p && p.frame; if (move("ring" + i, ring, f ? [f[0] - 4, f[1] - 4, f[2] + 8, f[3] + 8] : null, p && p.radius) && p) outline(ring, p.radius + 4); });
+  if (told !== how) { told = how; log("indicator:", how + ", clock", clock.frame.map(Math.round).join(" "), "island", parts.map(p => p.frame.map(Math.round).join(" ")).join(" + ") || "-"); }
+}
+function enter(next) { state = next; steps = 0; fade(1, 0.15); place(); }
+function tick() {
+  ticking = false; if (!state) return;
+  safely(() => {
+    steps++;
+    if (state === "sending" && result !== null && steps >= SHORTEST) { const ok = result; result = null; enter(ok ? "done" : "failed"); }
+    else if (state !== "sending" && steps >= (state === "done" ? DONE : FAILED)) {
+      if (active > 0) enter("sending"); else { state = null; fade(0, 0.25); after(0.3, () => { if (!state) ui.window.setHidden_(true); }); }
+    } else { if (state === "sending" && steps % 5 === 0) fade(steps % 10 ? 0.45 : 1, 0.45); place(); }
+  });
+  keepTicking();
+}
+function keepTicking() { if (state && !ticking) { ticking = true; after(STEP, tick); } }
+function showLight(next) {
+  if (!style()) return;
+  safely(() => {
+    if (!ui) ui = build();
+    const scene = ui.window.windowScene(); if (!scene || Number(scene.activationState()) === -1) ui.window.setWindowScene_(interfaceScene());      // after the phone was locked
+    clock = null; ui.window.setHidden_(false); enter(next);
+  });
+  keepTicking();
+}
+const light = {
+  begin() { active++; if (state !== "sending") showLight("sending"); },
+  end(ok) { active = Math.max(0, active - 1); if (state === "sending") result = result === false ? false : ok; else if (!ok) showLight("failed"); },
+  fail() { showLight("failed"); },
+};
+
+// ---- sending ----
 function tap(ok) {
   try { cls("UINotificationFeedbackGenerator").alloc().init().notificationOccurred_(ok ? 0 : 2); } catch (e) { log("no vibration:", String(e)); }
 }
 
+// It did not get as far as sending.
+function refuse(byHand, ...words) { log(...words); light.fail(); if (byHand) tap(false); }
+
+let failing = false;                            // away from home every copy fails: only the first one vibrates
 // Posts data to the server. `byHand`: the user asked for it and feels how it went.
 function upload(path, headers, data, seconds, what, byHand) {
-  const end = (ok, ...words) => { log(...words); if (byHand) tap(ok); };
+  const end = (ok, ...words) => { log(...words); light.end(ok); if (byHand || !ok && !failing) tap(ok); failing = !ok; };
+  light.begin();
   const base = String(pref("url") || "").trim().replace(/\/+$/, ""), token = String(pref("token") || "").trim();
   if (!/^https?:\/\/[^\/\s]+$/.test(base) || !token) return end(false, "fill in the address of the PC and the token in the settings");
   const url = cls("NSURL").URLWithString_(base + path);
@@ -61,7 +188,7 @@ function upload(path, headers, data, seconds, what, byHand) {
 
   const request = cls("NSMutableURLRequest").requestWithURL_(url);
   request.setHTTPMethod_("POST");
-  request.setTimeoutInterval_(30);              // without any progress
+  request.setTimeoutInterval_(seconds > 60 ? 30 : 10);      // without any progress
   for (const [name, value] of Object.entries({ ...headers, Authorization: "Bearer " + token })) request.call("setValue:forHTTPHeaderField:", value, name);
   request.setHTTPBody_(data);
 
@@ -72,18 +199,18 @@ function upload(path, headers, data, seconds, what, byHand) {
     if (error) end(false, "not sent:", String(error.localizedDescription()));
     else if (code === 404) end(false, "the server on the PC is too old for this, update it");
     else end(code === 200, what, code === 200 ? "sent" : "refused by the PC, code " + code);
-  });
+  }, () => end(false, "not sent"));
 }
 
 function sendText(text, byHand) {
-  if (typeof text !== "string" || !text.length || text.length > MAX_TEXT) { log("no text that can be sent"); if (byHand) tap(false); return; }
+  if (typeof text !== "string" || !text.length || text.length > MAX_TEXT) return refuse(byHand, "no text that can be sent");
   const json = cls("NSJSONSerialization").call("dataWithJSONObject:options:error:", { type: "text", content: text }, 0, null);
   upload("/ditto", { "Content-Type": "application/json" }, json, 30, "text", byHand);
 }
 
 function sendData(data, name, byHand) {
   const size = data ? Number(data.length()) : 0;
-  if (!size || size > MAX_DATA) { log(size ? "too large to send from here, share it with the shortcut instead:" : "nothing came for", name, size, "bytes"); if (byHand) tap(false); return; }
+  if (!size || size > MAX_DATA) return refuse(byHand, size ? "too large to send from here, share it with the shortcut instead:" : "nothing came for", name, size, "bytes");
   upload("/ditto/file", { "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent(name) }, data, 900, "file", byHand);
 }
 
@@ -108,7 +235,7 @@ function nameFor(providers, type) {
 }
 
 function sendCopied(byHand) {
-  const pasteboard = board(), types = pasteboard.pasteboardTypes() || [], no = why => { log(why); if (byHand) tap(false); };
+  const pasteboard = board(), types = pasteboard.pasteboardTypes() || [], no = why => byHand ? refuse(true, why) : log(why);
   if (types.some(type => /(Concealed|Transient)Type$/.test(type))) return no("left out: a password manager marks it as concealed");
   const what = types.length ? kindOf(types) : null;
   if (!what) return no("nothing that can be sent: " + types.join(", "));
@@ -137,13 +264,16 @@ function sendNow() { seen = Number(board().changeCount()); sendCopied(true); }
 // What was copied while sending was off is not sent afterwards.
 function skipCurrent() { seen = Number(board().changeCount()); }
 
-let wasAuto = !!pref("auto");
+// A new style shows itself: sending, arrived, failed.
+let wasStyle = style(), wasAuto = !!pref("auto");
+function preview() { light.begin(); after(1.5, () => { light.end(true); after(3, () => { if (!active) light.fail(); }); }); }
 onPrefs(() => {
+  if (style() !== wasStyle) { wasStyle = style(); if (wasStyle) preview(); }
   const auto = !!pref("auto");
   if (auto && !wasAuto) skipCurrent();
   wasAuto = auto;
 });
-onSwitch(on => { if (on) skipCurrent(); });
+onSwitch(on => { if (on) skipCurrent(); else { state = null; active = 0; if (ui) ui.window.setHidden_(true); } });
 every(1, look);
 // jinsb has onPost only where the script lives in SpringBoard without it.
 if (typeof onPost === "function") onPost(SEND_NOW, sendNow); else log("Send to PC does not work here: turn on Stay without jinsb");

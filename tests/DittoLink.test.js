@@ -1,6 +1,36 @@
-const assert = require("assert"), { obj, load } = require("./fake.js");
+const assert = require("assert"), { obj, view, load } = require("./fake.js");
 const TEXT = "public.utf8-plain-text", SELECTORS = ["string", "URL", "itemProviders", "dataForPasteboardType:"];
 const UTIS = { "com.adobe.pdf": "pdf", "public.jpeg": "jpeg", "public.png": "png", "public.zip-archive": "zip", "public.vcard": "vcf", "public.plain-text": "txt", "com.apple.quicktime-movie": "mov" };
+// The screen for the indicator. p.seen: what each step showed; p.island, p.clock: what SpringBoard has there
+function screen(p) {
+  p.screen = [0, 0, 402, 874]; p.inset = 62; p.seen = []; p.windows = []; p.button = [];
+  const rect = { "convertRect:toView:": r => r };
+  p.view = (kind, frame, known = {}, state = {}) => { const v = view(kind, { ...rect, window: () => p.windows[0] || true, isHidden: () => false, bounds: () => v.state.frame, ...known }, { alpha: 1, ...state }); v.state.frame = frame; return v; };
+  p.clock = [p.view("clock", [50, 24, 42, 20], { text: () => "14:52\nven. 1", font: () => "clock font" })];
+  p.island = (...frames) => frames.map(([f, radius]) => p.view("island", f, { layer: () => obj("layer", { cornerRadius: () => radius }) }));
+  p.islands = [];
+  const scene = obj("scene", { "isKindOfClass:": () => true, activationState: () => 0, session: () => obj("session", { role: () => "UIWindowSceneSessionRoleApplication" }) });
+  const plain = name => ({ alloc: () => { const v = view(name, { bounds: () => name === "UILabel" ? [0, 0, 44, 20] : v.state.frame, sizeToFit: () => {} }); return v; } });
+  const ui = {
+    UIApplication: { sharedApplication: () => obj("app", { connectedScenes: () => obj("set", { allObjects: () => [scene] }) }) }, UIWindowScene: {}, UIScreen: { mainScreen: () => obj("screen", { bounds: () => p.screen }) },
+    UIWindow: { alloc: () => { const w = view("UIWindow", { "initWithWindowScene:": s => { w.state.scene = s; return w; }, windowScene: () => w.state.scene, safeAreaInsets: () => [p.inset, 0, 34, 0] }); w.state.hidden = true; p.windows.push(w); return w; } },
+    UIViewController: { alloc: () => obj("new", { init: () => { const root = p.root = view("root", { bounds: () => p.screen }); return obj("page", { view: () => root }); } }) },
+    UIView: { ...plain("UIView"), "beginAnimations:context:": () => {}, "setAnimationDuration:": () => {}, commitAnimations: () => {} }, UILabel: plain("UILabel"), UIImageView: plain("UIImageView"),
+    UIButton: { "buttonWithType:": () => { const b = view("UIButton"); p.button.push(b); return b; } },
+    UIButtonConfiguration: { plainButtonConfiguration: () => { const b = obj("background"); return obj("configuration", { background: () => b }); } },
+    UIColor: { clearColor: () => "clear", whiteColor: () => "white", systemBlueColor: () => "blue", systemRedColor: () => "red" }, UIImage: { "systemImageNamed:": n => n }, UIFont: { "systemFontOfSize:weight:": n => "system " + n },
+  };
+  return ui;
+}
+// What the indicator shows now: { plate, text, symbol, rings }, each with its frame, or null if hidden
+function shown(p) {
+  if (!p.windows.length || p.windows[0].state.hidden) return null;
+  const [plate, text, symbol, ...rings] = p.root.state.subviews, one = (v, more) => v.state.hidden ? null : { frame: v.state.frame, ...more };
+  return { plate: one(plate, { color: plate.state.backgroundColor }), text: one(text, { words: text.state.text }), symbol: one(symbol, { image: symbol.state.image, tint: symbol.state.tintColor }),
+    rings: rings.map(r => one(r, r.state.configuration && { color: r.state.configuration.background().state.strokeColor, radius: r.state.configuration.background().state.cornerRadius })).filter(Boolean) };
+}
+// Runs the timers one after the other and notes each new picture
+function play(p) { const pictures = []; for (let i = 0; p.w.timers.length; i++) { assert(i < 900, "endless"); p.w.timers.shift()(); const s = JSON.stringify(shown(p)); if (s !== JSON.stringify(pictures.at(-1) ?? 0)) pictures.push(JSON.parse(s)); } return pictures; }
 // values: what each selector gives; asks: iOS puts its question before each read
 function phone({ prefs = {}, status = 200, error = null } = {}) {
   const p = { count: 5, types: [], values: {}, items: 1, read: [], sent: [], taps: [], asks: false, allowed: 0 };
@@ -15,9 +45,11 @@ function phone({ prefs = {}, status = 200, error = null } = {}) {
     SBUserNotificationAlert: {}, UTType: { "typeWithIdentifier:": t => t in UTIS ? obj("type", { preferredFilenameExtension: () => UTIS[t] }) : null },
     UINotificationFeedbackGenerator: { alloc: () => obj("new", { init: () => obj("tap", { "notificationOccurred:": n => p.taps.push(n) }) }) },
     NSURL: { "URLWithString:": u => u }, NSJSONSerialization: { "dataWithJSONObject:options:error:": o => JSON.stringify(o) }, NSMutableURLRequest: { "requestWithURL:": request },
+    ...screen(p),
     NSURLSession: { sharedSession: () => obj("session", { "dataTaskWithRequest:": r => obj("task", { resume: () => p.sent.push(r.state.request), state: () => 3,
       error: () => error && obj("error", { localizedDescription: () => error }), response: () => error ? null : obj("response", { statusCode: () => status }) }) }) } };
-  p.w = load("com.ngd.dittolink", { classes, prefs: { url: "http://pc.local:2243/", token: "secret", ...prefs } });
+  const views = { get STUIStatusBarStringView() { return p.clock; }, get SBSystemApertureContainerView() { return p.islands; } };
+  p.w = load("com.ngd.dittolink", { classes, views, prefs: { url: "http://pc.local:2243/", token: "secret", ...prefs } });
   p.tick = () => { p.w.repeats.forEach(f => f()); p.w.run(); };
   p.put = (types, values) => { p.count++; p.types = types; p.values = values; };
   p.copy = (types, values) => { p.put(types, values); p.tick(); };
@@ -67,4 +99,36 @@ const data = (size = 10) => obj("data", { length: () => size }), named = name =>
 { // the log says what went wrong
   let p = phone({ error: "App Transport Security" }); p.text("x"); assert(p.logged("App Transport Security")); p = phone({ status: 401 }); p.text("x"); assert(p.logged("401"));
   for (const prefs of [{ url: "" }, { token: "" }, { url: "pc.local" }]) { p = phone({ prefs }); p.text("x"); assert.equal(p.sent.length, 0); assert(p.logged("fill in")); } }
+// ---- the indicator ----
+const sendShown = (p, text = "x") => { p.put([TEXT], { string: text }); p.w.repeats.forEach(f => f()); return play(p); };
+{ // behind the clock: blue, a check mark, gone; over everything, and touches go through
+  const p = phone(), [nothing, sending, done, ...rest] = sendShown(p); assert.equal(nothing, null);
+  assert.deepEqual(sending, { plate: { frame: [40, 22, 62, 24], color: "blue" }, text: { frame: [49, 24, 44, 20], words: "14:52" }, symbol: null, rings: [] });
+  assert.equal(done.plate.color, "blue"); assert.equal(done.symbol.image, "checkmark"); assert.deepEqual(rest, [null]);
+  assert.equal(p.windows.length, 1); assert.equal(p.windows[0].state.windowLevel, 1e9); assert.equal(p.windows[0].state.userInteractionEnabled, false); sendShown(p); assert.equal(p.windows.length, 1); assert(!p.logged("Error")); }
+{ // it failed: red with a triangle; away from home only the first one vibrates
+  const p = phone({ error: "offline" }), pictures = sendShown(p), last = pictures.at(-2); assert.equal(last.plate.color, "red"); assert.equal(last.symbol.image, "exclamationmark.triangle.fill"); assert.equal(pictures.at(-1), null);
+  sendShown(p); assert.deepEqual(p.taps, [2]); }
+{ // something that cannot be sent shows at once; nothing shows for a copy that is left out
+  const p = phone(); p.copy([TEXT, "org.nspasteboard.ConcealedType"], { string: "pw" }); assert.equal(p.windows.length, 0); p.w.posts["com.ngd.dittolink.send"](); assert.equal(play(p)[0].plate.color, "red"); }
+{ // dot and symbol beside the clock
+  let p = phone({ prefs: { light: "Dot" } }), s = sendShown(p)[1]; assert.deepEqual(s, { plate: { frame: [97, 30, 8, 8], color: "blue" }, text: null, symbol: null, rings: [] });
+  p = phone({ prefs: { light: "Symbol" } }); s = sendShown(p).filter(Boolean).map(x => [x.symbol.image, x.symbol.tint, x.plate]); assert.deepEqual(s, [["arrow.up", "blue", null], ["checkmark", "blue", null]]); }
+{ // around the island as it is: wide with music, a circle beside it for a second activity, each window counted once
+  const p = phone({ prefs: { light: "Dynamic Island" } }); p.islands = p.island([[76, 14, 250, 37], 18.5], [[76, 14, 250, 37], 18.5], [[334, 14, 37, 37], 18.5], [[0, 0, 402, 874], 0]);
+  const s = sendShown(p)[1]; assert.equal(s.plate, null); assert.deepEqual(s.rings, [{ frame: [72, 10, 258, 45], color: "blue", radius: 22.5 }, { frame: [330, 10, 45, 45], color: "blue", radius: 22.5 }]);
+  p.islands = p.island([[11, 14, 380, 160], 44]); assert.deepEqual(sendShown(p)[1].rings, [{ frame: [7, 10, 388, 168], color: "blue", radius: 48 }]);
+  p.islands = []; assert.deepEqual(sendShown(p)[1].rings[0].frame, [134, 10, 134, 45]); }
+{ // it follows while the island changes
+  const p = phone({ prefs: { light: "Dynamic Island" } }); p.islands = p.island([[138, 14, 126, 37], 18.5]); p.put([TEXT], { string: "x" }); p.w.repeats.forEach(f => f());
+  for (let i = 0; i < 400 && !(shown(p) && shown(p).rings.length); i++) p.w.timers.shift()(); p.islands = p.island([[76, 14, 250, 37], 18.5]); p.w.timers.shift()(); p.w.timers.shift()(); assert.equal(shown(p).rings[0].frame[2], 258); play(p); }
+{ // no island, or the phone is turned: the clock's place instead. Full screen video hides the clock: the time is written anyway
+  let p = phone({ prefs: { light: "Dynamic Island" } }); p.inset = 47; let s = sendShown(p)[1]; assert.equal(s.rings.length, 0); assert.equal(s.text.words, "14:52");
+  p = phone({ prefs: { light: "Dynamic Island" } }); p.screen = [0, 0, 874, 402]; s = sendShown(p)[1]; assert.equal(s.rings.length, 0); assert(s.plate);
+  p = phone(); p.clock = []; assert.match(sendShown(p)[1].text.words, /^\d\d:\d\d$/); }
+{ // off, or broken: things are sent all the same
+  let p = phone({ prefs: { light: "Off" } }); sendShown(p); assert.equal(p.windows.length, 0); assert.equal(p.sent.length, 1);
+  p = phone(); p.clock = [obj("strange")]; sendShown(p); assert.equal(p.sent.length, 1); assert(p.logged("indicator:")); assert.equal(shown(p), null); }
+{ // a new style shows itself, other settings do not
+  const p = phone(); p.w.values.images = true; p.w.prefs(); assert.equal(p.windows.length, 0); p.w.values.light = "Dot"; p.w.prefs(); const colors = play(p).filter(Boolean).map(s => s.plate && s.plate.color); assert(colors.includes("blue") && colors.includes("red")); assert.equal(p.sent.length, 0); assert.deepEqual(p.taps, []); }
 console.log("DittoLink passed");
