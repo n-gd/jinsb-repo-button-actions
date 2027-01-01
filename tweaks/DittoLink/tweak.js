@@ -18,7 +18,7 @@ let seen = Number(board().changeCount());       // what was copied before the st
 function waitFor(done, seconds, what, then, tooLate) {
   if (done()) return then();
   if (seconds <= 0) { log(what + ": no answer"); if (tooLate) tooLate(); return; }
-  after(0.25, () => waitFor(done, seconds - 0.25, what, then, tooLate));
+  after(0.1, () => waitFor(done, seconds - 0.1, what, then, tooLate));
 }
 
 // iOS asks "Allow Paste" for each read. The question comes from the process "pasted" as an alert of SpringBoard. It is
@@ -50,7 +50,7 @@ function read(selector, argument, use) {
 // ---- the indicator ----
 // A window over everything SpringBoard shows, also over full screen video. It is there only while something is sent:
 // blue and pulsing, then blue with a check mark, or red with a triangle. Green and orange belong to camera and microphone.
-const STEP = 0.1, SHORTEST = 10, DONE = 14, FAILED = 40;      // in steps: a text is sent too fast to be seen otherwise
+const STEP = 0.1, SHORTEST = 3, DONE = 7, FAILED = 20;      // in steps: a text is sent too fast to be seen otherwise
 const STYLES = ["Behind the clock", "Dot", "Symbol", "Dynamic Island"];
 const ISLAND = "SBSystemApertureContainerView", CLOCK = "STUIStatusBarStringView";
 const color = name => cls("UIColor")[name](), round = n => Math.round(n * 2) / 2;
@@ -155,15 +155,15 @@ function place() {
   ui.rings.forEach((ring, i) => { const p = parts[i], f = p && p.frame; if (move("ring" + i, ring, f ? [f[0] - 4, f[1] - 4, f[2] + 8, f[3] + 8] : null, p && p.radius) && p) outline(ring, p.radius + 4); });
   if (told !== how) { told = how; log("indicator:", how + ", clock", clock.frame.map(Math.round).join(" ") + (clock.font ? "" : " (not found)"), "island", parts.map(p => p.frame.map(Math.round).join(" ")).join(" + ") || (clock.edge < width ? "from " + Math.round(clock.edge + 3) : "-")); }
 }
-function enter(next) { state = next; steps = 0; fade(1, 0.15); place(); }
+function enter(next) { state = next; steps = 0; fade(1, 0.08); place(); }
 function tick() {
   ticking = false; if (!state) return;
   safely(() => {
     steps++;
     if (state === "sending" && result !== null && steps >= SHORTEST) { const ok = result; result = null; enter(ok ? "done" : "failed"); }
     else if (state !== "sending" && steps >= (state === "done" ? DONE : FAILED)) {
-      if (active > 0) enter("sending"); else { state = null; fade(0, 0.25); after(0.3, () => { if (!state) ui.window.setHidden_(true); }); }
-    } else { if (state === "sending" && steps % 5 === 0) fade(steps % 10 ? 0.45 : 1, 0.45); place(); }
+      if (active > 0) enter("sending"); else { state = null; fade(0, 0.12); after(0.15, () => { if (!state) ui.window.setHidden_(true); }); }
+    } else { if (state === "sending" && steps % 3 === 0) fade(steps % 6 ? 0.45 : 1, 0.28); place(); }
   });
   keepTicking();
 }
@@ -294,7 +294,7 @@ function skipCurrent() { seen = Number(board().changeCount()); }
 
 // A new style shows itself: sending, arrived, failed.
 let wasStyle = style(), wasAuto = !!pref("auto");
-function preview() { light.begin(); after(1.5, () => { light.end(true); after(3, () => { if (!active) light.fail(); }); }); }
+function preview() { light.begin(); after(0.8, () => { light.end(true); after(1.5, () => { if (!active) light.fail(); }); }); }
 onPrefs(() => {
   if (style() !== wasStyle) { wasStyle = style(); if (wasStyle) preview(); }
   const auto = !!pref("auto");
@@ -302,7 +302,7 @@ onPrefs(() => {
   wasAuto = auto;
 });
 onSwitch(on => { if (on) skipCurrent(); else { state = null; active = 0; if (ui) ui.window.setHidden_(true); } });
-every(1, look);
+every(0.5, look);
 // jinsb has onPost only where the script lives in SpringBoard without it.
 if (typeof onPost === "function") onPost(SEND_NOW, sendNow); else log("Send to PC does not work here: turn on Stay without jinsb");
 log("ready");
