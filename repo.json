@@ -6,24 +6,13 @@
   {
    "id": "com.ngd.boutons",
    "name": "Boutons",
-   "version": "1.1",
+   "version": "1.2",
    "author": "n-gd, Jond_ie",
    "description": "Choose what the Action, side and volume buttons and Camera Control do.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.boutons-1.1.json",
-   "sha256": "0c7f1ca8164b8f4344af5573d3535da6f3a6748390ea1093eba24e27f877a1e0",
+   "file": "packages/com.ngd.boutons-1.2.json",
+   "sha256": "0b2ba0cdeacbb3d4ff0108a038c6c2cbe478d4941081cec175f8cc9e7c82bccb",
    "icon": "icons/com.ngd.boutons.png"
-  },
-  {
-   "id": "com.ngd.cameraprobe",
-   "name": "Camera Probe",
-   "version": "0.2",
-   "author": "n-gd",
-   "description": "Finds out how Camera can be started with the 0.5x lens: it presses 0.5x once in Camera and logs what happens. Remove it after the test.",
-   "section": "Tests",
-   "file": "packages/com.ngd.cameraprobe-0.2.json",
-   "sha256": "8b31c750f1b02ecde7f72a63e542af1d0e3bc12afbdf328e262618f05542e05f",
-   "icon": "icons/com.ngd.cameraprobe.png"
   },
   {
    "id": "com.ngd.dittolink",
@@ -39,12 +28,12 @@
   {
    "id": "com.ngd.nofavorite",
    "name": "No Favorite Button",
-   "version": "1.2",
+   "version": "1.2.1",
    "author": "n-gd",
    "description": "Removes the star from the player on the Lock Screen and in Control Center.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.nofavorite-1.2.json",
-   "sha256": "70877f4548f28a5dc71f73f114cb0ec9b3aedfdabefc20670967e24ad0ab73ca",
+   "file": "packages/com.ngd.nofavorite-1.2.1.json",
+   "sha256": "0d9ed676cc9cfab236db95947c70b4e910b675bdf007529e26ac0b9b002d2201",
    "icon": "icons/com.ngd.nofavorite.png"
   },
   {
