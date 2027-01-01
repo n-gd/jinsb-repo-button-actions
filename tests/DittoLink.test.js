@@ -12,7 +12,7 @@ function screen(p) {
   p.island = (...frames) => frames.map(([f, radius]) => p.view("island", f, { layer: () => obj("layer", { cornerRadius: () => radius }) }));
   p.islands = [];
   const scene = obj("scene", { "isKindOfClass:": () => true, activationState: () => 0, session: () => obj("session", { role: () => "UIWindowSceneSessionRoleApplication" }) });
-  const plain = name => ({ alloc: () => { const v = view(name, { bounds: () => name === "UILabel" ? p.label : v.state.frame, sizeToFit: () => {} }); return v; } });
+  const plain = name => ({ alloc: () => { const v = view(name, { bounds: () => name === "UILabel" ? p.label : v.state.frame, sizeToFit: () => { if (name === "UILabel") assert(v.state.frame[2] >= 200, "the label would be cut"); } }); return v; } });
   const ui = {
     UIApplication: { sharedApplication: () => obj("app", { connectedScenes: () => obj("set", { allObjects: () => [scene] }) }) }, UIWindowScene: {}, UIScreen: { mainScreen: () => obj("screen", { bounds: () => p.screen }) },
     UIWindow: { alloc: () => { const w = view("UIWindow", { "initWithWindowScene:": s => { w.state.scene = s; return w; }, windowScene: () => w.state.scene, safeAreaInsets: () => [p.inset, 0, 34, 0] }); w.state.hidden = true; p.windows.push(w); return w; } },
@@ -116,11 +116,19 @@ const sendShown = (p, text = "x") => { p.put([TEXT], { string: text }); p.w.repe
 { // the clock of 2nd, seconds and a date, on a phone with Display Zoom while music plays (iPhone 16, 320 points wide)
   const zoomed = light => { const p = phone({ prefs: { light } }); p.screen = [0, 0, 320, 693]; p.inset = 48; p.label = [0, 0, 39, 28]; p.clock = [p.time("16:47:57\n01/01", [26, 7, 39, 28])]; p.islands = p.island([[82.5, 9, 154, 30], 15]); return p; };
   let p = zoomed("Behind the clock"), all = sendShown(p).filter(Boolean); assert.equal(all.length, 2); assert(p.logged("island from 83")); assert(!p.logged("not found"));
-  for (const s of all) { assert.equal(s.text.words, "styled 16:47:57\n01/01"); const [x, , w, h] = s.plate.frame; assert(x >= 0 && x + w <= 80 && x <= 26 && x + w >= 65 && h >= 28, String(s.plate.frame)); }
-  assert.deepEqual(all[0].text.frame, [26, 7, 39, 28]); const [, done] = all, mark = done.symbol.frame; assert(mark[0] >= done.text.frame[0] + 39 && mark[0] + mark[2] <= 80);
+  assert.equal(all[0].text.words, "styled 16:47:57\n01/01"); assert.equal(all[1].text, null);       // a mark takes the clock's place
+  for (const s of all) { const [x, , w, h] = s.plate.frame; assert(x >= 0 && x + w <= 80 && x <= 26 && x + w >= 65 && h >= 28, String(s.plate.frame)); }
+  assert.deepEqual(all[0].text.frame, [26, 7, 39, 28]); const [, done] = all, mark = done.symbol.frame; assert.equal(mark[0] + 8, done.plate.frame[0] + done.plate.frame[2] / 2);
   for (const s of sendShown(zoomed("Dot")).filter(Boolean)) assert(s.plate.frame[0] + 8 <= 80); for (const s of sendShown(zoomed("Symbol")).filter(Boolean)) assert(s.symbol.frame[0] + 16 <= 80);
   p = zoomed("Dynamic Island"); assert.equal(sendShown(p)[1].rings.length, 1);
   p = zoomed("Behind the clock"); p.clock = [p.time("16:47:57", [26, 7, 39, 28]), p.time("1.25 MB/s", [26, 7, 39, 28])]; p.clock[0].known.isHidden = () => true; assert.equal(sendShown(p)[1].text.words, "16:47:57"); }
+{ // the phone is unlocked: iOS puts the same things back after an empty pasteboard. Nothing red, nothing sent twice
+  const p = phone({ prefs: { files: true, images: true } }), reds = () => play(p).filter(s => s && s.plate && s.plate.color === "red").length, step = (types, values) => { p.put(types, values); p.w.repeats.forEach(f => f()); return reds(); };
+  const png = obj("data", { length: () => 10 }); step([TEXT], { string: "a" }); assert.equal(step([], {}), 0); assert.equal(step([TEXT], { string: "a" }), 0); assert.equal(p.sent.length, 1);
+  step([TEXT], { string: "a" }); assert.equal(p.sent.length, 2);      // copied again by the user
+  step(["public.png"], { itemProviders: named("x"), "dataForPasteboardType:": png }); assert.equal(p.sent.length, 3); step([], {}); assert.equal(step(["public.png"], { itemProviders: named("x"), "dataForPasteboardType:": null }), 0);
+  step([], {}); step(["public.png"], { itemProviders: named("x"), "dataForPasteboardType:": png }); assert.equal(p.sent.length, 3); step([], {}); step([TEXT], { string: "b" }); assert.equal(p.sent.length, 4);
+  p.put([], {}); p.w.posts["com.ngd.dittolink.send"](); assert(reds() > 0); }      // asked for by hand: it says so
 { // dot and symbol beside the clock
   let p = phone({ prefs: { light: "Dot" } }), s = sendShown(p)[1]; assert.deepEqual(s, { plate: { frame: [97, 30, 8, 8], color: "blue" }, text: null, symbol: null, rings: [] });
   p = phone({ prefs: { light: "Symbol" } }); s = sendShown(p).filter(Boolean).map(x => [x.symbol.image, x.symbol.tint, x.plate]); assert.deepEqual(s, [["arrow.up", "blue", null], ["checkmark", "blue", null]]); }

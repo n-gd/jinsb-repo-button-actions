@@ -142,15 +142,16 @@ function place() {
     if (picture) ui.symbol.setImage_(cls("UIImage").systemImageNamed_(picture));
     ui.text.setFont_(clock.font || cls("UIFont").call("systemFontOfSize:weight:", 17, 0.3)); ui.text.setNumberOfLines_(2); ui.text.setTextAlignment_(1);
     if (clock.styled) ui.text.setAttributedText_(clock.styled); else ui.text.setText_(clock.text);
-    ui.text.setTextColor_(color("whiteColor")); ui.text.sizeToFit();
+    ui.text.setTextColor_(color("whiteColor"));
+    ui.text.setFrame_([0, 0, 300, 80]); ui.text.sizeToFit();      // it never gets wider than it was
   }
-  const pill = how === "Behind the clock", size = ui.text.bounds().map(Number), wide = clock.text ? size[2] : 0, start = x + w / 2 - wide / 2;
-  const tight = start + wide + (picture ? 19 : 0) + 9 > clock.edge, edge = tight ? 6 : 9, icon = tight ? 13 : 16, full = wide + (picture ? icon + 3 : 0), tall = Math.max(24, clock.text ? size[3] + 4 : 0);
-  const left = Math.min(start, clock.edge - edge - full);
-  const plate = pill ? [left - edge, middle - tall / 2, full + 2 * edge, tall] : how === "Dot" ? [Math.min(x + w + 5, clock.edge - 8), middle - 4, 8, 8] : null;
+  // While something is sent the clock is written on the pill. A mark takes the clock's place, so the pill is no larger with it.
+  const pill = how === "Behind the clock", size = ui.text.bounds().map(Number), wide = clock.text ? size[2] : 16, start = x + w / 2 - wide / 2;
+  const pad = start + wide + 9 > clock.edge ? 6 : 9, tall = Math.max(24, clock.text ? size[3] + 4 : 0), left = Math.min(start, clock.edge - pad - wide);
+  const plate = pill ? [left - pad, middle - tall / 2, wide + 2 * pad, tall] : how === "Dot" ? [Math.min(x + w + 5, clock.edge - 8), middle - 4, 8, 8] : null;
   if (move("plate", ui.plate, plate, plate && plate[3] / 2) && plate) ui.plate.layer().setCornerRadius_(plate[3] / 2);
-  move("text", ui.text, pill && wide ? [left, middle - size[3] / 2, wide, size[3]] : null);
-  move("symbol", ui.symbol, pill && picture ? [left + wide + 3, middle - icon / 2, icon, icon] : how === "Symbol" ? [Math.min(x + w + 4, clock.edge - 16), middle - 8, 16, 16] : null);
+  move("text", ui.text, pill && clock.text && !picture ? [left, middle - size[3] / 2, wide, size[3]] : null);
+  move("symbol", ui.symbol, pill && picture ? [left + wide / 2 - 8, middle - 8, 16, 16] : how === "Symbol" ? [Math.min(x + w + 4, clock.edge - 16), middle - 8, 16, 16] : null);
   ui.rings.forEach((ring, i) => { const p = parts[i], f = p && p.frame; if (move("ring" + i, ring, f ? [f[0] - 4, f[1] - 4, f[2] + 8, f[3] + 8] : null, p && p.radius) && p) outline(ring, p.radius + 4); });
   if (told !== how) { told = how; log("indicator:", how + ", clock", clock.frame.map(Math.round).join(" ") + (clock.font ? "" : " (not found)"), "island", parts.map(p => p.frame.map(Math.round).join(" ")).join(" + ") || (clock.edge < width ? "from " + Math.round(clock.edge + 3) : "-")); }
 }
@@ -190,6 +191,15 @@ function tap(ok) {
 // It did not get as far as sending.
 function refuse(byHand, ...words) { log(...words); light.fail(); if (byHand) tap(false); }
 
+// iOS empties the pasteboard while the phone is locked and puts the same things back afterwards. That is not a new copy.
+let last = null, emptied = false;
+function cameBack(key, byHand) {
+  const same = emptied && !byHand && key === last;
+  emptied = false; last = key;
+  if (same) log("the same as before, not sent again");
+  return same;
+}
+
 let failing = false;                            // away from home every copy fails: only the first one vibrates
 // Posts data to the server. `byHand`: the user asked for it and feels how it went.
 function upload(path, headers, data, seconds, what, byHand) {
@@ -217,14 +227,17 @@ function upload(path, headers, data, seconds, what, byHand) {
 }
 
 function sendText(text, byHand) {
-  if (typeof text !== "string" || !text.length || text.length > MAX_TEXT) return refuse(byHand, "no text that can be sent");
+  if (typeof text !== "string" || !text.length || text.length > MAX_TEXT) return byHand ? refuse(true, "no text that can be sent") : log("no text that can be sent");
+  if (cameBack(text, byHand)) return;
   const json = cls("NSJSONSerialization").call("dataWithJSONObject:options:error:", { type: "text", content: text }, 0, null);
   upload("/ditto", { "Content-Type": "application/json" }, json, 30, "text", byHand);
 }
 
 function sendData(data, name, byHand) {
   const size = data ? Number(data.length()) : 0;
-  if (!size || size > MAX_DATA) return refuse(byHand, size ? "too large to send from here, share it with the shortcut instead:" : "nothing came for", name, size, "bytes");
+  if (!size) return byHand ? refuse(true, "nothing came for", name) : log("nothing came for", name);
+  if (cameBack(size + "/" + data.call("hash"), byHand)) return;
+  if (size > MAX_DATA) return refuse(byHand, "too large to send from here, share it with the shortcut instead:", name, size, "bytes");
   upload("/ditto/file", { "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent(name) }, data, 900, "file", byHand);
 }
 
@@ -251,6 +264,7 @@ function nameFor(providers, type) {
 function sendCopied(byHand) {
   const pasteboard = board(), types = pasteboard.pasteboardTypes() || [], no = why => byHand ? refuse(true, why) : log(why);
   if (types.some(type => /(Concealed|Transient)Type$/.test(type))) return no("left out: a password manager marks it as concealed");
+  if (!types.length) { emptied = true; if (!byHand) return; }
   const what = types.length ? kindOf(types) : null;
   if (!what) return no("nothing that can be sent: " + types.join(", "));
 
