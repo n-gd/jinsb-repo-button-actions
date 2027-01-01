@@ -117,12 +117,12 @@
   {
    "id": "com.ngd.vibrationprobe",
    "name": "Vibration Switch (test)",
-   "version": "0.2",
+   "version": "0.3",
    "author": "n-gd",
    "description": "Turns Settings, Accessibility, Touch, Vibration off and on, and logs what a Control Center button needs.",
    "section": "Tests",
-   "file": "packages/com.ngd.vibrationprobe-0.2.json",
-   "sha256": "bfe1916bdda6e11d1fe240bd9b2a432818d9c7b2a0de7d0aaa275703d8a30f76"
+   "file": "packages/com.ngd.vibrationprobe-0.3.json",
+   "sha256": "6a18db3e8c2dbeb23388bedfe3951b342f93b0385d14d7414eb861541c911d91"
   },
   {
    "id": "com.johndie.dotbadges",
