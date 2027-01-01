@@ -4,7 +4,7 @@
 // and NSURLSession sends. A script cannot pass a block, so it looks from time to time whether they are done.
 
 const MAX_TEXT = 1000000, MAX_DATA = 50000000;          // a copied file passes through SpringBoard's memory
-const SEND_NOW = "com.ngd.dittolink.send";              // posted by Triggr Lite's action "Send to PC"
+const SEND_NOW = "com.ngd.dittolink.send";              // posted by the action "Send to PC" of Boutons
 const IMAGES = ["public.png", "public.jpeg", "public.heic", "public.heif", "org.webmproject.webp", "public.tiff"];
 const TEXTS = ["public.utf8-plain-text", "public.utf16-plain-text", "public.utf16-external-plain-text", "public.plain-text", "public.text"];
 

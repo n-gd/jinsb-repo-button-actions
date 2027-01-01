@@ -1,4 +1,5 @@
-// Triggr Lite for jinsb, iOS 27.
+// Boutons for jinsb, iOS 27. By n-gd, made from Triggr Lite by Jond_ie (github.com/Jond-ie/jinsb-repo, GPL-3.0),
+// changed since December 2026.
 //
 // Each trigger is a setting that holds the name of an entry in ACTIONS. Rules can give it another one for an app or a
 // situation (WHEN). With nothing assigned, the press goes to iOS.
@@ -121,7 +122,7 @@ function runShortcut(key) {
 
 // Takes a photo or records with the Camera app's own "start capture" app intent, which opens Camera and starts at once.
 // Its options are read from iOS, as their names are not public: the mode, and the ultra wide camera (0.5x) if offered.
-const CAMERA = "com.apple.camera", CAPTURES = { "Record Video (0.5x)": ["video", "Record:"], "Take Photo (0.5x)": ["photo", "Photo:"] };
+const CAMERA = "com.apple.camera", CAPTURES = { "Video 0.5x": ["video", "Record:"], "Photo 0.5x": ["photo", "Photo:"] };
 const make = (name, sel, ...args) => cls(name).call("alloc").call(sel, ...args);
 const captures = {};                          // mode => the action to run, ready before the press
 function readCapture(name) {
@@ -187,7 +188,7 @@ function closeBackgroundApps() {
 const kept = {};              // objects that must outlive the action that made them
 function keepAwake(on) {
   if (!on) { if (kept.awake) kept.awake.call("invalidate"); kept.awake = null; return; }
-  kept.awake = send(sb().idleTimerGlobalCoordinator(), "acquireIdleTimerDisableAssertionForReason:", "Triggr Lite");
+  kept.awake = send(sb().idleTimerGlobalCoordinator(), "acquireIdleTimerDisableAssertionForReason:", "Boutons");
   if (kept.awake) whenGone(kept.awake, "invalidate", 0);
 }
 // Settings, Accessibility, Touch, Vibration. iOS sets it with a C function, which stores the value and posts Darwin
@@ -242,44 +243,44 @@ const ACTIONS = {
   "Combo 2": () => runCombo(2),
   "Combo 3": () => runCombo(3),
   // # Apps
-  "Open App": () => openApp(appList(0)[0]),
+  "Open App 1": () => openApp(appList(0)[0]),
   "Open App 2": () => openApp(appList(1)[0]),
   "Open App 3": () => openApp(appList(2)[0]),
   "Open App 4": () => openApp(appList(3)[0]),
   "Open App 5": () => openApp(appList(4)[0]),
-  "Run Shortcut": () => runShortcut("shortcut"),
-  "Run Shortcut 2": () => runShortcut("shortcut2"),
-  "Run Shortcut 3": () => runShortcut("shortcut3"),
+  "Shortcut 1": () => runShortcut("shortcut"),
+  "Shortcut 2": () => runShortcut("shortcut2"),
+  "Shortcut 3": () => runShortcut("shortcut3"),
   "Send to PC": () => post("com.ngd.dittolink.send"),            // DittoLink sends what is copied
-  "Open URL": () => openURL(String(pref("url") || "").trim()),
+  "Open Link": () => openURL(String(pref("url") || "").trim()),
   "Last App": () => openApp(lastApp),
-  "Now Playing App": () => { const app = send(media(), "nowPlayingApplication"); if (app) openApp(app.bundleIdentifier()); },
-  "Quit Current App": () => {
+  "Music App": () => { const app = send(media(), "nowPlayingApplication"); if (app) openApp(app.bundleIdentifier()); },
+  "Quit App": () => {
     if (frontApp) send(shared("FBSystemService"), "terminateApplication:forReason:andReport:withDescription:completion:",
-      frontApp, 1, false, "Triggr Lite: Quit Current App", null);
+      frontApp, 1, false, "Boutons: Quit App", null);
   },
-  "Close Background Apps": closeBackgroundApps,
+  "Close Other Apps": closeBackgroundApps,
   // # Music
-  "Play or Pause": () => send(shared("SBMediaController"), "togglePlayPauseForEventSource:", 0),
+  "Play / Pause": () => send(shared("SBMediaController"), "togglePlayPauseForEventSource:", 0),
   "Next Track": nextTrack,
   "Previous Track": previousTrack,
-  "Skip Forward 15 s": () => skipSeconds(true),
-  "Skip Back 15 s": () => skipSeconds(false),
+  "Forward 15 s": () => skipSeconds(true),
+  "Back 15 s": () => skipSeconds(false),
   "Shuffle": () => mediaCommand(6),
   "Repeat": () => mediaCommand(7),
   "Volume Up": () => stepVolume(true),
   "Volume Down": () => stepVolume(false),
-  "AirPlay Picker": () => { const c = cls("MPMediaControls"); if (c) send(kept.airplay = c.new(), "present"); },
+  "AirPlay": () => { const c = cls("MPMediaControls"); if (c) send(kept.airplay = c.new(), "present"); },
   // # AirPods
-  "Toggle AirPods Noise Cancellation": () => setNoiseControl(now => now === CANCEL ? TRANSPARENT : CANCEL),
-  "Next AirPods Mode": () => setNoiseControl((now, modes) => {
+  "AirPods ANC / Transparency": () => setNoiseControl(now => now === CANCEL ? TRANSPARENT : CANCEL),
+  "AirPods Next Mode": () => setNoiseControl((now, modes) => {
     const order = [OFF, TRANSPARENT, ADAPTIVE, CANCEL].filter(m => modes.includes(m));
     return order[(order.indexOf(now) + 1) % order.length];
   }),
-  "AirPods Noise Cancellation": () => setNoiseControl(() => CANCEL),
+  "AirPods ANC": () => setNoiseControl(() => CANCEL),
   "AirPods Transparency": () => setNoiseControl(() => TRANSPARENT),
   "AirPods Adaptive": () => setNoiseControl(() => ADAPTIVE),
-  "AirPods Noise Control Off": () => setNoiseControl(() => OFF),
+  "AirPods ANC Off": () => setNoiseControl(() => OFF),
   // # Camera
   "Flashlight": () => {
     const light = shared("SBUIFlashlightController");
@@ -287,8 +288,8 @@ const ACTIONS = {
     if (light.level() > 0) { light.call("setLevel:", 0); send(light, "coolDown"); }
     else { send(light, "warmUp"); light.call("setLevel:", Math.min(4, Math.max(1, Number(send(light, "_loadFlashlightLevel")) || 2))); }
   },
-  "Take Photo (0.5x)": () => capture("Take Photo (0.5x)"),
-  "Record Video (0.5x)": () => capture("Record Video (0.5x)"),
+  "Photo 0.5x": () => capture("Photo 0.5x"),
+  "Video 0.5x": () => capture("Video 0.5x"),
   "Camera": () => openApp("com.apple.camera"),
   "Camera Control": () => clickCamera(),
   "Screenshot": () => send(sb(), "takeScreenshot"),
@@ -297,12 +298,12 @@ const ACTIONS = {
     const ringer = sb().ringerControl();
     if (!ringer) return;
     const muted = !!Number(ringer.call("valueForKey:", "_ringerMuted"));
-    send(ringer, "setRingerMuted:withFeedback:reason:clientType:", !muted, true, "Triggr Lite", 1);
+    send(ringer, "setRingerMuted:withFeedback:reason:clientType:", !muted, true, "Boutons", 1);
   },
-  "Toggle Vibration": toggleVibration,
-  "Toggle Do Not Disturb": toggleDoNotDisturb,
+  "Vibration": toggleVibration,
+  "Do Not Disturb": toggleDoNotDisturb,
   "Answer Call": () => { const c = calls(), call = send(c, "incomingCall"); if (call) send(c, "answerCall:", call); },
-  "End or Decline Call": () => {
+  "End Call": () => {
     const c = calls(), call = send(c, "incomingCall");
     if (call) send(c, "disconnectCall:", call); else send(c, "disconnectCurrentCallAndActivateHeld");
   },
@@ -313,7 +314,7 @@ const ACTIONS = {
     const cc = onScene("controlCenterController");
     if (cc && cc.isPresented()) send(cc, "dismissAnimated:", true); else send(cc, "presentAnimated:", true);
   },
-  "Notification Center": () => send(shared("SBCoverSheetPresentationManager", "sharedInstanceForMainDisplay"),
+  "Notifications": () => send(shared("SBCoverSheetPresentationManager", "sharedInstanceForMainDisplay"),
     "setCoverSheetPresented:animated:withCompletion:", true, true, null),
   "Spotlight": () => send(sb(), "_toggleSearch"),
   "Siri": () => {
@@ -333,60 +334,60 @@ const ACTIONS = {
     const lock = shared("SBOrientationLockManager");
     if (lock) lock.isUserLocked() ? lock.unlock() : lock.call("lock");
   },
-  "Toggle Dark Mode": () => {
+  "Dark Mode": () => {
     const c = cls("UISUserInterfaceStyleMode"); if (!c) return;
     const mode = kept.style = kept.style || c.call("alloc").call("initWithDelegate:", null);
     send(mode, "setModeValue:", cls("UIScreen").mainScreen().traitCollection().userInterfaceStyle() === 2 ? 1 : 2);
   },
-  "Toggle Keep Screen Awake": () => keepAwake(!kept.awake),
+  "Keep Screen On": () => keepAwake(!kept.awake),
   "Brightness Up": () => stepBrightness(1 / 16),
   "Brightness Down": () => stepBrightness(-1 / 16),
   // # Network & power
-  "Toggle Wi-Fi": () => { const w = sb().wifiManager(); if (w) send(w, "setWiFiEnabled:", !w.wiFiEnabled()); },
-  "Toggle Bluetooth": () => { const b = shared("BluetoothManager"); if (b) send(b, "setEnabled:", !b.enabled()); },
-  "Toggle Airplane Mode": () => { const a = sb().airplaneModeController(); if (a) send(a, "setInAirplaneMode:", !a.isInAirplaneMode()); },
-  "Toggle Low Power Mode": () => { const p = shared("_PMLowPowerMode"); if (p) send(p, "setPowerMode:fromSource:", p.getPowerMode() ? 0 : 1, "Settings"); },
-  "Power Off Slider": () => send(shared("SBMainWorkspace"), "presentPowerDownTransientOverlay"),
+  "Wi-Fi": () => { const w = sb().wifiManager(); if (w) send(w, "setWiFiEnabled:", !w.wiFiEnabled()); },
+  "Bluetooth": () => { const b = shared("BluetoothManager"); if (b) send(b, "setEnabled:", !b.enabled()); },
+  "Airplane Mode": () => { const a = sb().airplaneModeController(); if (a) send(a, "setInAirplaneMode:", !a.isInAirplaneMode()); },
+  "Low Power Mode": () => { const p = shared("_PMLowPowerMode"); if (p) send(p, "setPowerMode:fromSource:", p.getPowerMode() ? 0 : 1, "Settings"); },
+  "Power Off": () => send(shared("SBMainWorkspace"), "presentPowerDownTransientOverlay"),
 };
 
 // ---- hooks ----
-const VERSION = "1.0.8.0";
+const VERSION = "1.0";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 
 // ---- triggers ----
 // In a hook, actions run just after it returns, so a press never waits for one. In a timer they run at once.
 const BUTTONS = {
-  "Action button": "actionPress",
-  "Action button, twice": "actionDouble",
-  "Action button, three times": "actionTriple",
-  "Action button, hold": "actionHold",
-  "Action button, once then hold": "actionPressHold",
-  "Lock button": "lockPress",
-  "Lock button, twice": "lockDouble",
-  "Lock button, three times": "lockTriple",
-  "Lock button, hold": "lockHold",
-  "Lock button, once then hold": "lockPressHold",
-  "Lock + Volume Up": "lockVolumeUp",
-  "Lock + Volume Down": "lockVolumeDown",
-  "Lock + Action button": "lockAction",
+  "Action": "actionPress",
+  "Action ×2": "actionDouble",
+  "Action ×3": "actionTriple",
+  "Action hold": "actionHold",
+  "Action then hold": "actionPressHold",
+  "Side": "lockPress",
+  "Side ×2": "lockDouble",
+  "Side ×3": "lockTriple",
+  "Side hold": "lockHold",
+  "Side then hold": "lockPressHold",
+  "Side + Volume Up": "lockVolumeUp",
+  "Side + Volume Down": "lockVolumeDown",
+  "Side + Action": "lockAction",
   "Volume Up": "volumeUp",
-  "Volume Up, twice": "volumeUpDouble",
-  "Volume Up, hold": "volumeUpHold",
+  "Volume Up ×2": "volumeUpDouble",
+  "Volume Up hold": "volumeUpHold",
   "Volume Down": "volumeDown",
-  "Volume Down, twice": "volumeDownDouble",
-  "Volume Down, hold": "volumeDownHold",
-  "Volume Up, then Down": "volumeUpDown",
-  "Volume Down, then Up": "volumeDownUp",
-  "Volume Up + Down together": "volumeBoth",
+  "Volume Down ×2": "volumeDownDouble",
+  "Volume Down hold": "volumeDownHold",
+  "Volume Up then Down": "volumeUpDown",
+  "Volume Down then Up": "volumeDownUp",
+  "Volume Up + Down": "volumeBoth",
   "Camera Control": "cameraPress",
-  "Camera Control, twice": "cameraDouble",
-  "Camera Control, three times": "cameraTriple",
-  "Camera Control, hold": "cameraHold",
-  "Camera Control, once then hold": "cameraPressHold",
+  "Camera Control ×2": "cameraDouble",
+  "Camera Control ×3": "cameraTriple",
+  "Camera Control hold": "cameraHold",
+  "Camera Control then hold": "cameraPressHold",
 };
 const plays = () => { const m = media(); return has(m, "isPlaying") && !!m.isPlaying(); };
-const inApp = n => !!frontApp && appList(n).some(a => plain(a) === plain(frontApp) || plain(a) === plain(frontName)) && !holds("On the Lock Screen");
+const inApp = n => !!frontApp && appList(n).some(a => plain(a) === plain(frontApp) || plain(a) === plain(frontName)) && !holds("Lock Screen");
 const WHEN = {
   "Always": () => true,
   "In App 1": () => inApp(0),
@@ -394,14 +395,14 @@ const WHEN = {
   "In App 3": () => inApp(2),
   "In App 4": () => inApp(3),
   "In App 5": () => inApp(4),
-  "On the Home Screen": () => !frontApp && !holds("On the Lock Screen"),
-  "On the Lock Screen": locked,
-  "While Music Plays": plays,
-  "While Nothing Plays": () => !plays(),
+  "Home Screen": () => !frontApp && !holds("Lock Screen"),
+  "Lock Screen": locked,
+  "Music Playing": plays,
+  "No Music": () => !plays(),
   "In a Call": () => !!send(calls(), "hasCurrentCalls"),
   "With AirPods": () => !!noiseControlDevice(),
-  "While Charging": () => { const d = cls("UIDevice").currentDevice(); d.call("setBatteryMonitoringEnabled:", true); return d.batteryState() >= 2; },
-  "At Night (22-7)": () => { const hour = new Date(Date.now()).getHours(); return hour >= 22 || hour < 7; },
+  "Charging": () => { const d = cls("UIDevice").currentDevice(); d.call("setBatteryMonitoringEnabled:", true); return d.batteryState() >= 2; },
+  "Night (22-7)": () => { const hour = new Date(Date.now()).getHours(); return hour >= 22 || hour < 7; },
 };
 // The answer is kept for a moment, so the presses of one series all follow the same rule. The app in front is known.
 const answers = {};
@@ -413,7 +414,7 @@ function holds(when) {
   answers[when] = { at, yes };
   return yes;
 }
-const IOS = "iOS Default", RULES = 8;
+const IOS = "iOS", RULES = 8;
 let rules = [];                               // the first one that fits is used, before what the button does otherwise
 function readRules() {
   rules = [];
@@ -676,9 +677,9 @@ onSwitch(on => {
 // Reads what the chosen actions need before the first press.
 function readAhead() {
   const chosen = new Set([...Object.values(BUTTONS).map(t => pref(t)), ...rules.map(r => r.action), ...[1, 2, 3].flatMap(n => ["A", "B", "C"].map(x => pref("combo" + n + x)))]);
-  if (!shortcuts && [...chosen].some(a => String(a).startsWith("Run Shortcut"))) readShortcuts();
+  if (!shortcuts && [...chosen].some(a => String(a).startsWith("Shortcut"))) readShortcuts();
   for (const name of Object.keys(CAPTURES)) if (chosen.has(name) && !captures[CAPTURES[name][0]]) readCapture(name);
-  APPS.forEach((key, n) => { if (chosen.has("Open App" + (n ? " " + (n + 1) : "")) && appList(n)[0]) findApp(appList(n)[0]); });
+  APPS.forEach((key, n) => { if (chosen.has("Open App " + (n + 1)) && appList(n)[0]) findApp(appList(n)[0]); });
 }
 after(1, readAhead);
-log("Triggr Lite", VERSION, "on", device.model, device.system + ":", listening, "hooks in place" + (refused.length ? ", refused: " + refused.join(", ") : ""));
+log("Boutons", VERSION, "on", device.model, device.system + ":", listening, "hooks in place" + (refused.length ? ", refused: " + refused.join(", ") : ""));

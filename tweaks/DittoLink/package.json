@@ -1,9 +1,9 @@
 {
   "id": "com.ngd.dittolink",
   "name": "DittoLink",
-  "version": "1.2",
+  "version": "1.2.1",
   "author": "n-gd",
-  "section": "Clipboard",
+  "section": "Tweaks",
   "description": "Sends what you copy to Ditto on your Windows PC.",
   "prefs": [
     { "key": "auto", "title": "Send each copy", "kind": "switch", "default": true },
@@ -12,6 +12,6 @@
     { "key": "allow", "title": "Allow the paste without asking", "kind": "switch", "default": true },
     { "key": "url", "title": "Address of the PC", "kind": "text", "default": "" },
     { "key": "token", "title": "Token", "kind": "text", "default": "" },
-    { "kind": "note", "title": "Texts, links and phone numbers are sent at each copy, images and files if you turn them on. To send what is copied when you want, give a button the action Send to PC in Triggr Lite: the phone vibrates when it has arrived. Files up to 50 MB, one at a time; share larger ones with the shortcut. Needs the server from server/ditto in this tweak's repository. It shows the address, like http://my-pc.local:2243, and the token when it starts. Everything you copy goes to the PC, except what a password manager marks as concealed. Not all of them do. Allow the paste answers iOS's question for DittoLink only, other apps still ask." }
+    { "kind": "note", "title": "Texts, links and phone numbers are sent at each copy, images and files if you turn them on. To send what is copied when you want, give a button the action Send to PC in Boutons: the phone vibrates when it has arrived. Files up to 50 MB, one at a time; share larger ones with the shortcut. Needs the server from server/ditto in this tweak's repository. It shows the address, like http://my-pc.local:2243, and the token when it starts. Everything you copy goes to the PC, except what a password manager marks as concealed. Not all of them do. Allow the paste answers iOS's question for DittoLink only, other apps still ask." }
   ]
 }

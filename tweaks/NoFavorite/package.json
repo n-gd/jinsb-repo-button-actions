@@ -3,7 +3,7 @@
   "name": "No Favorite Button",
   "version": "1.0",
   "author": "n-gd",
-  "section": "Lock Screen",
+  "section": "Tweaks",
   "description": "Removes the star from the player on the Lock Screen and in Control Center.",
   "prefs": [
     { "key": "apps", "title": "Remove it from", "kind": "choice", "default": "Apple Music", "options": ["Apple Music", "Every app"] },

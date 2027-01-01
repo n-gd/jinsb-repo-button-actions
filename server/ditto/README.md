@@ -92,7 +92,7 @@ fichier, et le dernier est prêt à coller. Les photos HEIC arrivent comme fichi
 [jinsb](https://github.com/34306/jinsb) injecte des scripts JavaScript dans SpringBoard. DittoLink surveille le
 presse-papiers et envoie chaque nouvelle copie au serveur, ce que Raccourcis ne sait pas faire.
 
-1. Dans jinsb > Sources, ouvre ou ajoute `https://raw.githubusercontent.com/n-gd/jinsb-repo-button-actions/source`, puis installe **DittoLink**.
+1. Dans jinsb > Sources, ouvre ou ajoute `https://raw.githubusercontent.com/n-gd/GD/source`, puis installe **DittoLink**.
 2. Dans ses réglages, remplis **Address of the PC** (`http://NOM-DU-PC.local:2243`) et **Token** (ton jeton).
 3. Touche **Inject**, puis copie un texte. L'onglet Log doit afficher `text sent`.
 
@@ -102,11 +102,11 @@ presse-papiers et envoie chaque nouvelle copie au serveur, ce que Raccourcis ne 
 | Image | à chaque copie si tu actives « Send images too » |
 | Fichier, vidéo, contact | à chaque copie si tu actives « Send files too » |
 
-**Envoyer à la main** ce qui est copié, quel que soit son type : dans **Triggr Lite**, donne à un bouton l'action *Send to PC*. L'iPhone
+**Envoyer à la main** ce qui est copié, quel que soit son type : dans **Boutons**, donne à un bouton l'action *Send to PC*. L'iPhone
 vibre quand c'est arrivé, et autrement en cas d'échec. Limite : 50 Mo et un seul élément. Pour plus, utilise « Partager vers le PC ».
 
 Pour couper ou remettre l'envoi sans ouvrir jinsb : dans Raccourcis, l'action **Change Tweak Setting** (jinsb 2.5 ou plus)
-avec le réglage « Send each copy ». Et **Triggr Lite** peut lancer « Depuis le PC » avec un bouton : action *Run Shortcut*.
+avec le réglage « Send each copy ». Et **Boutons** peut lancer « Depuis le PC » avec un bouton : action *Shortcut 1*.
 
 À savoir :
 

@@ -7,7 +7,7 @@ function phone({ stored = {}, prefs = {}, loaded = ["CCUIAppearanceModule", "CCU
     CNChangeNotifierDarwinWrapper: { new: () => obj("sender", { "postNotification:": n => posted.push(n) }) }, CLSDarwinNotificationCenter: { defaultCenter: () => obj("center", { "postNotificationName:": n => posted.push(n) }) },
     UIImpactFeedbackGenerator: { alloc: () => obj("new", { "initWithStyle:": () => obj("tap", { impactOccurred: () => taps.push(1) }) }) }, UIImage: { "systemImageNamed:": n => "symbol " + n }, UIColor: { systemPinkColor: () => "pink" } };
   for (const name of loaded) classes[name] = {};
-  const w = load("com.ngd.vibrationprobe", { classes, prefs });
+  const w = load("com.ngd.vibrationtile", { classes, prefs });
   const ask = (name, sel, ...a) => { const h = w.hooks[name + " " + sel], orig = () => own[sel] ? own[sel](...a) : "own"; return h ? h(tiles[name].module, orig, ...a) : orig(); };
   const tiles = {};
   const tile = name => { const t = tiles[name] = { drawn: 0, refreshed: 0 };
