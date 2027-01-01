@@ -6,6 +6,7 @@ ni le tien ni l'historique de Ditto ne sont touchés.
 import base64
 import io
 import os
+import socket
 import sqlite3
 import struct
 import tempfile
@@ -226,6 +227,15 @@ class ServerTest(unittest.TestCase):
         self.send_file(b"x" * 11, "gros.bin", 413)
         self.assertEqual(list(server.SAVE_DIR.iterdir()), [])
         self.assertEqual(self.client.post("/ditto/file", data=b"x").status_code, 401)
+
+    def test_port_is_not_shared(self):
+        first = server.open_port(0)
+        self.addCleanup(first.close)
+        port = first.getsockname()[1]
+        self.assertIsNone(server.open_port(port))
+        with socket.socket() as other, self.assertRaises(OSError):  # même un programme qui accepte de partager
+            other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            other.bind(("0.0.0.0", port))
 
     # ---- statistiques
     def test_stats(self):

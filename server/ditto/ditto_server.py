@@ -40,6 +40,7 @@ import win32clipboard
 from flask import Flask, Response, g, jsonify, request
 from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 from PIL.BmpImagePlugin import DibImageFile
+from waitress import serve
 from werkzeug.exceptions import HTTPException
 
 try:  # facultatif : lecture des photos HEIC de l'iPhone
@@ -53,6 +54,8 @@ SAVE_DIR = Path(os.getenv("DITTO_DROPS", r"C:\DittoDrops"))
 PORT = int(os.getenv("DITTO_PORT", "2243"))
 TOKEN_FILE = BASE_DIR / "token.txt"
 STATS_FILE = BASE_DIR / "stats.json"
+
+PORT_TAKEN = 3  # code de sortie quand un autre programme occupe le port
 
 MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024  # fichier brut : écrit au fil de l'eau, jamais entier en mémoire
@@ -563,20 +566,31 @@ def setup_logging():
                         format="[%(asctime)s] %(levelname)s: %(message)s")
 
 
+def open_port(port):
+    """Réserve le port pour ce seul programme. Sans cela, Windows laisse plusieurs serveurs le partager,
+    et les envois arrivent au hasard chez l'un d'eux."""
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    try:
+        listener.bind(("0.0.0.0", port))
+    except OSError:
+        listener.close()
+        return None
+    return listener
+
+
 def main():
     setup_logging()
     app.config["TOKEN"] = load_token()
+    listener = open_port(PORT)
+    if not listener:
+        log.error("Le port %d est déjà pris : un autre serveur tourne sans doute encore", PORT)
+        sys.exit(PORT_TAKEN)
     url = f"http://{socket.gethostname()}.local:{PORT}"
     log.info("Serveur : %s", url)
     if sys.stdout:  # le jeton s'affiche à l'écran mais n'entre pas dans le journal
         print(f"Jeton : {app.config['TOKEN']}", flush=True)
-    try:
-        from waitress import serve
-    except ImportError:
-        logging.getLogger("werkzeug").setLevel(logging.WARNING)
-        app.run(host="0.0.0.0", port=PORT)
-    else:
-        serve(app, host="0.0.0.0", port=PORT, threads=4, max_request_body_size=MAX_UPLOAD_BYTES)
+    serve(app, sockets=[listener], threads=4, max_request_body_size=MAX_UPLOAD_BYTES)
 
 
 if __name__ == "__main__":

@@ -21,7 +21,7 @@ import win32api
 import win32job
 from PIL import Image, ImageDraw
 
-from ditto_server import PORT, SAVE_DIR, load_token
+from ditto_server import PORT, PORT_TAKEN, SAVE_DIR, load_token
 
 HERE = Path(__file__).resolve().parent
 LOG_FILE = HERE / "ditto.log"
@@ -65,7 +65,7 @@ class Server:
     """Lance le serveur, le relance s'il s'arrête, et lui demande son état toutes les deux secondes."""
 
     def __init__(self):
-        self.process, self.stats, self.state = None, None, "starting"
+        self.process, self.stats, self.state, self.port_taken = None, None, "starting", False
         self.began, self.new_until, self.wake, self.stopping = time.time(), 0, threading.Event(), False
         self.token = load_token()
         # Windows ferme ce groupe avec ce programme : arrêter la tâche arrête donc aussi le serveur.
@@ -81,8 +81,8 @@ class Server:
         python = Path(sys.executable).with_name("python.exe")
         while not self.stopping:
             self.process = subprocess.Popen([python, HERE / "ditto_server.py"], cwd=HERE, creationflags=subprocess.CREATE_NO_WINDOW)
-            self.process.wait()
-            self.wake.wait(10)  # aussi le délai de reprise si le port est encore pris par un serveur lancé à la main
+            self.port_taken = self.process.wait() == PORT_TAKEN
+            self.wake.wait(5)
             self.wake.clear()
 
     def restart(self):
@@ -106,10 +106,13 @@ class Server:
                 before = self.stats
                 if before and stats["last"] and stats["last"] != before["last"]:
                     self.new_until = time.time() + 4
-                self.stats, self.state = stats, "on"
+                self.stats, self.state, self.port_taken = stats, "on", False
             except (OSError, ValueError):
-                self.state = "starting" if time.time() - self.began < 20 else "off"
+                self.state = "starting" if time.time() - self.began < 20 and not self.port_taken else "off"
             time.sleep(2)
+
+    def problem(self):
+        return "Un autre serveur occupe le port : ferme-le" if self.port_taken else "Le serveur ne répond pas"
 
     def shown_state(self):
         return "new" if self.state == "on" and time.time() < self.new_until else self.state
@@ -155,7 +158,7 @@ class Panel:
         stats, state = self.server.stats if self.server.state == "on" else None, self.server.state
         since = f" depuis {duration_text(time.time() - stats['started'])}" if stats else ""
         self.title.config(text=f"●  {LABELS[state]}{since}", fg=COLORS[state])
-        self.last.config(text=last_text(stats) if stats else "Le serveur ne répond pas")
+        self.last.config(text=last_text(stats) if stats else self.server.problem())
         for key, cells in self.cells.items():
             for cell, period in zip(cells, ("today", "week")):
                 value = stats[period][key] if stats else None
@@ -228,7 +231,7 @@ class Tray:
             if self.server.stopping:
                 return
         state = self.server.shown_state()
-        text = f"Ditto iPhone : {LABELS[state].lower()}\n{last_text(self.server.stats)}"
+        text = f"Ditto iPhone : {LABELS[state].lower()}\n{self.server.problem() if state == 'off' else last_text(self.server.stats)}"
         if (state, text) != self.shown:
             if not self.shown or self.shown[0] != state:
                 self.icon.icon = self.icons[state]
