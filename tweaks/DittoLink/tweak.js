@@ -57,7 +57,7 @@ const color = name => cls("UIColor")[name](), round = n => Math.round(n * 2) / 2
 let ui = null, state = null, result = null, active = 0, steps = 0, ticking = false, clock = null, told = "";
 const style = () => STYLES.includes(String(pref("light"))) ? String(pref("light")) : null;
 // Nothing that goes wrong here may keep something from being sent.
-function safely(fn) { try { return fn(); } catch (e) { log("indicator:", String(e)); state = null; if (ui) try { ui.window.setHidden_(true); ui.touch.setHidden_(true); } catch (again) { } } }
+function safely(fn) { try { return fn(); } catch (e) { log("indicator:", String(e)); state = null; closeIsle(); if (ui) try { ui.window.setHidden_(true); ui.touch.setHidden_(true); } catch (again) { } } }
 
 function interfaceScene() {                     // SpringBoard has more scenes, the Dynamic Island has its own
   let best = null, most = -1;
@@ -110,19 +110,20 @@ function findClock(width) {
   return { frame: [width * 0.165 - 21, hasIsland() ? 21 * zoom(width) : 12, 42, 20], seen: false };      // hidden, for example by a full screen video
 }
 // With Display Zoom everything is smaller, in points, than the phone's own size.
-const zoom = width => width < 375 ? width / 393 : 1;
+// With Display Zoom SpringBoard's own windows have 320 points, but the island still counts in those of the whole screen.
+const wholeWidth = () => { const s = cls("UIScreen").mainScreen(); return Number((ask(s, "nativeBounds") || [])[2]) / Number(ask(s, "scale")) || 393; };
+const zoom = width => width < 375 ? width / wholeWidth() : 1;
 const hasIsland = () => { const [, , w, h] = ui.root.bounds().map(Number); return Number(ui.window.safeAreaInsets()[0]) > 0.1355 * Math.min(w, h); };
 // Every part of the island with its corner radius: it grows with music, and a second activity makes a circle beside it.
 function islands(width) {
-  const found = [], keys = new Set();
+  const found = [], keys = new Set(), z = zoom(width);
   for (const view of views(ISLAND)) {
     if (!seenIn(view)) continue;
-    const r = onScreen(view), key = r.map(Math.round).join();
-    if (r[2] < 30 || r[3] < 30 || r[2] > width || r[3] > 400 || r[1] < 0 || r[1] > 90 || keys.has(key)) continue;
-    keys.add(key); const radius = Number(view.layer().cornerRadius()); found.push({ frame: r, radius: radius > 4 ? Math.min(radius, r[3] / 2) : Math.min(44, r[3] / 2) });
+    const r = onScreen(view).map(n => n * z), key = r.map(Math.round).join();
+    if (r[2] < 25 || r[3] < 25 || r[2] > width || r[3] > 400 || r[1] < 0 || r[1] > 90 || keys.has(key)) continue;
+    keys.add(key); const radius = Number(view.layer().cornerRadius()) * z; found.push({ frame: r, radius: radius > 4 ? Math.min(radius, r[3] / 2) : Math.min(44, r[3] / 2) });
   }
   if (found.length) return found.slice(0, 2);
-  const z = zoom(width);
   return [{ frame: [width / 2 - 63 * z, (width > 400 && width < 430 || width > 435 ? 14 : 11) * z, 126 * z, 37 * z], radius: 18.5 * z }];      // at rest: the hole of the camera
 }
 function outline(button, radius) {
@@ -136,8 +137,56 @@ function takeTouches() {
   if (ui.button) ui.button.removeFromSuperview();
   ui.button = button; ui.told = told; button.call("addTarget:action:forControlEvents:", told, "start", 64); page.addSubview_(button); ui.touched = "";
 }
+// ---- a real activity in the Dynamic Island ----
+// SpringBoard has a class for its own activities there, like the flashlight. It needs no app: a name, and a view for each side.
+// iOS places it, also beside music, where it becomes a small circle. If that is not possible, a line is drawn around the island.
+let isle = null, isleBad = false, isleProven = false, Name = null;
+function isleHost() {
+  const lock = ask(cls("SBLockScreenManager"), "sharedInstance"), app = cls("UIApplication").sharedApplication();
+  for (const o of [ask(lock, "systemApertureCoordinator"), ask(app, "systemApertureControllerForMainDisplay")]) if (has(o, "registerElement:")) return o;
+  for (let o = views(ISLAND)[0], i = 0; o && i < 30; i++, o = ask(o, "nextResponder")) if (has(o, "registerElement:")) return o;
+  return null;
+}
+function isleView(size) {
+  const v = cls("UIImageView").alloc().initWithFrame_([0, 0, size, size]); v.setContentMode_(4);
+  for (const side of [v.widthAnchor(), v.heightAnchor()]) { const c = side.constraintEqualToConstant_(size); c.setPriority_(999); c.setActive_(true); }
+  return v;
+}
+const symbolOf = (name, points) => cls("UIImage").call("systemImageNamed:withConfiguration:", name, cls("UIImageSymbolConfiguration").call("configurationWithPointSize:weight:", points, 6));
+function openIsle() {
+  const host = isleHost(), parts = ["SBActivityProvidedContentElement", "SBUISystemApertureContentProvider", "SBUISystemApertureCustomContentProvider"];
+  if (!host || typeof newClass !== "function" || parts.some(n => !cls(n))) throw new Error("no way in: " + [host && "host", ...parts.filter(n => cls(n))].join(" "));
+  if (!Name) Name = newClass("DittoLinkActivityName", "NSObject", { elementIdentifier: ["@16@0:8", () => "com.ngd.dittolink.sending"], clientIdentifier: ["@16@0:8", () => "com.apple.springboard"] });
+  const content = cls(parts[1]).alloc().init(), leading = isleView(22), trailing = isleView(24), minimal = isleView(20), wrap = v => make(parts[2], "initWithView:", v);
+  content.setLeadingContentViewProvider_(wrap(leading)); content.setTrailingContentViewProvider_(wrap(trailing)); content.setMinimalContentViewProvider_(wrap(minimal));
+  trailing.setImage_(symbolOf("desktopcomputer", 14)); trailing.setTintColor_(color("whiteColor"));
+  const element = make(parts[0], "initWithIdentifier:contentProvider:", Name.alloc().init(), content);
+  if (has(element, "setMinimumSupportedLayoutMode:")) element.setMinimumSupportedLayoutMode_(2);      // the small circle
+  const s = { element, content, marks: [leading, minimal], shows: "" }; isleShow(s);
+  // SpringBoard lays it out later, where nothing of this script could catch an error. If it ends over it, the next start knows.
+  if (!isleProven) { const file = kept(); file.call("setObject:forKey:", "trying", "island"); file.synchronize(); after(6, () => { isleProven = true; file.removeObjectForKey_("island"); }); }
+  s.assertion = host.registerElement_(element); if (!has(s.assertion, "invalidateWithReason:")) throw new Error("not taken");
+  log("indicator: a real activity in the Dynamic Island"); return s;
+}
+function isleShow(s) {
+  if (s.shows === state) return; s.shows = state;
+  const name = state === "done" ? "checkmark" : state === "failed" ? "exclamationmark.triangle.fill" : "arrow.up", tint = color(state === "done" ? "systemGreenColor" : state === "failed" ? "systemRedColor" : "systemBlueColor");
+  for (const v of s.marks) { v.setImage_(symbolOf(name, 15)); v.setTintColor_(tint); fade(1, 0.1, v); }
+}
+function inIsle() {
+  if (isleBad) return false;
+  if (!isle) isle = attempt("Dynamic Island", openIsle);
+  if (!isle) { isleBad = true; log("the line around the island is drawn instead"); return false; }
+  isleShow(isle); return true;
+}
+function closeIsle() { const s = isle; isle = null; if (s) attempt("Dynamic Island", () => s.assertion.call("invalidateWithReason:", "sent")); }
+
 function place() {
   const [, , width, height] = ui.root.bounds().map(Number), turned = width > height; let how = state === "ask" ? STYLES[0] : style();
+  if (how === "Dynamic Island" && (turned || hasIsland()) && inIsle()) {
+    if (ui.look !== "isle") { ui.look = "isle"; ui.at = {}; told = ""; for (const v of [ui.plate, ui.symbol, ...ui.rings]) v.setHidden_(true); }
+    return;
+  }
   if (how === "Dynamic Island" && (turned || !hasIsland())) how = "Behind the clock";
   if (!clock || steps % 5 === 0) clock = turned ? { frame: [width / 2 - 21, 6, 42, 20], seen: false } : findClock(width);
   if (clock.edge === undefined) clock.edge = !turned && hasIsland() ? Math.min(...islands(width).map(p => p.frame[0]).filter(left => left > clock.frame[0] + clock.frame[2] - 2), Infinity) - 3 : Infinity;      // nothing goes past it
@@ -162,10 +211,10 @@ function place() {
   }
   if (told !== how) { told = how; log("indicator:", how + ", clock", clock.frame.map(Math.round).join(" ") + (clock.seen ? "" : " (not found)"), "island", parts.map(p => p.frame.map(Math.round).join(" ")).join(" + ") || (clock.edge < width ? "from " + Math.round(clock.edge + 3) : "-")); }
 }
-function enter(next) { if (next === "ask") takeTouches(); else dismiss(); state = next; steps = 0; fade(1, 0.08); fade(1, 0.08, ui.symbol); place(); }
+function enter(next) { if (next === "ask") { closeIsle(); takeTouches(); } else dismiss(); state = next; steps = 0; fade(1, 0.08); fade(1, 0.08, ui.symbol); place(); }
 let question = null;                           // what a touch starts
 function dismiss() { question = null; if (ui) ui.touch.setHidden_(true); }
-function leave() { dismiss(); state = null; fade(0, 0.12); after(0.15, () => { if (!state) ui.window.setHidden_(true); }); }
+function leave() { dismiss(); closeIsle(); state = null; fade(0, 0.12); after(0.15, () => { if (!state) ui.window.setHidden_(true); }); }
 function tick() {
   ticking = false; if (!state) return;
   safely(() => {
@@ -174,10 +223,10 @@ function tick() {
       const run = question;
       if (ui.told.isFinished()) { leave(); if (run) after(0, run); }
       else if (steps >= ASK) { log("not touched, not sent"); leave(); } else place();
-    } else if (state === "sending" && result !== null && steps >= SHORTEST) { const ok = result; result = null; enter(ok ? "done" : "failed"); }
-    else if (state !== "sending" && steps >= (state === "done" ? DONE : FAILED)) {
+    } else if (state === "sending" && result !== null && steps >= (isle ? 2 : 1) * SHORTEST) { const ok = result; result = null; enter(ok ? "done" : "failed"); }
+    else if (state !== "sending" && steps >= (state === "done" ? isle ? 2 * DONE : DONE : FAILED)) {
       if (active > 0) enter("sending"); else leave();
-    } else { if (state === "sending" && steps % 3 === 0) fade(steps % 6 ? 0.35 : 1, 0.28, told === STYLES[0] ? ui.symbol : ui.root); place(); }
+    } else { if (state === "sending" && steps % 3 === 0) for (const v of isle ? isle.marks : [told === STYLES[0] ? ui.symbol : ui.root]) fade(steps % 6 ? 0.35 : 1, 0.28, v); place(); }
   });
   keepTicking();
 }
@@ -509,14 +558,15 @@ function skipCurrent() { seen = Number(board().changeCount()); }
 let wasStyle = style(), wasAuto = !!pref("auto");
 function preview() { light.begin(); after(0.8, () => { light.end(true); after(1.5, () => { if (!active) light.fail(); }); }); }
 onPrefs(() => {
-  if (style() !== wasStyle) { wasStyle = style(); if (wasStyle) preview(); }
+  if (style() !== wasStyle) { wasStyle = style(); closeIsle(); if (isleBad) { isleBad = false; attempt("kept", () => kept().removeObjectForKey_("island")); } if (wasStyle) preview(); }
   const auto = !!pref("auto");
   if (auto && !wasAuto) skipCurrent();
   wasAuto = auto;
 });
-onSwitch(on => { if (on) { skipCurrent(); if (isKept()) giveBack(); } else { dropVpn(); state = null; active = 0; if (ui) { dismiss(); ui.window.setHidden_(true); } } });
+onSwitch(on => { if (on) { skipCurrent(); if (isKept()) giveBack(); } else { dropVpn(); closeIsle(); state = null; active = 0; if (ui) { dismiss(); ui.window.setHidden_(true); } } });
 every(0.5, look);
 // jinsb has onPost only where the script lives in SpringBoard without it.
 if (typeof onPost === "function") onPost(SEND_NOW, sendNow); else log("Send to PC does not work here: turn on Stay without jinsb");
 if (isKept()) after(2, giveBackAtStart);      // SpringBoard ended before it was done
+if (attempt("kept", () => kept().stringForKey_("island"))) { isleBad = true; log("SpringBoard ended just after the activity in the Dynamic Island: only the line is drawn. Choose the indicator again to try once more"); }
 log("ready");

@@ -19,7 +19,7 @@ function screen(p) {
     UIView: { ...plain("UIView"), "beginAnimations:context:": () => {}, "setAnimationDuration:": () => {}, commitAnimations: () => {} }, UIImageView: plain("UIImageView"),
     UIButton: { "buttonWithType:": () => { const b = view("UIButton", { "addTarget:action:forControlEvents:": (o, sel, n) => { assert.equal(sel, "start"); assert.equal(n, 64); p.touched = () => o.start(); } }); p.button.push(b); return b; } },
     UIButtonConfiguration: { plainButtonConfiguration: () => { const b = obj("background"); return obj("configuration", { background: () => b }); } },
-    UIColor: { "colorWithWhite:alpha:": (...c) => c, clearColor: () => "clear", whiteColor: () => "white", systemBlueColor: () => "blue", systemRedColor: () => "red" }, UIImage: { "systemImageNamed:": n => n }, UIFont: { "systemFontOfSize:weight:": n => "system " + n },
+    UIColor: { "colorWithWhite:alpha:": (...c) => c, clearColor: () => "clear", whiteColor: () => "white", systemBlueColor: () => "blue", systemRedColor: () => "red", systemGreenColor: () => "green" }, UIImage: { "systemImageNamed:": n => n, "systemImageNamed:withConfiguration:": n => n }, UIFont: { "systemFontOfSize:weight:": n => "system " + n },
   };
   return ui;
 }
@@ -61,7 +61,7 @@ function net(p) {
     VCVoiceShortcutClient: { standardClient: () => obj("client", { "accessibilityWorkflowsWithError:": () => p.cuts.map(n => obj("cut", { name: () => n, identifier: () => n })) }) }, WFAccessibilityWorkflowRunnerClient: made("initWithWorkflowIdentifier:", n => obj("runner", { start: () => run(n) })) };
 }
 // values: what each selector gives; asks: iOS puts its question before each read
-function phone({ prefs = {}, status = 200, error = null, kept = {} } = {}) {
+function phone({ prefs = {}, status = 200, error = null, kept = {}, more = {} } = {}) {
   const p = { count: 5, types: [], values: {}, items: 1, read: [], sent: [], taps: [], asks: false, allowed: 0 };
   const board = obj("board", { changeCount: () => p.count, pasteboardTypes: () => p.types, numberOfItems: () => p.items });
   const request = url => { const r = { url, headers: {} }; const o = obj("request", { "setHTTPMethod:": m => { r.method = m; }, "setTimeoutInterval:": () => {},
@@ -77,7 +77,7 @@ function phone({ prefs = {}, status = 200, error = null, kept = {} } = {}) {
     ...screen(p),
     NSURLSession: { sharedSession: () => obj("session", { "dataTaskWithRequest:": r => { const q = r.state.request, ping = q.url.endsWith("/ditto/stats"), lost = () => ping && !p.there(q.url); return obj("task", { resume: () => { assert(!ping || !q.headers.Authorization, "a token in a question"); (ping ? p.pings : p.sent).push(q); }, state: () => 3,
       error: () => lost() ? obj("error") : error && obj("error", { localizedDescription: () => error }), response: () => error || lost() ? null : obj("response", { statusCode: () => ping ? 401 : status }) }); } }) },
-    ...net(p) }; Object.assign(p.kept, kept);
+    ...net(p), ...more }; Object.assign(p.kept, kept);
   const views = { get STUIStatusBar() { return p.vpn === null ? [] : [obj("bar", { currentData: () => obj("data", { vpnEntry: () => obj("entry", { isEnabled: () => p.vpn, boolValue: () => p.vpn }) }) })]; }, get STUIStatusBarStringView() { return p.clock; }, get SBSystemApertureContainerView() { return p.islands; } };
   p.w = load("com.ngd.dittolink", { classes, views, prefs: { url: "http://pc.local:2243/", token: "secret", ...prefs } });
   p.tick = () => { p.w.repeats.forEach(f => f()); p.w.run(); };
@@ -142,12 +142,12 @@ const sendShown = (p, text = "x") => { p.put([TEXT], { string: text }); p.w.repe
 { // something that cannot be sent shows at once; nothing shows for a copy that is left out
   const p = phone(); p.copy([TEXT, "org.nspasteboard.ConcealedType"], { string: "pw" }); assert.equal(p.windows.length, 0); p.w.posts["com.ngd.dittolink.send"](); assert.equal(play(p)[0].plate.color, "red"); }
 { // the clock of 2nd, seconds and a date, on a phone with Display Zoom while music plays (iPhone 16, 320 points wide)
-  const zoomed = light => { const p = phone({ prefs: { light } }); p.screen = [0, 0, 320, 693]; p.inset = 48; p.clock = [p.time("16:47:57\n01/01", [26, 7, 39, 28])]; p.islands = p.island([[82.5, 9, 154, 30], 15]); return p; };
-  let p = zoomed("Behind the clock"), all = sendShown(p).filter(Boolean); assert.equal(all.length, 2); assert(p.logged("island from 83")); assert(!p.logged("not found"));
+  const zoomed = light => { const p = phone({ prefs: { light } }); p.screen = [0, 0, 320, 693]; p.inset = 48; p.clock = [p.time("16:47:57\n01/01", [26, 7, 39, 28])]; p.islands = p.island([[101, 11, 190, 37], 18.5]); return p; };      // the island counts 393 points across, its window 320
+  let p = zoomed("Behind the clock"), all = sendShown(p).filter(Boolean); assert.equal(all.length, 2); assert(p.logged("island from 82")); assert(!p.logged("not found"));
   for (const s of all) { const [x, , w, h] = s.plate.frame; assert(x >= 0 && x + w <= 80 && x <= 26 && x + w >= 65 && h >= 28, String(s.plate.frame)); }
   const [, done] = all, mark = done.symbol.frame; assert.equal(mark[0] + 8, done.plate.frame[0] + done.plate.frame[2] / 2);
   for (const s of sendShown(zoomed("Dot")).filter(Boolean)) assert(s.plate.frame[0] + 8 <= 80); for (const s of sendShown(zoomed("Symbol")).filter(Boolean)) assert(s.symbol.frame[0] + 16 <= 80);
-  p = zoomed("Dynamic Island"); assert.equal(sendShown(p)[1].rings.length, 1);
+  p = zoomed("Dynamic Island"); assert.deepEqual(sendShown(p)[1].rings.map(r => r.frame), [[78, 5, 162.5, 38]]);
   p = zoomed("Behind the clock"); p.clock = [p.time("16:47:57", [26, 7, 39, 28]), p.time("1.25 MB/s", [26, 7, 39, 28])]; p.clock[0].known.isHidden = () => true; sendShown(p); assert(!p.logged("not found")); }
 { // the phone is unlocked: iOS puts the same things back after an empty pasteboard. Nothing red, nothing sent twice
   const p = phone({ prefs: { files: true, images: true } }), reds = () => play(p).filter(s => s && s.plate && s.plate.color === "red").length, step = (types, values) => { p.put(types, values); p.w.repeats.forEach(f => f()); return reds(); };
@@ -231,4 +231,25 @@ function copyAway(p, { touch = true, text = "x" } = {}) {
   const q = phone({ prefs: AWAY, kept }); q.rules = [rule(1)]; q.vpn = true; q.w.run(); assert.equal(listed(q.rules), "2@Casa,4"); assert.equal(q.vpn, false); assert.deepEqual(q.kept, {});
   const r = phone({ prefs: AWAY, kept: { on: "yes", rules: obj("data", {}, { list: mine }) } }); r.rules = [rule(IGNORE)]; r.w.run(); assert.equal(listed(r.rules), "4"); assert.deepEqual(r.kept, {});
   p.w.timers.length = 0; p.w.turn(false); assert.equal(p.rules, mine); p.w.turn(true); assert.deepEqual(p.kept, {}); assert.equal(p.rules, mine); }      // switched off in the middle
+// SpringBoard's own activities in the island. p.isles: those registered, each with the pictures it showed
+function real({ away = false, take = true, ...rest } = {}) {
+  const isles = [], made = (sel, f) => ({ alloc: () => obj("new", { [sel]: f }) }), hosts = { "registerElement:": e => { const i = { ...e.state, open: true, seen: e.state.seen }; isles.push(i); return take ? obj("assertion", { "invalidateWithReason:": () => { assert(i.open); i.open = false; } }) : null; } };
+  const p = phone({ prefs: { light: "Dynamic Island", ...(away ? AWAY : {}) }, ...rest, more: {
+    SBLockScreenManager: { sharedInstance: () => obj("lock", { systemApertureCoordinator: () => obj("coordinator", hosts) }) }, UIImageSymbolConfiguration: { "configurationWithPointSize:weight:": n => n },
+    SBUISystemApertureContentProvider: { alloc: () => obj("new", { init: () => obj("content") }) }, SBUISystemApertureCustomContentProvider: made("initWithView:", v => v),
+    SBActivityProvidedContentElement: made("initWithIdentifier:contentProvider:", (name, content) => { assert.equal(name.elementIdentifier(), "com.ngd.dittolink.sending"); assert.equal(name.clientIdentifier(), "com.apple.springboard"); const seen = [], v = content.state.leadingContentViewProvider, set = v.known;
+      set["setImage:"] = x => { v.state.image = x; seen.push(x); }; return obj("element", {}, { minimumSupportedLayoutMode: 3, seen, content }); }) } });
+  return Object.assign(p, { isles });
+}
+{ // a real activity: one for each sending, gone afterwards, and nothing else is drawn
+  const p = real(); assert(!p.logged("ended")); p.put([TEXT], { string: "x" }); p.w.repeats.forEach(f => f()); let drawn = 0; for (let i = 0; p.w.timers.length; i++) { assert(i < 900); p.w.timers.shift()(); const s = shown(p); if (s && (s.plate || s.symbol || s.rings.length)) drawn++; }
+  assert.equal(drawn, 0); assert.equal(p.isles.length, 1); assert.deepEqual(p.isles[0].seen, ["arrow.up", "checkmark"]); assert(!p.isles[0].open); assert.equal(p.isles[0].minimumSupportedLayoutMode, 2); assert.equal(p.isles[0].content.state.minimalContentViewProvider.state.image, "checkmark"); assert.deepEqual(p.kept, {});
+  p.text("y"); assert.equal(p.isles.length, 2); assert(p.isles.every(i => !i.open)); assert(!p.logged("Error") && !p.logged("no method"), p.w.logs.join("\n")); }
+{ const p = real({ error: "offline" }); p.text("x"); assert.deepEqual(p.isles[0].seen, ["arrow.up", "exclamationmark.triangle.fill"]); assert(!p.isles[0].open); }
+{ // away from home: the arrow on the clock asks, the island shows the sending
+  const p = real({ away: true }); p.wifi = "Cafe"; assert(copyAway(p).asked); assert.equal(p.sent.length, 1); assert.equal(p.isles.length, 1); assert(!p.isles[0].open); }
+{ // switched off in the middle; iOS does not take it; SpringBoard ended over it: then the line, until the indicator is chosen again
+  let p = real(); p.put([TEXT], { string: "x" }); p.w.repeats.forEach(f => f()); while (!p.isles.length) p.w.timers.shift()(); p.w.turn(false); assert(!p.isles[0].open);
+  p = real({ take: false }); assert.equal(sendShown(p)[1].rings.length, 1); assert(p.logged("not taken"));
+  p = real({ kept: { island: "trying" } }); assert(p.logged("SpringBoard ended")); assert.equal(sendShown(p)[1].rings.length, 1); assert.equal(p.isles.length, 0); p.w.set("light", "Dot"); p.w.set("light", "Dynamic Island"); assert.equal(p.isles.length, 1); assert(!p.isles[0].open); assert.deepEqual(p.kept, {}); }
 console.log("DittoLink passed");

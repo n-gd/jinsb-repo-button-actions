@@ -54,7 +54,8 @@ function load(id, { classes = {}, views = {}, prefs = {} } = {}) {
     cls: n => { const k = { ...stock, ...classes }[n]; return k ? obj(n, k) : null; }, views: n => views[n] || [],
     hook: (c, s, f) => { w.hooks[c + " " + s] = f; }, always: (c, s, v) => { w.fixed[s] = [v, true]; return t => { w.fixed[s][1] = t; }; },
     after: (s, f) => w.timers.push(f), every: (s, f) => { w.repeats.push(f); return () => {}; }, pref: k => values[k], onPrefs: f => { w.prefs = f; }, onPost: (name, f) => { w.posts[name] = f; },
-    onSwitch: f => { w.turn = v => { f(v); w.run(); }; }, whenGone: (...a) => w.gone.push(a), callback: f => f, log: (...a) => w.logs.push(a.join(" ")), device: { model: "test" },
+    onSwitch: f => { w.turn = v => { f(v); w.run(); }; }, whenGone: (...a) => w.gone.push(a), callback: f => f,
+    newClass: (name, above, methods) => ({ alloc: () => ({ init: () => obj(name, Object.fromEntries(Object.entries(methods).map(([sel, [, f]]) => [sel, () => f(null, null)]))) }) }), log: (...a) => w.logs.push(a.join(" ")), device: { model: "test" },
   };
   w.run = () => { for (let i = 0; w.timers.length; i++) { if (i > 500) throw new Error("endless timers"); w.timers.shift()(); } };
   w.set = (k, v) => { values[k] = v; w.prefs(); w.run(); };
