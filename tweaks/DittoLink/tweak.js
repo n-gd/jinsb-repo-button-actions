@@ -295,9 +295,13 @@ function runShortcut(name) {
   const found = Array.isArray(list) && list.find(s => String(ask(s, "name")).trim().toLowerCase() === name.toLowerCase()); if (!found) return false;
   running = make("WFAccessibilityWorkflowRunnerClient", "initWithWorkflowIdentifier:", ask(found, "identifier")); running.call("start"); log("Tailscale: the shortcut", name); return true;
 }
+// With VPN On Demand Tailscale refuses its own actions and says so on the screen, but iOS's action Set VPN works in a shortcut.
+// Who connects that way disconnects that way too, or leaves it to the rules of VPN On Demand.
+let byShortcut = false;
 function turnTailscale(on) {
-  const name = MANUAL[on ? 0 : 1];
-  if (attempt("shortcut", () => runShortcut(name))) return true;
+  const name = MANUAL[on ? 0 : 1], ran = attempt("shortcut", () => runShortcut(name));
+  if (on) byShortcut = !!ran; if (ran) return true;
+  if (!on && byShortcut) { log("Tailscale stays on: there is no shortcut named", name); return false; }
   if (attempt("Tailscale", () => { const o = tailscaleOffers(); return runOffer(o.provider, on ? o.on : o.off, on); })) return true;
   log("Tailscale cannot be turned", on ? "on" : "off", "from here: make a shortcut named", name, "with Tailscale's action in it"); return false;
 }
@@ -314,7 +318,7 @@ function overTailscale(far, end, go) {
     const wait = () => answers(far, 2, ok => {
       const s = (Date.now() - began) / 1000;
       if (ok) { log("the PC answers over Tailscale after", s.toFixed(1), "s"); return go(done); }
-      if (s > REFUSED && vpnIsOn() === false) return done(false, "not sent: Tailscale did not connect. In its app, VPN On Demand has to be off");
+      if (s > REFUSED && vpnIsOn() === false) return done(false, "not sent: Tailscale did not connect." + (byShortcut ? "" : " With VPN On Demand it needs a shortcut named " + MANUAL[0] + ", with iOS's action Set VPN"));
       if (s > CONNECTING) return done(false, "not sent: the PC does not answer over Tailscale. VPN:", vpnIsOn() === null ? "unknown" : vpnIsOn() ? "on" : "off");
       after(0.3, wait);
     });

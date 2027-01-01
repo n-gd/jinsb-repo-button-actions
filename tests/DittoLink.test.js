@@ -185,6 +185,7 @@ function copyAway(p, { touch = true, text = "x" } = {}) {
   p.pc = false; const r = copyAway(p); assert(r.pictures.includes("exclamationmark.triangle.fill")); assert.deepEqual(p.runs, []); assert.equal(p.sent.length, 1); }
 { // two shortcuts do it too; without any way it turns red and says what to do
   const p = phone({ prefs: AWAY }); p.wifi = "Cafe"; p.ids = []; p.cuts = ["Tailscale on", "Tailscale Off"]; copyAway(p); assert.deepEqual(p.runs, ["Tailscale on", "Tailscale Off"]); assert.deepEqual(hosts(p), [FAR]);
+  p.cuts = ["Tailscale On"]; p.ids = ["ConnectIntent", "DisconnectIntent"]; p.runs = []; copyAway(p); assert.deepEqual(p.runs, ["Tailscale On"]); assert.equal(p.vpn, true); p.vpn = false; p.ids = []; p.sent.pop();      // Tailscale itself is not asked
   p.cuts = []; const r = copyAway(p); assert(r.pictures.includes("exclamationmark.triangle.fill")); assert(p.logged("make a shortcut named Tailscale On")); assert.equal(p.sent.length, 1); }
 { // the home Wi-Fi typed by hand, several names
   const p = phone({ prefs: { ...AWAY, home: "4G,  ca sa" } }); assert(!copyAway(p).asked); p.wifi = "Autre"; assert(copyAway(p, { touch: false }).asked); assert.deepEqual(hosts(p), [HOME]); }
