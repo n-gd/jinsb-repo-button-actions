@@ -187,39 +187,51 @@ function shutterOf(all) {
   const frames = all.map(frameOf), right = Math.max(...frames.map(f => f[0] + f[2])), low = Math.max(...frames.map(f => f[1] + f[3]));      // round, in the middle, below
   return all.find((e, i) => { const [x, y, w, h] = frames[i]; return w >= 50 && w < 120 && Math.abs(w - h) < 12 && Math.abs(x + w / 2 - right / 2) < 20 && y > low * 0.6; });
 }
+const WIDE = 0.52, WRONG = { photo: /vid|film|record|enreg/i, video: /photo/i };      // what the shutter is not called in that mode
 function captureWide(mode, tag, start, open) {
   if (kept.wide) return log(tag, "still busy with the last one");
   kept.wide = true;
-  const began = Date.now(), passed = () => (Date.now() - began) / 1000, wasOpen = frontApp === CAMERA; let again = false, lowered = 0;
+  const began = Date.now(), passed = () => (Date.now() - began) / 1000, wasOpen = frontApp === CAMERA, times = []; let again = false, rounds = 0;
   const end = why => { kept.wide = false; after(why ? 0 : 1, () => { if (!kept.wide) describing(false); }); if (why) { log(tag, why + ", so Camera chooses the lens"); runIntent(start); } };
   const step = (seconds, run) => after(seconds, () => { try { run(); } catch (e) { end("failed: " + (e && e.message || e)); } });
+  const note = what => times.push(what + " " + passed().toFixed(1) + " s");
   const look = () => {
-    const all = cameraScreen(), zoom = all.find(e => zoomOf(e) !== null);
-    if (zoom) return zoomOf(zoom) < 0.7 ? step(0.25, shoot) : lower(zoom, zoomOf(zoom));
+    const all = cameraScreen(), zoom = all.find(e => zoomOf(e) !== null), button = zoom && shutterOf(all);
+    if (zoom && button && WRONG[mode].test(String(send(button, "label") || "")) && passed() < 3) return step(0.1, look);      // still in the other mode
+    if (zoom) { note("seen"); return reach(all, zoom); }
     if (passed() > 6) return end(all.length ? "no zoom among " + all.length + " elements" : "its screen could not be read");
     if (!again && passed() > 2.5 && frontApp !== CAMERA && !locked()) { again = true; log(tag, "Camera did not open, opening it in " + mode + " mode"); open(); }
-    step(0.15, look);
+    step(0.1, look);
   };
   const ways = Object.keys(LOWER).sort((a, b) => (b === kept.lower) - (a === kept.lower));
-  const lower = (zoom, from) => {
-    const way = ways[0]; if (!way || ++lowered > 8) return end("the zoom stays at " + from + "x");
-    LOWER[way](zoom);
-    step(0.35, () => {
-      const now = cameraScreen().map(zoomOf).find(n => n !== null);
-      log(tag, "zoom", from, "->", now === undefined ? "?" : now, "by", way, "at", around(frameOf(zoom)));
-      if (now < from) kept.lower = way; else ways.shift();
-      look();
-    });
+  // One step tells how far a step goes, then the others follow without a look in between. The next time all go at once.
+  const reach = (all, zoom) => {
+    const from = zoomOf(zoom), way = ways[0];
+    if (from <= WIDE) return step(0.12, () => shoot(all, from));
+    if (!way || ++rounds > 8) return from < 0.7 ? shoot(all, from) : end("the zoom stays at " + from + "x");
+    const count = way !== "touch" && way === kept.lower && kept.size ? Math.min(15, Math.max(1, Math.ceil((from - 0.5) / kept.size - 0.05))) : 1;
+    for (let i = 0; i < count; i++) LOWER[way](zoom);
+    let looks = 0;
+    const see = () => {
+      const now = cameraScreen(), e = now.find(e => zoomOf(e) !== null), to = e ? zoomOf(e) : null;
+      if ((to === null || to === from || count > 1 && to > WIDE) && ++looks < 4) return step(0.08, see);
+      log(tag, "zoom", from, "->", to === null ? "?" : to, "by", count, "x", way, "at", around(frameOf(zoom)));
+      if (to !== null && to < from) { kept.lower = way; if (count === 1) kept.size = from - to; } else { ways.shift(); if (way === kept.lower) kept.lower = null; }
+      if (!e) return end("the zoom went away");
+      reach(now, e);
+    };
+    step(0.08, see);
   };
-  const shoot = () => {
-    const button = shutterOf(cameraScreen()); if (!button) return end("no shutter found");
+  const shoot = (all, zoom) => {
+    note("zoom");
+    const button = shutterOf(all); if (!button) return end("no shutter found");
     const ok = send(button, "press"), f = frameOf(button);
     if (!ok && f.length === 4) touchAt(f[0] + f[2] / 2, f[1] + f[3] / 2);
-    log(tag, "0.5x, shutter", send(button, "label"), "at", around(f), ok ? "pressed" : "touched", "after", passed().toFixed(1), "s"); end();
+    note(ok ? "pressed" : "touched"); log(tag, zoom + "x, shutter", send(button, "label"), "at", around(f) + ":", times.join(", ")); end();
   };
   describing(true);
   if (openers[mode]) runIntent(openers[mode]); else open();
-  step(wasOpen ? 0.6 : 0.3, look);            // Camera can still be in the other mode
+  step(wasOpen ? 0.4 : 0.1, look);            // Camera can still be in the other mode
 }
 function capture(name) {
   const [mode, tag] = CAPTURES[name], open = () => openURL("camera://configuration?capturemode=" + mode + "&capturedevice=back");
@@ -426,7 +438,7 @@ const ACTIONS = {
 };
 
 // ---- hooks ----
-const VERSION = "1.2";
+const VERSION = "1.2.1";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 

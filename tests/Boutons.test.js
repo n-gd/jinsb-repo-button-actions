@@ -192,8 +192,8 @@ test("Record: without a 0.5x option it still records, and the log lists the opti
 test("Record: never starts a photo: without the video mode or the intent it only opens Camera", () => { for (const o of [{ modes: ["photo", "spatialVideo"] }, { none: true }]) { const w = record(o); assert.deepEqual(started(w), []); assert(opened(w)); } });
 test("Record: opens Camera if the intent did not, but not over the Lock Screen", () => { assert(opened(record({ opens: false }))); assert(!opened(record({ opens: false, state: { uiLocked: true } }))); });
 // Camera's screen as VoiceOver sees it. by: what lowers the zoom; press: whether the shutter takes a press; opening: whether the intent that opens a mode exists
-function lens({ by = 2005, action = "Photo 0.5x", at = 1, press = true, opening = true, before = 0, front = 0.5, shutter = "Prendre une photo", app = "com.apple.camera", state } = {}) {
-  const LEVELS = [0.5, 1, 2], w = world({ actionPress: action }, state), cam = w.camera = { zoom: at, shots: [], setting: before, touches: [], took: null }, type = { call: s => s === "respondsToSelector:" ? true : "CaptureMode" };
+function lens({ by = 2005, action = "Photo 0.5x", at = 1, press = true, opening = true, before = 0, front = 0.5, shutter = "Prendre une photo", app = "com.apple.camera", state, levels = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 2] } = {}) {
+  const LEVELS = levels, w = world({ actionPress: action }, state), cam = w.camera = { zoom: at, shots: [], setting: before, touches: [], took: null }, type = { call: s => s === "respondsToSelector:" ? true : "CaptureMode" };
   const element = (values, more = {}) => ({ call: (s, ...a) => s === "respondsToSelector:" ? true : s in more ? more[s](...a) : values[s] ?? null });
   const shift = d => { cam.zoom = LEVELS[Math.max(0, Math.min(2, LEVELS.indexOf(cam.zoom) + d))]; };
   const screen = () => cam.setting && cam.open ? [element({ label: "Viseur", frame: [0, 60, 320, 420] }), element({ label: "Zoom", value: String(cam.zoom).replace(".", ",") + (cam.zoom === 1 ? ",0x" : "x"), frame: [100, 440, 120, 40] }, { "performAction:": n => { if (n === by) shift(-1); else if (n === 2004 || n === 2005) shift(1); } }),
@@ -206,6 +206,10 @@ function lens({ by = 2005, action = "Photo 0.5x", at = 1, press = true, opening 
 }
 const wideShot = (w, zoom = 0.5) => { assert.deepEqual(w.camera.shots, [zoom], w.logs.join("\n")); assert(!w.camera.setting, "the setting was left on"); };
 test("0.5x: opens Camera in the right mode, lowers the zoom, then presses the shutter", () => { for (const [action, mode] of [["Photo 0.5x", "photo"], ["Video 0.5x", "video"]]) { const w = lens({ action }); wideShot(w); assert.deepEqual(started(w), [[["target", mode]]]); assert.deepEqual(w.camera.touches, []); } });
+test("0.5x: small or large steps all end at 0.5, and the second time is quicker", () => { for (const levels of [[0.5, 1, 2], [0.5, 0.6, 1, 2], [0.5, 0.75, 1, 2]]) wideShot(lens({ levels }));
+  const w = lens(), time = () => Number(/pressed ([\d.]+) s/.exec(w.logs.filter(l => l.includes("shutter")).at(-1))[1]), first = time(); w.camera.zoom = 1; w.camera.open = false; w.front(null); w.act(); w.wait(0.5); w.camera.open = true; w.front("com.apple.camera"); w.wait(9);
+  assert.deepEqual(w.camera.shots, [0.5, 0.5]); assert(time() <= first && first < 1.3, first + " then " + time()); });
+test("0.5x: no shot while Camera is still in the other mode", () => { const w = lens({ shutter: "Enregistrer la vidéo", front: 0.5 }); assert(Number(/pressed ([\d.]+) s/.exec(w.logs.join("\n"))[1]) >= 3); });
 test("0.5x: another way to lower the zoom if the first does nothing or the opposite", () => { for (const by of [2004, "touch"]) { const w = lens({ by }); wideShot(w); } wideShot(lens({ at: 2 })); wideShot(lens({ at: 0.5 })); });
 test("0.5x: a shutter that takes no press is touched, one with an unknown name is found by its place", () => { const w = lens({ press: false }); wideShot(w); assert.deepEqual(w.camera.touches, [[1, 160, 595], [6, 160, 595]]); wideShot(lens({ shutter: "写真を撮る" })); });
 test("0.5x: without the opening intent Camera opens by its address", () => { const w = lens({ opening: false }); wideShot(w); assert(opened(w)); assert.deepEqual(started(w), []); });
