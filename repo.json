@@ -116,13 +116,13 @@
   },
   {
    "id": "com.ngd.vibrationprobe",
-   "name": "Vibration Probe",
-   "version": "0.1",
+   "name": "Vibration Switch (test)",
+   "version": "0.2",
    "author": "n-gd",
-   "description": "Only reads and logs how iOS stores the Vibration setting. Remove it after the test.",
+   "description": "Turns Settings, Accessibility, Touch, Vibration off and on, and logs what a Control Center button needs.",
    "section": "Tests",
-   "file": "packages/com.ngd.vibrationprobe-0.1.json",
-   "sha256": "6ec94e6d2b408e5d8dec96d6b023eec3c29b21de5d40646587da94f015190e83"
+   "file": "packages/com.ngd.vibrationprobe-0.2.json",
+   "sha256": "bfe1916bdda6e11d1fe240bd9b2a432818d9c7b2a0de7d0aaa275703d8a30f76"
   },
   {
    "id": "com.johndie.dotbadges",
