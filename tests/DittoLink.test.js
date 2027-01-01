@@ -6,11 +6,13 @@ function screen(p) {
   p.screen = [0, 0, 402, 874]; p.inset = 62; p.seen = []; p.windows = []; p.button = [];
   const rect = { "convertRect:toView:": r => r };
   p.view = (kind, frame, known = {}, state = {}) => { const v = view(kind, { ...rect, window: () => p.windows[0] || true, isHidden: () => false, bounds: () => v.state.frame, ...known }, { alpha: 1, ...state }); v.state.frame = frame; return v; };
-  p.clock = [p.view("clock", [50, 24, 42, 20], { text: () => "14:52\nven. 1", font: () => "clock font" })];
+  p.label = [0, 0, 44, 20];
+  p.time = (text, frame) => p.view("clock", frame, { text: () => text, font: () => "clock font", attributedText: () => "styled " + text });
+  p.clock = [p.time("14:52", [50, 24, 42, 20])];
   p.island = (...frames) => frames.map(([f, radius]) => p.view("island", f, { layer: () => obj("layer", { cornerRadius: () => radius }) }));
   p.islands = [];
   const scene = obj("scene", { "isKindOfClass:": () => true, activationState: () => 0, session: () => obj("session", { role: () => "UIWindowSceneSessionRoleApplication" }) });
-  const plain = name => ({ alloc: () => { const v = view(name, { bounds: () => name === "UILabel" ? [0, 0, 44, 20] : v.state.frame, sizeToFit: () => {} }); return v; } });
+  const plain = name => ({ alloc: () => { const v = view(name, { bounds: () => name === "UILabel" ? p.label : v.state.frame, sizeToFit: () => {} }); return v; } });
   const ui = {
     UIApplication: { sharedApplication: () => obj("app", { connectedScenes: () => obj("set", { allObjects: () => [scene] }) }) }, UIWindowScene: {}, UIScreen: { mainScreen: () => obj("screen", { bounds: () => p.screen }) },
     UIWindow: { alloc: () => { const w = view("UIWindow", { "initWithWindowScene:": s => { w.state.scene = s; return w; }, windowScene: () => w.state.scene, safeAreaInsets: () => [p.inset, 0, 34, 0] }); w.state.hidden = true; p.windows.push(w); return w; } },
@@ -26,7 +28,7 @@ function screen(p) {
 function shown(p) {
   if (!p.windows.length || p.windows[0].state.hidden) return null;
   const [plate, text, symbol, ...rings] = p.root.state.subviews, one = (v, more) => v.state.hidden ? null : { frame: v.state.frame, ...more };
-  return { plate: one(plate, { color: plate.state.backgroundColor }), text: one(text, { words: text.state.text }), symbol: one(symbol, { image: symbol.state.image, tint: symbol.state.tintColor }),
+  return { plate: one(plate, { color: plate.state.backgroundColor }), text: one(text, { words: text.state.attributedText || text.state.text }), symbol: one(symbol, { image: symbol.state.image, tint: symbol.state.tintColor }),
     rings: rings.map(r => one(r, r.state.configuration && { color: r.state.configuration.background().state.strokeColor, radius: r.state.configuration.background().state.cornerRadius })).filter(Boolean) };
 }
 // Runs the timers one after the other and notes each new picture
@@ -111,6 +113,14 @@ const sendShown = (p, text = "x") => { p.put([TEXT], { string: text }); p.w.repe
   sendShown(p); assert.deepEqual(p.taps, [2]); }
 { // something that cannot be sent shows at once; nothing shows for a copy that is left out
   const p = phone(); p.copy([TEXT, "org.nspasteboard.ConcealedType"], { string: "pw" }); assert.equal(p.windows.length, 0); p.w.posts["com.ngd.dittolink.send"](); assert.equal(play(p)[0].plate.color, "red"); }
+{ // the clock of 2nd, seconds and a date, on a phone with Display Zoom while music plays (iPhone 16, 320 points wide)
+  const zoomed = light => { const p = phone({ prefs: { light } }); p.screen = [0, 0, 320, 693]; p.inset = 48; p.label = [0, 0, 39, 28]; p.clock = [p.time("16:47:57\n01/01", [26, 7, 39, 28])]; p.islands = p.island([[82.5, 9, 154, 30], 15]); return p; };
+  let p = zoomed("Behind the clock"), all = sendShown(p).filter(Boolean); assert.equal(all.length, 2); assert(p.logged("island from 83")); assert(!p.logged("not found"));
+  for (const s of all) { assert.equal(s.text.words, "styled 16:47:57\n01/01"); const [x, , w, h] = s.plate.frame; assert(x >= 0 && x + w <= 80 && x <= 26 && x + w >= 65 && h >= 28, String(s.plate.frame)); }
+  assert.deepEqual(all[0].text.frame, [26, 7, 39, 28]); const [, done] = all, mark = done.symbol.frame; assert(mark[0] >= done.text.frame[0] + 39 && mark[0] + mark[2] <= 80);
+  for (const s of sendShown(zoomed("Dot")).filter(Boolean)) assert(s.plate.frame[0] + 8 <= 80); for (const s of sendShown(zoomed("Symbol")).filter(Boolean)) assert(s.symbol.frame[0] + 16 <= 80);
+  p = zoomed("Dynamic Island"); assert.equal(sendShown(p)[1].rings.length, 1);
+  p = zoomed("Behind the clock"); p.clock = [p.time("16:47:57", [26, 7, 39, 28]), p.time("1.25 MB/s", [26, 7, 39, 28])]; p.clock[0].known.isHidden = () => true; assert.equal(sendShown(p)[1].text.words, "16:47:57"); }
 { // dot and symbol beside the clock
   let p = phone({ prefs: { light: "Dot" } }), s = sendShown(p)[1]; assert.deepEqual(s, { plate: { frame: [97, 30, 8, 8], color: "blue" }, text: null, symbol: null, rings: [] });
   p = phone({ prefs: { light: "Symbol" } }); s = sendShown(p).filter(Boolean).map(x => [x.symbol.image, x.symbol.tint, x.plate]); assert.deepEqual(s, [["arrow.up", "blue", null], ["checkmark", "blue", null]]); }

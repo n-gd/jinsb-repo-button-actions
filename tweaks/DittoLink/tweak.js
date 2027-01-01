@@ -92,15 +92,23 @@ function fade(alpha, seconds) {
 const onScreen = view => view.call("convertRect:toView:", view.bounds(), null).map(Number);
 const seenIn = view => !!view.window() && !view.isHidden() && Number(view.alpha()) > 0.05;
 
+// The clock as the status bar shows it now, also as another tweak writes it: with seconds, or the date on a second line
+const TIME = /^[\p{L}.\p{Z}]{0,8}\d{1,2}[:.]\d{2}([:.]\d{2})?[\p{L}.\p{Z}]{0,8}$/u;      // not a speed such as 1.25 MB/s
 function findClock(width) {
+  let found = null;
   for (const view of views(CLOCK)) {
-    const text = String(view.text() || "").split("\n")[0]; if (!/^\D{0,8}\d{1,2}[:.]\d{2}\D{0,8}$/.test(text)) continue;
-    const r = onScreen(view); if (r[2] > 10 && r[1] >= 0 && r[1] < 90 && r[0] >= 0 && r[0] + r[2] / 2 < width / 2) return { frame: r, text, font: view.font() };
+    const text = String(view.text() || ""); if (!TIME.test(text.split("\n")[0])) continue;
+    const r = onScreen(view); if (!(r[2] > 10 && r[1] >= 0 && r[1] < 90 && r[0] >= 0 && r[0] + r[2] / 2 < width / 2)) continue;
+    const seen = seenIn(view); if (seen || !found) found = { frame: r, text, font: view.font(), styled: text.includes("\n") ? view.attributedText() : null };
+    if (seen) break;
   }
+  if (found) return found;
   const now = new Date(), two = n => String(n).padStart(2, "0");      // hidden, for example by a full screen video
-  return { frame: [width * 0.165 - 21, hasIsland() ? 21 : 12, 42, 20], text: two(now.getHours()) + ":" + two(now.getMinutes()), font: null };
+  return { frame: [width * 0.165 - 21, hasIsland() ? 21 * zoom(width) : 12, 42, 20], text: two(now.getHours()) + ":" + two(now.getMinutes()), font: null };
 }
-const hasIsland = () => Number(ui.window.safeAreaInsets()[0]) > 51;
+// With Display Zoom everything is smaller, in points, than the phone's own size.
+const zoom = width => width < 375 ? width / 393 : 1;
+const hasIsland = () => { const [, , w, h] = ui.root.bounds().map(Number); return Number(ui.window.safeAreaInsets()[0]) > 0.1355 * Math.min(w, h); };
 // Every part of the island with its corner radius: it grows with music, and a second activity makes a circle beside it.
 function islands(width) {
   const found = [], keys = new Set();
@@ -111,7 +119,8 @@ function islands(width) {
     keys.add(key); const radius = Number(view.layer().cornerRadius()); found.push({ frame: r, radius: radius > 4 ? Math.min(radius, r[3] / 2) : Math.min(44, r[3] / 2) });
   }
   if (found.length) return found.slice(0, 2);
-  return [{ frame: [width / 2 - 63, width > 400 && width < 430 || width > 435 ? 14 : 11, 126, 37], radius: 18.5 }];      // at rest: the hole of the camera
+  const z = zoom(width);
+  return [{ frame: [width / 2 - 63 * z, (width > 400 && width < 430 || width > 435 ? 14 : 11) * z, 126 * z, 37 * z], radius: 18.5 * z }];      // at rest: the hole of the camera
 }
 function outline(button, radius) {
   const c = cls("UIButtonConfiguration").plainButtonConfiguration(), b = c.background();
@@ -122,6 +131,7 @@ function place() {
   const [, , width, height] = ui.root.bounds().map(Number), turned = width > height; let how = style();
   if (how === "Dynamic Island" && (turned || !hasIsland())) how = "Behind the clock";
   if (!clock || steps % 5 === 0) clock = turned ? { frame: [width / 2 - 21, 6, 42, 20], text: "", font: null } : findClock(width);
+  if (clock.edge === undefined) clock.edge = !turned && hasIsland() ? Math.min(...islands(width).map(p => p.frame[0]).filter(left => left > clock.frame[0] + clock.frame[2] - 2), Infinity) - 3 : Infinity;      // nothing goes past it
   const [x, y, w, h] = clock.frame, middle = y + h / 2, tint = color(state === "failed" ? "systemRedColor" : "systemBlueColor");
   const picture = state === "done" ? "checkmark" : state === "failed" ? "exclamationmark.triangle.fill" : how === "Symbol" ? "arrow.up" : null;
   const parts = how === "Dynamic Island" ? islands(width) : [];
@@ -130,15 +140,19 @@ function place() {
   if (ui.look !== look) {
     ui.look = look; ui.at = {}; ui.plate.setBackgroundColor_(tint); ui.symbol.setTintColor_(how === "Symbol" ? tint : color("whiteColor"));
     if (picture) ui.symbol.setImage_(cls("UIImage").systemImageNamed_(picture));
-    ui.text.setFont_(clock.font || cls("UIFont").call("systemFontOfSize:weight:", 17, 0.3)); ui.text.setTextColor_(color("whiteColor")); ui.text.setText_(clock.text); ui.text.sizeToFit();
+    ui.text.setFont_(clock.font || cls("UIFont").call("systemFontOfSize:weight:", 17, 0.3)); ui.text.setNumberOfLines_(2); ui.text.setTextAlignment_(1);
+    if (clock.styled) ui.text.setAttributedText_(clock.styled); else ui.text.setText_(clock.text);
+    ui.text.setTextColor_(color("whiteColor")); ui.text.sizeToFit();
   }
-  const pill = how === "Behind the clock", size = ui.text.bounds().map(Number), wide = clock.text ? size[2] : 0, left = x + w / 2 - wide / 2;
-  const plate = pill ? [left - 9, middle - 12, wide + 18 + (picture ? 19 : 0), 24] : how === "Dot" ? [x + w + 5, middle - 4, 8, 8] : null;
+  const pill = how === "Behind the clock", size = ui.text.bounds().map(Number), wide = clock.text ? size[2] : 0, start = x + w / 2 - wide / 2;
+  const tight = start + wide + (picture ? 19 : 0) + 9 > clock.edge, edge = tight ? 6 : 9, icon = tight ? 13 : 16, full = wide + (picture ? icon + 3 : 0), tall = Math.max(24, clock.text ? size[3] + 4 : 0);
+  const left = Math.min(start, clock.edge - edge - full);
+  const plate = pill ? [left - edge, middle - tall / 2, full + 2 * edge, tall] : how === "Dot" ? [Math.min(x + w + 5, clock.edge - 8), middle - 4, 8, 8] : null;
   if (move("plate", ui.plate, plate, plate && plate[3] / 2) && plate) ui.plate.layer().setCornerRadius_(plate[3] / 2);
   move("text", ui.text, pill && wide ? [left, middle - size[3] / 2, wide, size[3]] : null);
-  move("symbol", ui.symbol, pill && picture ? [left + wide + 4, middle - 8, 16, 16] : how === "Symbol" ? [x + w + 4, middle - 8, 16, 16] : null);
+  move("symbol", ui.symbol, pill && picture ? [left + wide + 3, middle - icon / 2, icon, icon] : how === "Symbol" ? [Math.min(x + w + 4, clock.edge - 16), middle - 8, 16, 16] : null);
   ui.rings.forEach((ring, i) => { const p = parts[i], f = p && p.frame; if (move("ring" + i, ring, f ? [f[0] - 4, f[1] - 4, f[2] + 8, f[3] + 8] : null, p && p.radius) && p) outline(ring, p.radius + 4); });
-  if (told !== how) { told = how; log("indicator:", how + ", clock", clock.frame.map(Math.round).join(" "), "island", parts.map(p => p.frame.map(Math.round).join(" ")).join(" + ") || "-"); }
+  if (told !== how) { told = how; log("indicator:", how + ", clock", clock.frame.map(Math.round).join(" ") + (clock.font ? "" : " (not found)"), "island", parts.map(p => p.frame.map(Math.round).join(" ")).join(" + ") || (clock.edge < width ? "from " + Math.round(clock.edge + 3) : "-")); }
 }
 function enter(next) { state = next; steps = 0; fade(1, 0.15); place(); }
 function tick() {
