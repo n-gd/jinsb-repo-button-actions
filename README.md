@@ -63,7 +63,7 @@ A Control Center button for the Vibration setting under Accessibility, Touch. Sc
 
 Sends each text you copy on the iPhone to [Ditto](https://github.com/sabrogden/Ditto), the clipboard manager for Windows. Images are optional. The PC runs the small server in [server/ditto](server/ditto). Its guide, in French, also has shortcuts for the way back, from the PC to the iPhone. Enter the address and the token that the server shows in the tweak's settings.
 
-Everything you copy goes to the PC over your network without encryption, except what a password manager marks as concealed. It isn't tested on a phone yet, and iOS may refuse the connection. This tweak is by n-gd.
+Everything you copy goes to the PC over your network without encryption, except what a password manager marks as concealed. iOS asks to allow the paste at each copy, so the tweak answers for its own reads. You can turn that off. Sending text works on an iPhone with iOS 27, the answer to iOS's question isn't tested yet. This tweak is by n-gd.
 
 ## PullOver Pro
 

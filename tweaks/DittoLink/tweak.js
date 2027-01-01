@@ -19,11 +19,26 @@ function waitFor(done, seconds, what, then) {
   after(0.25, () => waitFor(done, seconds - 0.25, what, then));
 }
 
-// iOS may ask "Allow Paste", and the answer can take a while.
+// iOS asks "Allow Paste" for each read. The question comes from the process "pasted" as an alert of SpringBoard. It is
+// answered here only while a read of ours waits, once per read. What other apps ask is always shown.
+let waiting = null;
+function isOurs(item) {
+  return !!waiting && !waiting.isFinished() && !!item && item.isKindOfClass_(cls("SBUserNotificationAlert")) && String(item.valueForKey_("alertSource")) === "pasted";
+}
+hook("SBAlertItemsController", "activateAlertItem:", (self, orig, item) => {
+  let ours = false;
+  try { ours = !!pref("allow") && isOurs(item); } catch (e) { log("the question could not be read:", String(e)); }
+  if (!ours) return orig();
+  waiting = null;
+  after(0, () => item.call("_sendResponseAndCleanUp:", 1));
+});
+
+// The answer can take a while if the user gives it.
 function read(selector, argument, use) {
   const change = seen;
   const op = cls("NSInvocationOperation").alloc().call("initWithTarget:selector:object:", board(), selector, argument);
   if (!op) return log("cannot read the pasteboard:", selector);
+  waiting = op;
   queue.addOperation_(op);
   waitFor(() => op.isFinished(), 60, "pasteboard", () => {
     if (change === seen) use(op.result());      // otherwise something else was copied meanwhile

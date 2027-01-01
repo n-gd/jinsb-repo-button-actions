@@ -1,15 +1,16 @@
 {
   "id": "com.ngd.dittolink",
   "name": "DittoLink",
-  "version": "1.0",
+  "version": "1.1",
   "author": "n-gd",
   "section": "Clipboard",
   "description": "Sends what you copy to Ditto on your Windows PC.",
   "prefs": [
     { "key": "auto", "title": "Send each copy", "kind": "switch", "default": true },
     { "key": "images", "title": "Send images too", "kind": "switch", "default": false },
+    { "key": "allow", "title": "Allow the paste without asking", "kind": "switch", "default": true },
     { "key": "url", "title": "Address of the PC", "kind": "text", "default": "" },
     { "key": "token", "title": "Token", "kind": "text", "default": "" },
-    { "kind": "note", "title": "Needs the server from server/ditto in this tweak's repository. It shows the address, like http://my-pc.local:2243, and the token when it starts. Everything you copy goes to the PC, except what a password manager marks as concealed. Not all of them do." }
+    { "kind": "note", "title": "Needs the server from server/ditto in this tweak's repository. It shows the address, like http://my-pc.local:2243, and the token when it starts. Everything you copy goes to the PC, except what a password manager marks as concealed. Not all of them do. Allow the paste answers iOS's question for DittoLink only, other apps still ask." }
   ]
 }

@@ -86,9 +86,10 @@ avec le réglage « Send each copy ». Et **Triggr Lite** peut lancer « Depuis 
 
 À savoir :
 
-- **DittoLink n'a pas été testé sur un iPhone**, seulement dans un faux SpringBoard. S'il échoue, le Log dit pourquoi.
+- L'envoi de texte marche sur un iPhone. En cas d'échec, le Log dit pourquoi.
 - iOS peut refuser le HTTP depuis SpringBoard : le Log affiche alors `not sent` avec un message « App Transport Security ».
-- iOS peut demander « Autoriser le collage » quand tu copies.
+- iOS demande « Autoriser le collage » à chaque copie. Le réglage « Allow the paste without asking », activé au départ, répond à ta place, pour DittoLink seulement.
+  Si ClipLog est activé aussi, il a son propre réglage : « When iOS asks to allow the paste ».
 - Tout ce que tu copies part vers le PC, sauf ce qu'un gestionnaire de mots de passe marque comme confidentiel. Tous ne le font pas.
 - Les images sont désactivées au départ. Après un respring, il faut refaire Inject.
 
