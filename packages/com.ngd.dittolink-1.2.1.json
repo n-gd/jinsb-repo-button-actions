@@ -1,0 +1,51 @@
+{
+ "id": "com.ngd.dittolink",
+ "name": "DittoLink",
+ "version": "1.2.1",
+ "author": "n-gd",
+ "description": "Sends what you copy to Ditto on your Windows PC.",
+ "section": "Tweaks",
+ "prefs": [
+  {
+   "key": "auto",
+   "title": "Send each copy",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "images",
+   "title": "Send images too",
+   "kind": "switch",
+   "default": false
+  },
+  {
+   "key": "files",
+   "title": "Send files too",
+   "kind": "switch",
+   "default": false
+  },
+  {
+   "key": "allow",
+   "title": "Allow the paste without asking",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "url",
+   "title": "Address of the PC",
+   "kind": "text",
+   "default": ""
+  },
+  {
+   "key": "token",
+   "title": "Token",
+   "kind": "text",
+   "default": ""
+  },
+  {
+   "kind": "note",
+   "title": "Texts, links and phone numbers are sent at each copy, images and files if you turn them on. To send what is copied when you want, give a button the action Send to PC in Boutons: the phone vibrates when it has arrived. Files up to 50 MB, one at a time; share larger ones with the shortcut. Needs the server from server/ditto in this tweak's repository. It shows the address, like http://my-pc.local:2243, and the token when it starts. Everything you copy goes to the PC, except what a password manager marks as concealed. Not all of them do. Allow the paste answers iOS's question for DittoLink only, other apps still ask."
+  }
+ ],
+ "script": "// DittoLink for jinsb, iOS 27. Sends what is copied on the iPhone to the Ditto server on a PC (server/ditto).\n//\n// The script lives in SpringBoard, so nothing slow may run on its main thread. An operation queue reads the pasteboard\n// and NSURLSession sends. A script cannot pass a block, so it looks from time to time whether they are done.\n\nconst MAX_TEXT = 1000000, MAX_DATA = 50000000;          // a copied file passes through SpringBoard's memory\nconst SEND_NOW = \"com.ngd.dittolink.send\";              // posted by the action \"Send to PC\" of Boutons\nconst IMAGES = [\"public.png\", \"public.jpeg\", \"public.heic\", \"public.heif\", \"org.webmproject.webp\", \"public.tiff\"];\nconst TEXTS = [\"public.utf8-plain-text\", \"public.utf16-plain-text\", \"public.utf16-external-plain-text\", \"public.plain-text\", \"public.text\"];\n\nconst board = () => cls(\"UIPasteboard\").generalPasteboard();\nconst queue = cls(\"NSOperationQueue\").alloc().init();\nqueue.setMaxConcurrentOperationCount_(1);\n\nlet seen = Number(board().changeCount());       // what was copied before the start is not sent\n\n// Calls then() once done() is true, gives up after `seconds`.\nfunction waitFor(done, seconds, what, then) {\n  if (done()) return then();\n  if (seconds <= 0) return log(what + \": no answer\");\n  after(0.25, () => waitFor(done, seconds - 0.25, what, then));\n}\n\n// iOS asks \"Allow Paste\" for each read. The question comes from the process \"pasted\" as an alert of SpringBoard. It is\n// answered here only while a read of ours waits, once per read. What other apps ask is always shown.\nlet waiting = null;\nfunction isOurs(item) {\n  return !!waiting && !waiting.isFinished() && !!item && item.isKindOfClass_(cls(\"SBUserNotificationAlert\")) && String(item.valueForKey_(\"alertSource\")) === \"pasted\";\n}\nhook(\"SBAlertItemsController\", \"activateAlertItem:\", (self, orig, item) => {\n  let ours = false;\n  try { ours = !!pref(\"allow\") && isOurs(item); } catch (e) { log(\"the question could not be read:\", String(e)); }\n  if (!ours) return orig();\n  waiting = null;\n  after(0, () => item.call(\"_sendResponseAndCleanUp:\", 1));\n});\n\n// The answer can take a while if the user gives it.\nfunction read(selector, argument, use) {\n  const change = seen;\n  const op = cls(\"NSInvocationOperation\").alloc().call(\"initWithTarget:selector:object:\", board(), selector, argument);\n  if (!op) return log(\"cannot read the pasteboard:\", selector);\n  waiting = op;\n  queue.addOperation_(op);\n  waitFor(() => op.isFinished(), 60, \"pasteboard\", () => {\n    if (change === seen) use(op.result());      // otherwise something else was copied meanwhile\n  });\n}\n\nfunction tap(ok) {\n  try { cls(\"UINotificationFeedbackGenerator\").alloc().init().notificationOccurred_(ok ? 0 : 2); } catch (e) { log(\"no vibration:\", String(e)); }\n}\n\n// Posts data to the server. `byHand`: the user asked for it and feels how it went.\nfunction upload(path, headers, data, seconds, what, byHand) {\n  const end = (ok, ...words) => { log(...words); if (byHand) tap(ok); };\n  const base = String(pref(\"url\") || \"\").trim().replace(/\\/+$/, \"\"), token = String(pref(\"token\") || \"\").trim();\n  if (!/^https?:\\/\\/[^\\/\\s]+$/.test(base) || !token) return end(false, \"fill in the address of the PC and the token in the settings\");\n  const url = cls(\"NSURL\").URLWithString_(base + path);\n  if (!url || !data) return end(false, \"the request could not be made\");\n\n  const request = cls(\"NSMutableURLRequest\").requestWithURL_(url);\n  request.setHTTPMethod_(\"POST\");\n  request.setTimeoutInterval_(30);              // without any progress\n  for (const [name, value] of Object.entries({ ...headers, Authorization: \"Bearer \" + token })) request.call(\"setValue:forHTTPHeaderField:\", value, name);\n  request.setHTTPBody_(data);\n\n  const task = cls(\"NSURLSession\").sharedSession().dataTaskWithRequest_(request);\n  task.resume();\n  waitFor(() => Number(task.call(\"state\")) === 3, seconds, \"sending\", () => {\n    const error = task.error(), response = task.response(), code = response ? Number(response.statusCode()) : 0;\n    if (error) end(false, \"not sent:\", String(error.localizedDescription()));\n    else if (code === 404) end(false, \"the server on the PC is too old for this, update it\");\n    else end(code === 200, what, code === 200 ? \"sent\" : \"refused by the PC, code \" + code);\n  });\n}\n\nfunction sendText(text, byHand) {\n  if (typeof text !== \"string\" || !text.length || text.length > MAX_TEXT) { log(\"no text that can be sent\"); if (byHand) tap(false); return; }\n  const json = cls(\"NSJSONSerialization\").call(\"dataWithJSONObject:options:error:\", { type: \"text\", content: text }, 0, null);\n  upload(\"/ditto\", { \"Content-Type\": \"application/json\" }, json, 30, \"text\", byHand);\n}\n\nfunction sendData(data, name, byHand) {\n  const size = data ? Number(data.length()) : 0;\n  if (!size || size > MAX_DATA) { log(size ? \"too large to send from here, share it with the shortcut instead:\" : \"nothing came for\", name, size, \"bytes\"); if (byHand) tap(false); return; }\n  upload(\"/ditto/file\", { \"Content-Type\": \"application/octet-stream\", \"X-Filename\": encodeURIComponent(name) }, data, 900, \"file\", byHand);\n}\n\nconst extension = type => { const t = cls(\"UTType\").typeWithIdentifier_(type), e = t && t.preferredFilenameExtension(); return e ? String(e) : \"\"; };\n\n// What was copied, by its types. A file from Files has a file address, and a text or a link next to that is only its name.\nfunction kindOf(types) {\n  const isFile = types.includes(\"public.file-url\"), image = IMAGES.find(t => types.includes(t));\n  if (image) return { kind: \"image\", type: image };\n  if (!isFile && types.some(t => TEXTS.includes(t))) return { kind: \"text\" };\n  if (!isFile && types.includes(\"public.url\")) return { kind: \"link\" };\n  const type = types.find(t => !/url$/i.test(t) && extension(t));\n  return type ? { kind: \"file\", type } : null;\n}\n\nfunction nameFor(providers, type) {\n  let name = \"\";\n  try { const first = (providers || [])[0]; name = first ? String(first.suggestedName() || \"\") : \"\"; } catch (e) { log(\"no name:\", String(e)); }\n  const ending = \".\" + extension(type).replace(\"jpeg\", \"jpg\");\n  name = name || \"iphone_\" + Date.now();\n  return /\\.[A-Za-z0-9]{1,8}$/.test(name) ? name : name + ending;\n}\n\nfunction sendCopied(byHand) {\n  const pasteboard = board(), types = pasteboard.pasteboardTypes() || [], no = why => { log(why); if (byHand) tap(false); };\n  if (types.some(type => /(Concealed|Transient)Type$/.test(type))) return no(\"left out: a password manager marks it as concealed\");\n  const what = types.length ? kindOf(types) : null;\n  if (!what) return no(\"nothing that can be sent: \" + types.join(\", \"));\n\n  if (what.kind === \"text\") return read(\"string\", null, text => sendText(text, byHand));\n  if (what.kind === \"link\") return read(\"URL\", null, url => sendText(url ? String(url.absoluteString()).replace(/^(tel|sms|mailto):/i, \"\") : \"\", byHand));\n  if (!byHand && !pref(what.kind === \"image\" ? \"images\" : \"files\")) return;      // not even read: it can be large\n  const count = Number(pasteboard.numberOfItems());\n  if (count > 1) log(\"only the first of\", count, \"items is sent, share them with the shortcut to send all\");\n  read(\"itemProviders\", null, providers => {\n    const name = nameFor(providers, what.type);\n    read(\"dataForPasteboardType:\", what.type, data => sendData(data, name, byHand));\n  });\n}\n\nfunction look() {\n  if (!pref(\"auto\")) return;\n  const count = Number(board().changeCount());\n  if (count === seen) return;\n  seen = count;\n  sendCopied(false);\n}\n\nfunction sendNow() { seen = Number(board().changeCount()); sendCopied(true); }\n\n// What was copied while sending was off is not sent afterwards.\nfunction skipCurrent() { seen = Number(board().changeCount()); }\n\nlet wasAuto = !!pref(\"auto\");\nonPrefs(() => {\n  const auto = !!pref(\"auto\");\n  if (auto && !wasAuto) skipCurrent();\n  wasAuto = auto;\n});\nonSwitch(on => { if (on) skipCurrent(); });\nevery(1, look);\n// jinsb has onPost only where the script lives in SpringBoard without it.\nif (typeof onPost === \"function\") onPost(SEND_NOW, sendNow); else log(\"Send to PC does not work here: turn on Stay without jinsb\");\nlog(\"ready\");\n"
+}

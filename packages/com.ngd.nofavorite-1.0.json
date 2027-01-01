@@ -4,7 +4,7 @@
  "version": "1.0",
  "author": "n-gd",
  "description": "Removes the star from the player on the Lock Screen and in Control Center.",
- "section": "Lock Screen",
+ "section": "Tweaks",
  "prefs": [
   {
    "key": "apps",

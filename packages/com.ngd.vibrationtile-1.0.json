@@ -1,10 +1,10 @@
 {
- "id": "com.ngd.vibrationprobe",
+ "id": "com.ngd.vibrationtile",
  "name": "Vibration Tile",
  "version": "1.0",
  "author": "n-gd",
- "description": "A Control Center button for Accessibility, Touch, Vibration.",
- "section": "Control Center",
+ "description": "A Control Center button that turns vibrations on and off.",
+ "section": "Tweaks",
  "prefs": [
   {
    "key": "tile",
