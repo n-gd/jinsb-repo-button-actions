@@ -37,6 +37,17 @@
    "icon": "icons/com.ngd.nofavorite.png"
   },
   {
+   "id": "com.ngd.pcbattery",
+   "name": "PC Battery",
+   "version": "1.0",
+   "author": "n-gd",
+   "description": "Shows the battery of your Windows PC in the Batteries widget.",
+   "section": "Tweaks",
+   "file": "packages/com.ngd.pcbattery-1.0.json",
+   "sha256": "cb5172fa502f9f758ba4d8946d6b24d159d6fd465c934f16a021377f55b7cd69",
+   "icon": "icons/com.ngd.pcbattery.png"
+  },
+  {
    "id": "com.ngd.vibrationtile",
    "name": "Vibration Tile",
    "version": "1.0",
