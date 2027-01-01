@@ -85,6 +85,18 @@ Dans chaque action « Obtenir le contenu de l'URL », déplie les options et ajo
 
 Pour le lancer : Réglages > Bouton Action > Raccourci, ou Réglages > Accessibilité > Toucher > Toucher le dos de l'appareil.
 
+### « Historique du PC » (choisir parmi les derniers éléments copiés)
+
+1. **Obtenir le contenu de l'URL** : `http://NOM-DU-PC.local:2243/ditto/history?limit=20`, méthode GET (10 éléments sans `limit`, 50 au plus)
+2. **Définir le nom** : *Contenu de l'URL*, nommé `historique.vcf`
+3. **Obtenir les contacts de l'entrée** : chaque élément copié arrive comme une fiche, avec son titre et une vignette
+4. **Choisir dans la liste**
+5. **Obtenir les détails des contacts** : *Notes* de l'*Élément choisi*. C'est le numéro de l'élément
+6. **Obtenir le contenu de l'URL** : `http://NOM-DU-PC.local:2243/ditto/item/` suivi de *Notes*, méthode GET
+7. La suite est celle de « Depuis le PC », à partir de l'étape 2
+
+L'en-tête `Authorization` va dans les **deux** actions « Obtenir le contenu de l'URL ».
+
 ### « Texte vers le PC »
 
 1. **Obtenir le presse-papiers**
