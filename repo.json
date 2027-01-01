@@ -49,12 +49,12 @@
   {
    "id": "com.ngd.dittolink",
    "name": "DittoLink",
-   "version": "1.1",
+   "version": "1.2",
    "author": "n-gd",
    "description": "Sends what you copy to Ditto on your Windows PC.",
    "section": "Clipboard",
-   "file": "packages/com.ngd.dittolink-1.1.json",
-   "sha256": "11dac091d58047cb7d98209dacb34b3645fdb0457293a560d84ff951019c5665"
+   "file": "packages/com.ngd.dittolink-1.2.json",
+   "sha256": "79e24333dbabac67b138879bc26f9e6ded3ac7025a175b3821179c5a835a381c"
   },
   {
    "id": "com.johndie.faceskip",
@@ -126,12 +126,12 @@
   {
    "id": "com.johndie.triggrlite",
    "name": "Triggr Lite",
-   "version": "1.0.6.9",
+   "version": "1.0.6.10",
    "author": "Jond_ie",
    "description": "Assign actions to the Action, lock and volume buttons and Camera Control.",
    "section": "System",
-   "file": "packages/com.johndie.triggrlite-1.0.6.9.json",
-   "sha256": "d17ce946f49ae58c0f928243d26c962e9b0ca5988d088142ad13ab116f0039a3",
+   "file": "packages/com.johndie.triggrlite-1.0.6.10.json",
+   "sha256": "4a3c336d12c132619d885ad0202f9c2f2d8a204916c09fe9a2fe4d46ac0f2c37",
    "icon": "icons/com.johndie.triggrlite.png"
   },
   {
