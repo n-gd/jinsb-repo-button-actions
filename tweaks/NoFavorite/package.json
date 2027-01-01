@@ -1,7 +1,7 @@
 {
   "id": "com.ngd.nofavorite",
   "name": "No Favorite Button",
-  "version": "1.2.1",
+  "version": "1.3",
   "author": "n-gd",
   "section": "Tweaks",
   "description": "Removes the star from the player on the Lock Screen and in Control Center.",

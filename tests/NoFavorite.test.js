@@ -38,4 +38,23 @@ function phone({ app = "com.apple.Music", own = app, item = "favorite", prefs = 
   assert(star("star.fill")); assert(star("star")); assert(!star("play.fill")); assert(!star("forward.fill")); p.w.turn(false); assert(!star("star")); }
 { // the log tells what the Lock Screen shows, once
   const p = phone(); p.w.hooks["MRULockscreenView layoutSubviews"](p.lock, () => {}); p.w.run(); assert(!p.w.logs.some(l => l.includes("failed")), p.w.logs.join("\n")); assert(p.w.logs.some(l => l.startsWith("on screen:"))); }
+// The player of iOS 27: a frame in SpringBoard, drawn by another process
+function framed({ drawer = "com.apple.MediaRemoteUI", app = "com.apple.Music", size = [300, 166], win = "SBCoverSheetWindow", before = true, prefs = {} } = {}) {
+  const f = { app }, kind = { "isKindOfClass:": () => true }, above = view("platter"); f.view = view("frame", { superview: () => above, window: () => f.away ? null : obj("window", {}, { className: win }) }, { frame: [0, 0, ...size], maskView: null }); f.above = above;
+  f.host = obj("host", { ...kind, isViewLoaded: () => true, view: () => f.view, activitySceneDescriptor: () => drawer === null ? null : obj("scene", { activityDescriptor: () => obj("activity", { platterTargetBundleIdentifier: () => drawer }) }) });
+  const root = obj("root", { "isKindOfClass:": () => false, childViewControllers: () => before ? [f.host] : [] }, { className: "CSCoverSheetViewController" });
+  const classes = { ACUISActivityHostViewController: { "instancesRespondToSelector:": () => true }, UIWindow: { "allWindowsIncludingInternalWindows:onlyVisibleWindows:": () => [obj("w", { rootViewController: () => root })] },
+    SBMediaController: { sharedInstance: () => obj("media", { nowPlayingApplication: () => f.app ? obj("app", { bundleIdentifier: () => f.app }) : null }) } };
+  f.w = load("com.ngd.nofavorite", { classes, prefs }); f.w.run(); f.lay = () => f.w.hooks["ACUISActivityHostViewController viewDidLayoutSubviews"](f.host, () => {});
+  f.cut = () => { assert(!f.w.logs.some(l => l.includes("failed")), f.w.logs.join("\n")); const m = f.view.state.maskView; assert.equal(!!m, above.state.subviews.length === 1); return m ? m.state.subviews.map(p => p.state.frame) : null; };
+  return f;
+}
+{ const f = framed(); assert.deepEqual(f.cut(), [[0, 0, 300, 114], [68, 114, 232, 52]]); assert.deepEqual(f.above.state.subviews[0].state.frame, [0, 114, 68, 52]);      // the star's corner
+  f.view.state.frame = [0, 0, 300, 180]; f.lay(); assert.deepEqual(f.cut()[0], [0, 0, 300, 128]); assert.deepEqual(f.above.state.subviews[0].state.frame, [0, 128, 68, 52]);
+  f.app = "com.spotify.client"; f.w.repeats.forEach(r => r()); assert.equal(f.cut(), null); f.app = "com.apple.Music"; f.w.repeats.forEach(r => r()); assert(f.cut());
+  f.w.turn(false); assert.equal(f.cut(), null); f.w.turn(true); assert(f.cut()); f.away = true; f.lay(); assert.equal(f.cut(), null); f.away = false; f.lay(); assert(f.cut()); }
+{ const f = framed({ before: false }); assert.equal(f.cut(), null); assert(f.w.logs.some(l => l.startsWith("no frame found"))); f.lay(); assert(f.cut()); }      // made later
+{ assert(framed({ drawer: null }).cut()); assert(framed({ drawer: "<Scene: 0x1>" }).cut()); assert(framed({ drawer: "com.apple.Music" }).cut()); assert(!framed({ drawer: null, size: [300, 160] }).cut());      // unknown: only what is taller than a Live Activity
+  for (const o of [{ drawer: "com.ubercab.UberClient", size: [300, 170] }, { drawer: "com.apple.MediaRemoteUIService" }, { drawer: "com.apple.MediaRemoteUIService", size: [300, 170] }, { win: "SBSystemApertureWindow" }, { size: [300, 60] }, { app: "com.spotify.client" }]) assert(!framed(o).cut(), JSON.stringify(o));
+  assert(framed({ app: "com.spotify.client", prefs: { apps: "Every app" } }).cut()); }
 console.log("NoFavorite passed");
