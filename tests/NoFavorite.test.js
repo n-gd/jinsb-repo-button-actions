@@ -1,16 +1,34 @@
-const assert = require("assert"), { obj, load } = require("./fake.js");
-function phone({ app = "com.apple.Music", prefs = {}, late = false } = {}) {
-  const p = { app, drawn: 0 }, classes = { SBMediaController: { sharedInstance: () => obj("media", { nowPlayingApplication: () => p.app ? obj("app", { bundleIdentifier: () => p.app }) : null }) } };
-  if (!late) classes.MRUTransportControls = {};
-  p.classes = classes;
-  p.w = load("com.ngd.nofavorite", { classes, prefs, views: { MRUNowPlayingTransportControlsView: [obj("player", { configureLeadingButton: () => p.drawn++, setNeedsLayout: () => {} })] } });
-  p.item = (name = "favorite") => { const i = name === null ? null : obj("item", { identifier: () => name }), h = p.w.hooks["MRUTransportControls leadingItem"]; return h({}, () => i) ? "shown" : "none"; };
+const assert = require("assert"), { obj, view, load } = require("./fake.js");
+const LOCK = "MRUNowPlayingTransportControlsView", CENTER = "MediaControls.NowPlayingTransportControlsView";
+// own: the app as the player knows it; app: as SpringBoard knows it; item: the name of what is in the leading place
+function phone({ app = "com.apple.Music", own = app, item = "favorite", prefs = {}, late = false } = {}) {
+  const p = { app, own, item }, there = { "instancesRespondToSelector:": s => ["layoutSubviews", "updateVisibility", "setTransportControls:"].includes(s) };
+  const classes = { SBMediaController: { sharedInstance: () => obj("media", { nowPlayingApplication: () => p.app ? obj("app", { bundleIdentifier: () => p.app }) : null }) } };
+  const iOS = { MRUTransportControls: {}, [LOCK]: there, [CENTER]: there };
+  if (!late) Object.assign(classes, iOS); p.arrive = () => Object.assign(classes, iOS);
+  const raw = () => p.item === null ? null : obj("item", { identifier: () => p.item });
+  p.leading = () => { const h = p.w.hooks["MRUTransportControls leadingItem"]; return h ? h({}, raw) : raw(); };
+  p.button = view("button"); p.other = view("button", {}, { accessibilityIdentifier: "UIA.MediaControls.NowPlaying.LeadingButton", accessibilityLabel: "Favori" });
+  for (const b of [p.button, p.other]) b.known.isHidden = () => b.state.hidden;
+  const chain = obj("lock", { nowPlayingController: () => obj("c", { metadataController: () => obj("m", { bundleID: () => p.own }) }) });
+  p.lock = view("lock player", { leadingButton: () => p.button, transportControls: () => obj("controls", { leadingItem: () => p.leading() }), delegate: () => chain, configureLeadingButton: () => { p.button.state.hidden = p.leading() === null; }, setNeedsLayout: () => {} });
+  p.center = view("center player", { setNeedsLayout: () => {} }, { subviews: [view("play"), p.other] });
+  p.w = load("com.ngd.nofavorite", { classes, prefs, views: { [LOCK]: [p.lock], [CENTER]: [p.center] } });
+  p.shows = () => { p.lock.configureLeadingButton(); p.w.hooks[LOCK + " layoutSubviews"](p.lock, () => {}); return !p.button.state.hidden; };       // iOS draws the player again
   return p;
 }
-{ const p = phone(); p.w.run(); assert.equal(p.drawn, 1); assert.equal(p.item(), "none"); assert.equal(p.item("com.apple.x"), "none"); assert.equal(p.item(null), "none");      // Apple Music, whatever the name
-  p.app = "com.spotify.client"; assert.equal(p.item("like"), "shown"); p.app = null; assert.equal(p.item(), "shown");
-  p.w.turn(false); p.app = "com.apple.Music"; assert.equal(p.item(), "shown"); assert.equal(p.drawn, 2); p.w.turn(true); assert.equal(p.item(), "none"); }
-{ const p = phone({ app: "com.spotify.client", prefs: { apps: "Every app" } }); assert.equal(p.item("likeTrack"), "none"); assert.equal(p.item("playbackRate"), "shown"); }       // another button stays
-{ const p = phone({ late: true }); assert.deepEqual(Object.keys(p.w.hooks), []); p.classes.MRUTransportControls = {}; p.w.run(); assert.equal(p.item(), "none"); }
-{ const p = phone({ late: true }); p.w.run(); assert(p.w.logs.some(l => l.startsWith("iOS has no"))); }
+{ // Apple Music: gone in both players, with the tweak off it is back
+  const p = phone(); p.w.run(); assert(p.button.state.hidden && p.other.state.hidden); assert(!p.shows()); assert.equal(p.leading(), null);
+  p.w.turn(false); assert(!p.button.state.hidden && !p.other.state.hidden); assert(p.shows()); p.w.turn(true); assert(p.button.state.hidden && p.other.state.hidden); assert(!p.shows()); }
+{ // a button that iOS made before the tweak and never asks about again
+  const p = phone(); p.button.state.hidden = false; p.w.hooks[LOCK + " updateVisibility"](p.lock, () => {}); assert(p.button.state.hidden); }
+{ // SpringBoard names no app: the player knows it, or the name of the button tells
+  const p = phone({ app: null, own: "com.apple.Music", item: "x" }); assert(!p.shows());
+  const q = phone({ app: null, own: null }); assert(!q.shows()); const r = phone({ app: null, own: null, item: "playbackRate" }); assert(r.shows()); }
+{ // other apps keep their button, or lose only a star; then the next app's button is there again
+  const p = phone({ app: "com.spotify.client", item: "like" }); assert(p.shows()); p.w.set("apps", "Every app"); assert(!p.shows()); p.item = "playbackRate"; assert(p.shows()); }
+{ const p = phone(); assert(!p.shows()); p.app = p.own = "com.spotify.client"; p.item = "shuffle"; assert(p.shows()); }
+{ // iOS loads the player later, or never
+  const p = phone({ late: true }); assert.deepEqual(Object.keys(p.w.hooks), []); p.arrive(); p.w.run(); assert(!p.shows());
+  const q = phone({ late: true }); q.w.run(); assert(q.w.logs.some(l => l.startsWith("iOS has only"))); }
 console.log("NoFavorite passed");
