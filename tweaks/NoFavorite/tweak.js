@@ -3,7 +3,7 @@
 // The player has a place of its own for that button, the leading one. iOS is told that the app has nothing for that place,
 // and the button is hidden whenever the player or the button draws itself. Other apps can have another button there, so
 // those keep it unless its name fits. The log tells which buttons the player on the Lock Screen has.
-const VERSION = "1.2";
+const VERSION = "1.2.1";
 const CONTROLS = "MRUTransportControls", LOCK = "MRULockscreenView", MUSIC = "com.apple.Music", STAR = /fav|like|love|\bstar\b|rating|wish/i;
 const PLAYERS = { MRUNowPlayingTransportControlsView: "Lock Screen player", "MediaControls.NowPlayingTransportControlsView": "Control Center player" };
 const BUTTONS = ["MRUTransportButton", "MediaControls.TransportButton"];
@@ -35,7 +35,7 @@ function show(button, gone) {
   else if (marked) { button.call("setTag:", 0); button.call("setHidden:", false); }
 }
 
-const leading = view => has(view, "leadingButton") ? view.call("leadingButton") : (ask(view, "subviews") || []).find(b => ask(b, "accessibilityIdentifier") === LEADING) || null;
+const leading = view => has(view, "leadingButton") ? view.call("leadingButton") : (ask(view, "subviews") || []).find(b => b.isKindOfClass_(cls("UIControl")) && (ask(b, "accessibilityIdentifier") === LEADING || STAR.test(nameOf(b)))) || null;
 function checkPlayer(view, where) {
   const button = leading(view);
   if (!button) return once(where + ": no leading button found");
@@ -60,7 +60,7 @@ function report() {
   planned = false; if (++reports > 4) return;
   const players = Object.keys(PLAYERS).filter(n => cls(n)).flatMap(n => views(n)).filter(v => v.call("window"));
   for (const view of players) for (const b of ask(view, "subviews") || []) if (b.isKindOfClass_(cls("UIControl")))
-    once(["on screen:", ask(b, "className"), nameOf(b) || "no name", b.call("isHidden") ? "hidden" : "visible", "at", (b.call("frame") || []).map(n => Math.round(n)).join(" ")].join(" "));
+    once(["on screen:", ask(b, "className"), nameOf(b) || "no name", b.call("isHidden") ? "hidden" : "visible", "at", (b.call("frame") || []).map(n => Math.round(n)).join(" "), "in", ask(view.call("window"), "className")].join(" "));
   if (!players.length) once("no player known here. Views: " + ([...new Set(views("UIView").map(v => String(ask(v, "className"))).filter(n => /MRU|Media|Playing|Transport/.test(n)))].slice(0, 20).join(", ") || "none about media"));
 }
 function onLockScreen() { if (!planned && Date.now() - looked > 5000) { planned = true; looked = Date.now(); after(0.3, redraw); after(1.5, () => { redraw(); guard("report", report); }); } }

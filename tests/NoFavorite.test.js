@@ -13,7 +13,7 @@ function phone({ app = "com.apple.Music", own = app, item = "favorite", prefs = 
   const chain = obj("lock", { nowPlayingController: () => obj("c", { metadataController: () => obj("m", { bundleID: () => p.own }) }) });
   p.lock = view("lock player", { leadingButton: () => p.button, transportControls: () => obj("controls", { leadingItem: () => p.leading() }), delegate: () => chain, configureLeadingButton: () => { p.button.state.hidden = p.leading() === null; }, setNeedsLayout: () => {} });
   p.center = view("center player", { setNeedsLayout: () => {} }, { subviews: [view("play"), p.other], window: true });
-  for (const v of [p.lock, p.center]) v.state.window = true; for (const b of [...p.center.state.subviews, p.button]) { b.known["isKindOfClass:"] = () => true; b.known.isHidden = () => b.state.hidden; } p.lock.state.subviews = [p.button];
+  for (const v of [p.lock, p.center]) v.state.window = obj("window", {}, { className: "UIWindow" }); for (const b of [...p.center.state.subviews, p.button]) { b.known["isKindOfClass:"] = () => true; b.known.isHidden = () => b.state.hidden; } p.lock.state.subviews = [p.button];
   p.w = load("com.ngd.nofavorite", { classes, prefs, views: { [LOCK]: [p.lock], [CENTER]: [p.center] } });
   p.shows = () => { p.lock.configureLeadingButton(); p.w.hooks[LOCK + " layoutSubviews"](p.lock, () => {}); return !p.button.state.hidden; };       // iOS draws the player again
   return p;

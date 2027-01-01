@@ -1,8 +1,0 @@
-{
-  "id": "com.ngd.cameraprobe",
-  "name": "Camera Probe",
-  "version": "0.2",
-  "author": "n-gd",
-  "section": "Tests",
-  "description": "Finds out how Camera can be started with the 0.5x lens: it presses 0.5x once in Camera and logs what happens. Remove it after the test."
-}
