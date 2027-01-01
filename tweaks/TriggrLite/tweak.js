@@ -106,14 +106,14 @@ function readShortcuts() {
   shortcuts = new Map(); list.forEach((s, i) => { if (!shortcuts.has(plain(names[i]))) shortcuts.set(plain(names[i]), send(s, "identifier")); });
   return names;
 }
-function runShortcut(key, name = pref(key)) {
-  const wanted = plain(name || ""), runner = cls("WFAccessibilityWorkflowRunnerClient");
+function runShortcut(key) {
+  const wanted = plain(pref(key) || ""), runner = cls("WFAccessibilityWorkflowRunnerClient");
   if (!wanted) return log("no shortcut name in the settings:", key);
   if (!runner) return log("iOS has no way to run a shortcut");
   if (!shortcuts || !shortcuts.has(wanted)) {
     const names = readShortcuts();
     if (!names) return;
-    if (!shortcuts.has(wanted)) return log("no shortcut named", name + ".", "There are:", names.join(", ") || "none");
+    if (!shortcuts.has(wanted)) return log("no shortcut named", pref(key) + ".", "There are:", names.join(", ") || "none");
   } else after(3, readShortcuts);
   const run = kept[key] = runner.call("alloc").call("initWithWorkflowIdentifier:", shortcuts.get(wanted));
   send(run, "start");
@@ -172,9 +172,9 @@ function vibrate(name) {
   if (kept.strength !== strength) { kept.haptic = make("UIImpactFeedbackGenerator", "initWithStyle:", STRENGTH[strength]); kept.strength = strength; }
   kept.haptic.call("impactOccurred");
 }
-function stepBrightness(step) { setBrightness(Math.min(1, Math.max(0, cls("UIScreen").mainScreen().brightness() + step))); }
-function setBrightness(level) {
+function stepBrightness(step) {
   const c = cls("BrightnessSystemClient"); if (!c) return;
+  const level = Math.min(1, Math.max(0, cls("UIScreen").mainScreen().brightness() + step));
   send(kept.brightness = kept.brightness || c.new(), "setProperty:forKey:", level, "DisplayBrightness");
 }
 function closeBackgroundApps() {
@@ -241,7 +241,7 @@ const ACTIONS = {
   "Combo 1": () => runCombo(1),
   "Combo 2": () => runCombo(2),
   "Combo 3": () => runCombo(3),
-  // # Apps and shortcuts
+  // # Apps
   "Open App": () => openApp(appList(0)[0]),
   "Open App 2": () => openApp(appList(1)[0]),
   "Open App 3": () => openApp(appList(2)[0]),
@@ -280,7 +280,7 @@ const ACTIONS = {
   "AirPods Transparency": () => setNoiseControl(() => TRANSPARENT),
   "AirPods Adaptive": () => setNoiseControl(() => ADAPTIVE),
   "AirPods Noise Control Off": () => setNoiseControl(() => OFF),
-  // # Camera and light
+  // # Camera
   "Flashlight": () => {
     const light = shared("SBUIFlashlightController");
     if (!has(light, "setLevel:")) return;
@@ -292,7 +292,7 @@ const ACTIONS = {
   "Camera": () => openApp("com.apple.camera"),
   "Camera Control": () => clickCamera(),
   "Screenshot": () => send(sb(), "takeScreenshot"),
-  // # Calls and sound
+  // # Sound & calls
   "Silent Mode": () => {
     const ringer = sb().ringerControl();
     if (!ringer) return;
@@ -341,7 +341,7 @@ const ACTIONS = {
   "Toggle Keep Screen Awake": () => keepAwake(!kept.awake),
   "Brightness Up": () => stepBrightness(1 / 16),
   "Brightness Down": () => stepBrightness(-1 / 16),
-  // # Connections and power
+  // # Network & power
   "Toggle Wi-Fi": () => { const w = sb().wifiManager(); if (w) send(w, "setWiFiEnabled:", !w.wiFiEnabled()); },
   "Toggle Bluetooth": () => { const b = shared("BluetoothManager"); if (b) send(b, "setEnabled:", !b.enabled()); },
   "Toggle Airplane Mode": () => { const a = sb().airplaneModeController(); if (a) send(a, "setInAirplaneMode:", !a.isInAirplaneMode()); },
@@ -350,7 +350,7 @@ const ACTIONS = {
 };
 
 // ---- hooks ----
-const VERSION = "1.0.7.0";
+const VERSION = "1.0.8.0";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 
@@ -386,9 +386,7 @@ const BUTTONS = {
   "Camera Control, once then hold": "cameraPressHold",
 };
 const plays = () => { const m = media(); return has(m, "isPlaying") && !!m.isPlaying(); };
-const inFront = list => !!frontApp && list.some(a => plain(a) === plain(frontApp) || plain(a) === plain(frontName)) && !holds("On the Lock Screen");
-const inApp = n => inFront(appList(n));
-const battery = () => { const d = cls("UIDevice").currentDevice(); d.call("setBatteryMonitoringEnabled:", true); return d; };
+const inApp = n => !!frontApp && appList(n).some(a => plain(a) === plain(frontApp) || plain(a) === plain(frontName)) && !holds("On the Lock Screen");
 const WHEN = {
   "Always": () => true,
   "In App 1": () => inApp(0),
@@ -402,7 +400,7 @@ const WHEN = {
   "While Nothing Plays": () => !plays(),
   "In a Call": () => !!send(calls(), "hasCurrentCalls"),
   "With AirPods": () => !!noiseControlDevice(),
-  "While Charging": () => battery().batteryState() >= 2,
+  "While Charging": () => { const d = cls("UIDevice").currentDevice(); d.call("setBatteryMonitoringEnabled:", true); return d.batteryState() >= 2; },
   "At Night (22-7)": () => { const hour = new Date(Date.now()).getHours(); return hour >= 22 || hour < 7; },
 };
 // The answer is kept for a moment, so the presses of one series all follow the same rule. The app in front is known.
@@ -424,135 +422,15 @@ function readRules() {
     if (WHEN[when] && trigger && (action === IOS || ACTIONS[action])) rules.push({ when, trigger, action });
   }
 }
-readRules();
-
-// ---- scripts ----
-// One line of text, made with the block editor (site/blocks.html), that says what buttons do:
-//   on Action button, twice { if music & !app Spotify { Next Track } else { app Spotify; wait 1; Play or Pause } }
-// A script starts with "on" and a button, or "open" or "leave" and an app. In it are names from ACTIONS, the COMMANDS and
-// BLOCKS below. Conditions are joined by & and |, and ! turns one around. A backslash keeps the next character as it is.
-const SCRIPT = "Script", LIMIT = 1000;        // steps, so that no script runs forever
-const number = (text, low, high) => { const v = Number(String(text).replace(",", ".").replace(/%$/, "")); if (!text || !Number.isFinite(v)) throw new Error("not a number: " + text); return Math.min(high, Math.max(low, v)); };
-const needs = (text, what) => { if (!text) throw new Error("which " + what + "?"); return text; };
-const CONDITIONS = {                          // word => what follows it => the question
-  music: () => plays, call: () => WHEN["In a Call"], airpods: () => WHEN["With AirPods"], charging: () => WHEN["While Charging"],
-  home: () => WHEN["On the Home Screen"], locked: () => locked,
-  silent: () => () => { const r = sb().ringerControl(); return !!r && !!Number(r.call("valueForKey:", "_ringerMuted")); },
-  dark: () => () => cls("UIScreen").mainScreen().traitCollection().userInterfaceStyle() === 2,
-  weekend: () => () => [0, 6].includes(new Date(Date.now()).getDay()),
-  app: names => { const list = needs(names, "app").split(",").map(a => a.trim()).filter(Boolean); return () => inFront(list); },
-  hours: text => {
-    const m = /^(\d+)\s*-\s*(\d+)$/.exec(text); if (!m) throw new Error("hours look like 22-7, not " + text);
-    const [from, to] = [Number(m[1]), Number(m[2])];
-    return () => { const h = new Date(Date.now()).getHours(); return from <= to ? h >= from && h < to : h >= from || h < to; };
-  },
-  battery: text => {
-    const m = /^([<>])\s*(\d+)$/.exec(text); if (!m) throw new Error("battery looks like <20 or >80, not " + text);
-    return () => { const level = Math.round(battery().batteryLevel() * 100); return level >= 0 && (m[1] === "<" ? level < Number(m[2]) : level > Number(m[2])); };
-  },
-};
-const COMMANDS = {                            // word => what follows it => what to do
-  app: name => { needs(name, "app"); return () => openApp(name); },
-  shortcut: name => { needs(name, "shortcut"); scripts.shortcuts = true; return () => runShortcut("script", name); },
-  link: url => { needs(url, "link"); return () => openURL(url); },
-  volume: text => { const v = number(text, 0, 100) / 100; return () => { const c = sb().volumeControl(); send(c, "changeVolumeByDelta:", -1); if (v) send(c, "changeVolumeByDelta:", v); }; },
-  brightness: text => { const v = number(text, 0, 100) / 100; return () => setBrightness(v); },
-  vibrate: text => { if (!(text in STRENGTH)) throw new Error("vibrate Light, Medium or Strong, not " + text); return () => make("UIImpactFeedbackGenerator", "initWithStyle:", STRENGTH[text]).call("impactOccurred"); },
-};
-let scripts = { text: null, on: {}, open: [], leave: [], names: [], shortcuts: false }, running = {};
-function parseScripts(text) {
-  const tokens = (text.match(/(?:\\[^]|[^\\{};])+|[{};]/g) || []).map(t => t.trim()).filter(Boolean), clean = t => t.replace(/\\([^])/g, "$1").trim();
-  const split = (t, at) => { const parts = [""]; for (const c of t.match(/\\[^]|[^]/g) || []) if (c === at) parts.push(""); else parts[parts.length - 1] += c; return parts; };
-  const wordOf = t => { const m = /^(\w+)\s*([^]*)$/.exec(t) || ["", "", ""]; return [m[1].toLowerCase(), m[2]]; };
-  const condition = t => {
-    const any = split(t, "|").map(all => split(all, "&").map(one => {
-      one = one.trim(); const not = one[0] === "!", [word, rest] = wordOf(not ? one.slice(1).trim() : one);
-      if (!Object.keys(CONDITIONS).includes(word)) throw new Error("no such condition: " + (one || "(empty)"));
-      const ask = CONDITIONS[word](clean(rest)); return () => !!ask() !== not;
-    }));
-    return () => any.some(all => all.every(ask => ask()));
-  };
-  let at = 0;
-  const body = () => {
-    if (tokens[at++] !== "{") throw new Error("a { is missing after " + tokens[at - 2]);
-    const list = [];
-    while (tokens[at] !== "}") { if (at >= tokens.length) throw new Error("a } is missing at the end"); if (tokens[at] === ";") at++; else list.push(step()); }
-    at++; return list;
-  };
-  const bodies = () => { const all = []; while (tokens[at] === "{") all.push(body()); if (!all.length) throw new Error("a { is missing"); return all; };
-  const BLOCKS = {                            // a step gets go(list, then), and next() for what comes after it
-    if: rest => {
-      const ask = condition(rest), yes = body(); let no = [];
-      if (/^else\b/i.test(tokens[at] || "")) { const more = tokens[at].replace(/^else\s*/i, ""); if (more) { tokens[at] = more; no = [step()]; } else { at++; no = body(); } }
-      return (go, next) => go(ask() ? yes : no, next);
-    },
-    repeat: rest => { const times = number(rest, 0, 100), list = body(); return (go, next) => { let n = 0; const again = () => n++ < times ? go(list, again) : next(); again(); }; },
-    wait: rest => {
-      if (!/^until\b/i.test(rest)) { const s = number(rest, 0, 600); return (go, next) => after(Math.max(0.02, s), next); }
-      const ask = condition(rest.replace(/^until\s*/i, ""));
-      return (go, next) => { let n = 0; const look = () => ask() ? next() : ++n > 240 ? log("Script: waited two minutes, stopped") : after(0.5, look); look(); };
-    },
-    alternate: () => { const all = bodies(); let n = 0; return (go, next) => go(all[n++ % all.length], next); },
-    random: () => { const all = bodies(); return (go, next) => go(all[Math.floor(Math.random() * all.length)], next); },
-    stop: () => () => {},
-  };
-  const step = () => {
-    const t = tokens[at++], name = clean(t), [word, rest] = wordOf(t), known = (table, k) => Object.keys(table).includes(k);
-    let run;
-    if (known(ACTIONS, name)) { run = ACTIONS[name]; found.names.push(name); }
-    else if (known(BLOCKS, word)) return BLOCKS[word](rest);
-    else if (known(COMMANDS, word)) run = COMMANDS[word](clean(rest));
-    else throw new Error("not known: " + t);
-    return (go, next) => { run(); after(0.1, next); };
-  };
-  const found = scripts = { text, on: {}, open: [], leave: [], names: [], shortcuts: false };
-  while (at < tokens.length) {
-    const t = tokens[at++], [word, rest] = wordOf(t), what = clean(rest);
-    if (t === ";") continue;
-    if (word === "on") { const trigger = BUTTONS[what]; if (!trigger) throw new Error("no such button: " + what); if (found.on[trigger]) throw new Error("two scripts for " + what); found.on[trigger] = body(); }
-    else if (word === "open" || word === "leave") found[word].push({ app: needs(what, "app"), body: body() });
-    else throw new Error('a script starts with "on" and a button, not ' + t);
-  }
-  return found;
-}
-function readScripts() {
-  const text = String(pref("script") || "");
-  if (text === scripts.text) return;
-  running = {};
-  try {
-    const s = parseScripts(text), n = Object.keys(s.on).length + s.open.length + s.leave.length;
-    if (n) log("Script:", n, n > 1 ? "scripts" : "script", "ready");
-  } catch (e) { scripts = { text, on: {}, open: [], leave: [], names: [], shortcuts: false }; log("Script not used,", e.message); }
-}
-function runScript(name, body) {              // the same press again starts it over
-  const me = running[name] = {}; let steps = 0;
-  const go = (list, then) => {
-    let n = 0; steps++;
-    const next = () => {
-      if (running[name] !== me) return;
-      if (n >= list.length) return then();
-      if (++steps > LIMIT) return log("Script: too many steps, stopped");
-      list[n++](go, next);
-    };
-    next();
-  };
-  go(body, () => { delete running[name]; });
-}
-function runAppScripts(left) {                // an app was opened or left
-  for (const [list, id, title, word] of [[scripts.leave, left.id, left.name, "left"], [scripts.open, frontApp, frontName, "opened"]]) if (id)
-    list.forEach((s, n) => { if (s.app.split(",").some(a => [plain(id), plain(title)].includes(plain(a)))) after(0.3, () => { log(title || id, word, "->", SCRIPT); runScript(word + n, s.body); }); });
-}
-readScripts(); onPrefs(() => { readRules(); readScripts(); });
+readRules(); onPrefs(readRules);
 function actionFor(trigger) {
-  const rule = rules.find(r => r.trigger === trigger && holds(r.when));
-  if (!rule && scripts.on[trigger]) return SCRIPT;
-  const name = rule ? rule.action : pref(trigger);
+  const rule = rules.find(r => r.trigger === trigger && holds(r.when)), name = rule ? rule.action : pref(trigger);
   return name && name !== NONE && name !== IOS && ACTIONS[name] ? name : null;
 }
 function fire(trigger, inTimer, note) {
   const name = actionFor(trigger);
   if (!name) return false;
-  const run = () => { log(trigger, "->", name + (note || "")); vibrate(name); if (name === SCRIPT) runScript(trigger, scripts.on[trigger] || []); else ACTIONS[name](); };
+  const run = () => { log(trigger, "->", name + (note || "")); vibrate(name); ACTIONS[name](); };
   if (inTimer) run(); else after(0.02, run);
   return true;
 }
@@ -784,22 +662,21 @@ listen("SBCaptureHardwareButton", "_handleLongPressAtTimestamp:forDownTimestamp:
 // The app in front, for Last App, Quit Current App and the Camera exception.
 listen("SpringBoard", "frontDisplayDidChange:", (self, orig, display) => {
   orig();
-  const left = { id: frontApp, name: frontName }, id = has(display, "bundleIdentifier") ? display.bundleIdentifier() : null;
+  const id = has(display, "bundleIdentifier") ? display.bundleIdentifier() : null;
   noteFront(id, id && has(display, "displayName") ? display.displayName() : "");
-  if (frontApp !== left.id) runAppScripts(left);
 });
 
 onSwitch(on => {
   if (!on) keepAwake(false);
   waiting = null;
   for (const b of [button.up, button.down]) { b.ours = false; b.hold = 0; }
-  running = {}; act.down = act.chord = lock.mute = false;
+  act.down = act.chord = lock.mute = false;
   lockLetGo(); action.cancel(); cameraClicks.cancel(); camera.ours = camera.passed = false;
 });
 // Reads what the chosen actions need before the first press.
 function readAhead() {
-  const chosen = new Set([...Object.values(BUTTONS).map(t => pref(t)), ...rules.map(r => r.action), ...[1, 2, 3].flatMap(n => ["A", "B", "C"].map(x => pref("combo" + n + x))), ...scripts.names]);
-  if (!shortcuts && (scripts.shortcuts || [...chosen].some(a => String(a).startsWith("Run Shortcut")))) readShortcuts();
+  const chosen = new Set([...Object.values(BUTTONS).map(t => pref(t)), ...rules.map(r => r.action), ...[1, 2, 3].flatMap(n => ["A", "B", "C"].map(x => pref("combo" + n + x)))]);
+  if (!shortcuts && [...chosen].some(a => String(a).startsWith("Run Shortcut"))) readShortcuts();
   for (const name of Object.keys(CAPTURES)) if (chosen.has(name) && !captures[CAPTURES[name][0]]) readCapture(name);
   APPS.forEach((key, n) => { if (chosen.has("Open App" + (n ? " " + (n + 1) : "")) && appList(n)[0]) findApp(appList(n)[0]); });
 }

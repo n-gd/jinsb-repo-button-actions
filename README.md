@@ -1,6 +1,6 @@
 # Tweaks for jinsb
 
-> An unofficial copy of [Jond-ie/jinsb-repo](https://github.com/Jond-ie/jinsb-repo) with changes to Triggr Lite: Previous Track, more triggers, Camera Control, AirPods actions, shortcuts, photos and videos, rules, combos and scripts made from blocks. They are not tested on a phone yet. Everything else is Jond_ie's work, and "I" below is Jond_ie. Please report problems with this copy here, not there.
+> An unofficial copy of [Jond-ie/jinsb-repo](https://github.com/Jond-ie/jinsb-repo) with changes to Triggr Lite: Previous Track, more triggers, Camera Control, AirPods actions, shortcuts, photos and videos, rules and combos. They are not tested on a phone yet. Everything else is Jond_ie's work, and "I" below is Jond_ie. Please report problems with this copy here, not there.
 
 Script tweaks for [jinsb](https://github.com/34306/jinsb) by 34306, which runs tweaks in SpringBoard on iOS 27.0 to 27.2.1.
 
@@ -47,9 +47,7 @@ A button with nothing assigned goes to iOS. So do Emergency SOS, the volume butt
 
 **Combos** run up to three actions with one press. Apps can be given by their name, and a light vibration tells you that a press was recognized.
 
-**Time between presses** and **Time to hold** set how presses are told apart. A press waits for another one only if two or three presses have an action too.
-
-**Script** does what you build from blocks, like in Scratch: conditions, loops, waits, a different action at each press, or something when an app opens or closes. Make it in the block editor (`site/blocks.html`, one file that works in any browser), copy its code and paste it into the setting. Rules come before scripts, and scripts before the other settings. If there is a mistake in the code, the log says which, and the buttons do what they are set to.
+**Press delay** and **Hold delay** set how presses are told apart. A press waits for another one only if two or three presses have an action too.
 
 The Camera Control action clicks the button for you. It only works if the iPhone has Camera Control or iOS has been set to think so through MobileGestalt.
 
@@ -57,7 +55,7 @@ Previous Track goes to the previous song, also when the current one has played f
 
 There is no Cellular Data or Auto-Brightness toggle, because jinsb scripts can't call C functions.
 
-I tested it on an iPhone 17e with iOS 27.0.1. I haven't tested the Camera Control, AirPods, Run Shortcut, Take Photo and Record Video actions, rules, combos, scripts, or the triggers for the Lock and Action buttons together, Camera Control, three Action button presses, a volume button twice and both volume buttons yet.
+I tested it on an iPhone 17e with iOS 27.0.1. I haven't tested the Camera Control, AirPods, Run Shortcut, Take Photo and Record Video actions, rules, combos, or the triggers for the Lock and Action buttons together, Camera Control, three Action button presses, a volume button twice and both volume buttons yet.
 
 ## Vibration Tile
 
