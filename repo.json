@@ -6,23 +6,23 @@
   {
    "id": "com.ngd.boutons",
    "name": "Boutons",
-   "version": "1.2.1",
+   "version": "1.3",
    "author": "n-gd, Jond_ie",
    "description": "Choose what the Action, side and volume buttons and Camera Control do.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.boutons-1.2.1.json",
-   "sha256": "849a6720d7194152aeb74454a51252ab6ca43fd6a75a69c21a9897882ccc63a4",
+   "file": "packages/com.ngd.boutons-1.3.json",
+   "sha256": "405561cc6db13e696d17259ff353e3c9f83c396baab466194e0382c747b2083b",
    "icon": "icons/com.ngd.boutons.png"
   },
   {
    "id": "com.ngd.dittolink",
    "name": "DittoLink",
-   "version": "1.7.0",
+   "version": "1.8.0",
    "author": "n-gd",
-   "description": "Sends what you copy to Ditto on your Windows PC.",
+   "description": "Sends what you copy to Ditto on your Windows PC, and lists what you copied there.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.dittolink-1.7.0.json",
-   "sha256": "5f40ac5d508150fea3bfbbb0c4c5dea9bda9f0cc5ed9498bd728c7bc3b4e4396",
+   "file": "packages/com.ngd.dittolink-1.8.0.json",
+   "sha256": "45ce4539e55f908d7edb6c995efc17e33fb2eefab5a42a22558a02b10d2b6f5c",
    "icon": "icons/com.ngd.dittolink.png"
   },
   {
