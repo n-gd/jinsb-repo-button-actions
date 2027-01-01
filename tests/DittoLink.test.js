@@ -16,11 +16,11 @@ function screen(p) {
   const ui = {
     UIApplication: { sharedApplication: () => obj("app", { connectedScenes: () => obj("set", { allObjects: () => [scene] }) }) }, UIWindowScene: {}, UIScreen: { mainScreen: () => obj("screen", { bounds: () => p.screen }) },
     UIWindow: { alloc: () => { const w = view("UIWindow", { "initWithWindowScene:": s => { w.state.scene = s; return w; }, windowScene: () => w.state.scene, safeAreaInsets: () => [p.inset, 0, 34, 0] }); w.state.hidden = true; p.windows.push(w); return w; } },
-    UIViewController: { alloc: () => obj("new", { init: () => { const root = p.root = view("root", { bounds: () => p.screen }); return obj("page", { view: () => root }); } }) },
+    UIViewController: { alloc: () => obj("new", { init: () => { const root = view("root", { bounds: () => p.screen }); p.root = p.root || root; return obj("page", { view: () => root }); } }) },
     UIView: { ...plain("UIView"), "beginAnimations:context:": () => {}, "setAnimationDuration:": () => {}, commitAnimations: () => {} }, UILabel: plain("UILabel"), UIImageView: plain("UIImageView"),
-    UIButton: { "buttonWithType:": () => { const b = view("UIButton"); p.button.push(b); return b; } },
+    UIButton: { "buttonWithType:": () => { const b = view("UIButton", { "addTarget:action:forControlEvents:": (o, sel, n) => { assert.equal(sel, "start"); assert.equal(n, 64); p.touched = () => o.start(); } }); p.button.push(b); return b; } },
     UIButtonConfiguration: { plainButtonConfiguration: () => { const b = obj("background"); return obj("configuration", { background: () => b }); } },
-    UIColor: { clearColor: () => "clear", whiteColor: () => "white", systemBlueColor: () => "blue", systemRedColor: () => "red" }, UIImage: { "systemImageNamed:": n => n }, UIFont: { "systemFontOfSize:weight:": n => "system " + n },
+    UIColor: { "colorWithWhite:alpha:": (...c) => c, clearColor: () => "clear", whiteColor: () => "white", systemBlueColor: () => "blue", systemRedColor: () => "red" }, UIImage: { "systemImageNamed:": n => n }, UIFont: { "systemFontOfSize:weight:": n => "system " + n },
   };
   return ui;
 }
@@ -33,6 +33,17 @@ function shown(p) {
 }
 // Runs the timers one after the other and notes each new picture
 function play(p) { const pictures = []; for (let i = 0; p.w.timers.length; i++) { assert(i < 900, "endless"); p.w.timers.shift()(); const s = JSON.stringify(shown(p)); if (s !== JSON.stringify(pictures.at(-1) ?? 0)) pictures.push(JSON.parse(s)); } return pictures; }
+// The network. p.wifi: its name; p.there: which addresses answer; p.vpn: whether a VPN is on; p.runs: what was done with Tailscale
+const HOME = "http://pc.local:2243", FAR = "http://100.64.0.1:2243";
+function net(p) {
+  Object.assign(p, { wifi: "Casa", vpn: false, pings: [], runs: [], kept: {}, ids: ["ConnectIntent", "DisconnectIntent", "GetStatusIntent"], cuts: [], pc: true }); p.there = url => p.pc && (url.startsWith(FAR) ? p.vpn : p.wifi === "Casa");
+  const run = what => { p.runs.push(what); if (/disconnect|off$/i.test(what)) p.vpn = false; else p.vpn = true; };
+  const made = (sel, f) => ({ alloc: () => obj("new", { [sel]: f }) });
+  return { SBWiFiManager: { sharedInstance: () => obj("wifi", { currentNetworkName: () => p.wifi }) }, NSUserDefaults: made("initWithSuiteName:", () => obj("defaults", { "stringForKey:": k => p.kept[k] ?? null, "setObject:forKey:": (v, k) => { p.kept[k] = v; } })),
+    LNMetadataProvider: { new: () => obj("provider", { "actionIdentifiersForBundleIdentifier:error:": b => { assert.equal(b, "io.tailscale.ipn.ios"); return p.ids; }, "actionForBundleIdentifier:andActionIdentifier:error:": (b, id) => obj("intent", { parameters: () => [], identifier: () => id }) }) },
+    LNAction: made("initWithMetadata:bundleIdentifier:parameters:", intent => intent), WFLinkActionWorkflowRunnerClient: made("initWithLinkAction:bundleIdentifier:runSource:", a => obj("runner", { start: () => run(a.identifier()) })),
+    VCVoiceShortcutClient: { standardClient: () => obj("client", { "accessibilityWorkflowsWithError:": () => p.cuts.map(n => obj("cut", { name: () => n, identifier: () => n })) }) }, WFAccessibilityWorkflowRunnerClient: made("initWithWorkflowIdentifier:", n => obj("runner", { start: () => run(n) })) };
+}
 // values: what each selector gives; asks: iOS puts its question before each read
 function phone({ prefs = {}, status = 200, error = null } = {}) {
   const p = { count: 5, types: [], values: {}, items: 1, read: [], sent: [], taps: [], asks: false, allowed: 0 };
@@ -42,15 +53,16 @@ function phone({ prefs = {}, status = 200, error = null } = {}) {
   const classes = {
     UIPasteboard: { generalPasteboard: () => board },
     NSOperationQueue: { alloc: () => obj("new", { init: () => obj("queue", { "setMaxConcurrentOperationCount:": () => {}, "addOperation:": () => {} }) }) },
-    NSInvocationOperation: { alloc: () => obj("new", { "initWithTarget:selector:object:": (target, sel, type) => { assert.equal(target.id, board.id); assert(SELECTORS.includes(sel), sel); p.read.push(sel); let asked = 0, done = !p.asks;
+    NSInvocationOperation: { alloc: () => obj("new", { "initWithTarget:selector:object:": (target, sel, type) => { if (sel === "description") { let told = false; return obj("touch", { start: () => { told = true; }, isFinished: () => told }); } assert.equal(target.id, board.id); assert(SELECTORS.includes(sel), sel); p.read.push(sel); let asked = 0, done = !p.asks;
       p.answer = () => { done = true; }; return obj("operation", { isFinished: () => done && ++asked > 2, result: () => p.values[sel] ?? null }); } }) },
     SBUserNotificationAlert: {}, UTType: { "typeWithIdentifier:": t => t in UTIS ? obj("type", { preferredFilenameExtension: () => UTIS[t] }) : null },
     UINotificationFeedbackGenerator: { alloc: () => obj("new", { init: () => obj("tap", { "notificationOccurred:": n => p.taps.push(n) }) }) },
     NSURL: { "URLWithString:": u => u }, NSJSONSerialization: { "dataWithJSONObject:options:error:": o => JSON.stringify(o) }, NSMutableURLRequest: { "requestWithURL:": request },
     ...screen(p),
-    NSURLSession: { sharedSession: () => obj("session", { "dataTaskWithRequest:": r => obj("task", { resume: () => p.sent.push(r.state.request), state: () => 3,
-      error: () => error && obj("error", { localizedDescription: () => error }), response: () => error ? null : obj("response", { statusCode: () => status }) }) }) } };
-  const views = { get STUIStatusBarStringView() { return p.clock; }, get SBSystemApertureContainerView() { return p.islands; } };
+    NSURLSession: { sharedSession: () => obj("session", { "dataTaskWithRequest:": r => { const q = r.state.request, ping = q.url.endsWith("/ditto/stats"), lost = () => ping && !p.there(q.url); return obj("task", { resume: () => { assert(!ping || !q.headers.Authorization, "a token in a question"); (ping ? p.pings : p.sent).push(q); }, state: () => 3,
+      error: () => lost() ? obj("error") : error && obj("error", { localizedDescription: () => error }), response: () => error || lost() ? null : obj("response", { statusCode: () => ping ? 401 : status }) }); } }) },
+    ...net(p) };
+  const views = { get STUIStatusBar() { return p.vpn === null ? [] : [obj("bar", { currentData: () => obj("data", { vpnEntry: () => obj("entry", { isEnabled: () => p.vpn, boolValue: () => p.vpn }) }) })]; }, get STUIStatusBarStringView() { return p.clock; }, get SBSystemApertureContainerView() { return p.islands; } };
   p.w = load("com.ngd.dittolink", { classes, views, prefs: { url: "http://pc.local:2243/", token: "secret", ...prefs } });
   p.tick = () => { p.w.repeats.forEach(f => f()); p.w.run(); };
   p.put = (types, values) => { p.count++; p.types = types; p.values = values; };
@@ -107,7 +119,7 @@ const sendShown = (p, text = "x") => { p.put([TEXT], { string: text }); p.w.repe
   const p = phone(), [nothing, sending, done, ...rest] = sendShown(p); assert.equal(nothing, null);
   assert.deepEqual(sending, { plate: { frame: [40, 22, 62, 24], color: "blue" }, text: { frame: [49, 24, 44, 20], words: "14:52" }, symbol: null, rings: [] });
   assert.equal(done.plate.color, "blue"); assert.equal(done.symbol.image, "checkmark"); assert.deepEqual(rest, [null]);
-  assert.equal(p.windows.length, 1); assert.equal(p.windows[0].state.windowLevel, 1e9); assert.equal(p.windows[0].state.userInteractionEnabled, false); sendShown(p); assert.equal(p.windows.length, 1); assert(!p.logged("Error")); }
+  assert.equal(p.windows.length, 2); assert(p.windows[1].state.hidden); assert.equal(p.windows[0].state.windowLevel, 1e9); assert.equal(p.windows[0].state.userInteractionEnabled, false); sendShown(p); assert.equal(p.windows.length, 2); assert(!p.logged("Error")); }
 { // it failed: red with a triangle; away from home only the first one vibrates
   const p = phone({ error: "offline" }), pictures = sendShown(p), last = pictures.at(-2); assert.equal(last.plate.color, "red"); assert.equal(last.symbol.image, "exclamationmark.triangle.fill"); assert.equal(pictures.at(-1), null);
   sendShown(p); assert.deepEqual(p.taps, [2]); }
@@ -149,4 +161,33 @@ const sendShown = (p, text = "x") => { p.put([TEXT], { string: text }); p.w.repe
   p = phone(); p.clock = [obj("strange")]; sendShown(p); assert.equal(p.sent.length, 1); assert(p.logged("indicator:")); assert.equal(shown(p), null); }
 { // a new style shows itself, other settings do not
   const p = phone(); p.w.values.images = true; p.w.prefs(); assert.equal(p.windows.length, 0); p.w.values.light = "Dot"; p.w.prefs(); const colors = play(p).filter(Boolean).map(s => s.plate && s.plate.color); assert(colors.includes("blue") && colors.includes("red")); assert.equal(p.sent.length, 0); assert.deepEqual(p.taps, []); }
+// ---- away from home ----
+const AWAY = { away: "100.64.0.1" }, hosts = p => p.sent.map(r => r.url.replace("/ditto", ""));
+// Copies a text. touch: whether the arrow is touched; the pictures of the indicator come back
+function copyAway(p, { touch = true, text = "x" } = {}) {
+  p.put([TEXT], { string: text }); p.w.repeats.forEach(f => f()); const pictures = []; let asked = 0;
+  for (let i = 0; p.w.timers.length; i++) { assert(i < 3000, "endless"); p.w.timers.shift()(); const w = p.windows[1]; if (w && !w.state.hidden) { asked++; if (touch && asked === 3) p.touched(); } const s = shown(p); if (s && s.symbol) pictures.push(s.symbol.image); }
+  return { asked: asked > 0, pictures: [...new Set(pictures)] };
+}
+{ // at home as before; its Wi-Fi is remembered, and then nothing has to be asked
+  const p = phone({ prefs: AWAY }); assert(!copyAway(p).asked); assert.deepEqual(hosts(p), [HOME]); assert.equal(p.kept.home, "Casa"); const n = p.pings.length; copyAway(p); assert.equal(p.pings.length, n); assert.deepEqual(hosts(p), [HOME, HOME]); assert.deepEqual(p.runs, []); assert(!p.w.logs.join().includes("Casa")); }
+{ // elsewhere: an arrow, a touch, Tailscale on, sent, Tailscale off
+  const p = phone({ prefs: AWAY }); p.kept.home = "Casa"; p.wifi = "Cafe"; const r = copyAway(p); assert(r.asked); assert.deepEqual(r.pictures, ["arrow.up", "checkmark"]); assert.deepEqual(hosts(p), [FAR]); assert.deepEqual(p.runs, ["ConnectIntent", "DisconnectIntent"]); assert.equal(p.vpn, false); assert.deepEqual(p.taps, [0]);
+  assert(p.pings.every(q => q.url.startsWith(FAR))); const [x, y, w, h] = p.windows[1].state.frame; assert(x === 0 && y === 0 && w < 130 && h >= 44 && h < 70, [x, y, w, h].join()); assert(!p.logged("indicator: Error") && !p.logged("TypeError")); }
+{ // not touched: nothing leaves the phone, Tailscale stays off
+  const p = phone({ prefs: AWAY }); p.kept.home = "Casa"; for (const wifi of ["Cafe", "", null]) { p.wifi = wifi; assert(copyAway(p, { touch: false }).asked); } assert.deepEqual(p.sent, []); assert.deepEqual(p.runs, []); assert(p.windows[1].state.hidden && p.windows[0].state.hidden); }
+{ // a button asks nothing; the indicator can be off and still asks
+  const p = phone({ prefs: { ...AWAY, auto: false } }); p.kept.home = "Casa"; p.wifi = "Cafe"; p.put([TEXT], { string: "x" }); p.push(); assert.equal(p.windows[1].state.hidden, true); assert.deepEqual(hosts(p), [FAR]);
+  const q = phone({ prefs: { ...AWAY, light: "Off" } }); q.kept.home = "Casa"; q.wifi = "Cafe"; assert(copyAway(q).asked); assert.deepEqual(hosts(q), [FAR]); assert(q.windows[0].state.hidden); }
+{ // a VPN that was on stays on
+  const p = phone({ prefs: AWAY }); p.kept.home = "Casa"; p.wifi = "Cafe"; p.vpn = true; copyAway(p); assert.deepEqual(hosts(p), [FAR]); assert.deepEqual(p.runs, []);
+  p.pc = false; const r = copyAway(p); assert(r.pictures.includes("exclamationmark.triangle.fill")); assert.deepEqual(p.runs, []); assert.equal(p.sent.length, 1); }
+{ // two shortcuts do it too; without any way it turns red and says what to do
+  const p = phone({ prefs: AWAY }); p.kept.home = "Casa"; p.wifi = "Cafe"; p.ids = []; p.cuts = ["Tailscale on", "Tailscale Off"]; copyAway(p); assert.deepEqual(p.runs, ["Tailscale on", "Tailscale Off"]); assert.deepEqual(hosts(p), [FAR]);
+  p.cuts = []; const r = copyAway(p); assert(r.pictures.includes("exclamationmark.triangle.fill")); assert(p.logged("make a shortcut named Tailscale On")); assert.equal(p.sent.length, 1); }
+{ // the home Wi-Fi typed by hand, several names
+  const p = phone({ prefs: { ...AWAY, home: "Box, Casa" } }); assert(!copyAway(p).asked); p.wifi = "Autre"; assert(copyAway(p, { touch: false }).asked); assert.deepEqual(hosts(p), [HOME]); }
+{ // the PC is off: red, and Tailscale goes off again
+  const p = phone({ prefs: AWAY }); p.kept.home = "Casa"; p.wifi = "Cafe"; p.pc = false; const now = Date.now; let t = now(); Date.now = () => t += 200; const r = copyAway(p); Date.now = now;
+  assert.deepEqual(r.pictures, ["arrow.up", "exclamationmark.triangle.fill"]); assert.deepEqual(p.runs, ["ConnectIntent", "DisconnectIntent"]); assert.deepEqual(p.sent, []); }
 console.log("DittoLink passed");

@@ -50,14 +50,14 @@ function read(selector, argument, use) {
 // ---- the indicator ----
 // A window over everything SpringBoard shows, also over full screen video. It is there only while something is sent:
 // blue and pulsing, then blue with a check mark, or red with a triangle. Green and orange belong to camera and microphone.
-const STEP = 0.1, SHORTEST = 3, DONE = 7, FAILED = 20;      // in steps: a text is sent too fast to be seen otherwise
+const STEP = 0.1, SHORTEST = 3, DONE = 7, FAILED = 20, ASK = 60;      // in steps: a text is sent too fast to be seen otherwise
 const STYLES = ["Behind the clock", "Dot", "Symbol", "Dynamic Island"];
 const ISLAND = "SBSystemApertureContainerView", CLOCK = "STUIStatusBarStringView";
 const color = name => cls("UIColor")[name](), round = n => Math.round(n * 2) / 2;
 let ui = null, state = null, result = null, active = 0, steps = 0, ticking = false, clock = null, told = "";
 const style = () => STYLES.includes(String(pref("light"))) ? String(pref("light")) : null;
 // Nothing that goes wrong here may keep something from being sent.
-function safely(fn) { try { return fn(); } catch (e) { log("indicator:", String(e)); state = null; if (ui) try { ui.window.setHidden_(true); } catch (again) { } } }
+function safely(fn) { try { return fn(); } catch (e) { log("indicator:", String(e)); state = null; if (ui) try { ui.window.setHidden_(true); ui.touch.setHidden_(true); } catch (again) { } } }
 
 function interfaceScene() {                     // SpringBoard has more scenes, the Dynamic Island has its own
   let best = null, most = -1;
@@ -79,7 +79,11 @@ function build() {
   const plate = add(make("UIView")), text = add(make("UILabel")), symbol = add(make("UIImageView"));
   symbol.setContentMode_(1);
   // A button's background takes its outline as a UIColor. A layer wants a CGColor, which a script must not pass.
-  return { window, root, plate, text, symbol, rings: [0, 1].map(() => add(cls("UIButton").buttonWithType_(0))), at: {} };
+  // The window above lets every touch through. This one is only as large as the question and takes them.
+  const touch = cls("UIWindow").alloc().initWithWindowScene_(scene), under = cls("UIViewController").alloc().init();
+  touch.setWindowLevel_(1000000001); touch.setRootViewController_(under); touch.setBackgroundColor_(color("clearColor")); touch.setHidden_(true); whenGone(touch, "setHidden:", 1);
+  under.view().setBackgroundColor_(cls("UIColor").call("colorWithWhite:alpha:", 1, 0.01));      // what is quite clear gets no touch
+  return { window, root, touch, under, plate, text, symbol, rings: [0, 1].map(() => add(cls("UIButton").buttonWithType_(0))), at: {} };
 }
 function move(name, view, frame, radius) {      // only what has changed is sent
   const key = frame ? frame.map(round).join() + "/" + round(radius || 0) : "";
@@ -127,13 +131,19 @@ function outline(button, radius) {
   c.setCornerStyle_(-1); b.setCornerRadius_(radius); b.setBackgroundColor_(color("clearColor")); b.setStrokeColor_(color(state === "failed" ? "systemRedColor" : "systemBlueColor")); b.setStrokeWidth_(3); button.setConfiguration_(c);
 }
 
+// A button needs an object that it can tell. An operation is one, and it remembers that it was started.
+function takeTouches() {
+  const told = cls("NSInvocationOperation").alloc().call("initWithTarget:selector:object:", ui.window, "description", null), button = cls("UIButton").buttonWithType_(0), page = ui.under.view();
+  if (ui.button) ui.button.removeFromSuperview();
+  ui.button = button; ui.told = told; button.call("addTarget:action:forControlEvents:", told, "start", 64); page.addSubview_(button); ui.touched = "";
+}
 function place() {
-  const [, , width, height] = ui.root.bounds().map(Number), turned = width > height; let how = style();
+  const [, , width, height] = ui.root.bounds().map(Number), turned = width > height; let how = state === "ask" ? STYLES[0] : style();
   if (how === "Dynamic Island" && (turned || !hasIsland())) how = "Behind the clock";
   if (!clock || steps % 5 === 0) clock = turned ? { frame: [width / 2 - 21, 6, 42, 20], text: "", font: null } : findClock(width);
   if (clock.edge === undefined) clock.edge = !turned && hasIsland() ? Math.min(...islands(width).map(p => p.frame[0]).filter(left => left > clock.frame[0] + clock.frame[2] - 2), Infinity) - 3 : Infinity;      // nothing goes past it
   const [x, y, w, h] = clock.frame, middle = y + h / 2, tint = color(state === "failed" ? "systemRedColor" : "systemBlueColor");
-  const picture = state === "done" ? "checkmark" : state === "failed" ? "exclamationmark.triangle.fill" : how === "Symbol" ? "arrow.up" : null;
+  const picture = state === "done" ? "checkmark" : state === "failed" ? "exclamationmark.triangle.fill" : state === "ask" ? "arrow.up" : how === "Symbol" ? "arrow.up" : null;
   const parts = how === "Dynamic Island" ? islands(width) : [];
 
   const look = [how, state, clock.text].join();
@@ -153,23 +163,34 @@ function place() {
   move("text", ui.text, pill && clock.text && !picture ? [left, middle - size[3] / 2, wide, size[3]] : null);
   move("symbol", ui.symbol, pill && picture ? [left + wide / 2 - 8, middle - 8, 16, 16] : how === "Symbol" ? [Math.min(x + w + 4, clock.edge - 16), middle - 8, 16, 16] : null);
   ui.rings.forEach((ring, i) => { const p = parts[i], f = p && p.frame; if (move("ring" + i, ring, f ? [f[0] - 4, f[1] - 4, f[2] + 8, f[3] + 8] : null, p && p.radius) && p) outline(ring, p.radius + 4); });
+  if (state === "ask") {
+    const from = turned ? x - 20 : 0, area = [from, 0, Math.min(x + w + 20, clock.edge) - from, Math.max(44, y + h + 14)].map(round), key = area.join();
+    if (ui.touched !== key) { ui.touched = key; ui.touch.setFrame_(area); ui.button.setFrame_([0, 0, area[2], area[3]]); ui.touch.setHidden_(false); }
+  }
   if (told !== how) { told = how; log("indicator:", how + ", clock", clock.frame.map(Math.round).join(" ") + (clock.font ? "" : " (not found)"), "island", parts.map(p => p.frame.map(Math.round).join(" ")).join(" + ") || (clock.edge < width ? "from " + Math.round(clock.edge + 3) : "-")); }
 }
-function enter(next) { state = next; steps = 0; fade(1, 0.08); place(); }
+function enter(next) { if (next === "ask") takeTouches(); else dismiss(); state = next; steps = 0; fade(1, 0.08); place(); }
+let question = null;                           // what a touch starts
+function dismiss() { question = null; if (ui) ui.touch.setHidden_(true); }
+function leave() { dismiss(); state = null; fade(0, 0.12); after(0.15, () => { if (!state) ui.window.setHidden_(true); }); }
 function tick() {
   ticking = false; if (!state) return;
   safely(() => {
     steps++;
-    if (state === "sending" && result !== null && steps >= SHORTEST) { const ok = result; result = null; enter(ok ? "done" : "failed"); }
+    if (state === "ask") {
+      const run = question;
+      if (ui.told.isFinished()) { leave(); if (run) after(0, run); }
+      else if (steps >= ASK) { log("not touched, not sent"); leave(); } else place();
+    } else if (state === "sending" && result !== null && steps >= SHORTEST) { const ok = result; result = null; enter(ok ? "done" : "failed"); }
     else if (state !== "sending" && steps >= (state === "done" ? DONE : FAILED)) {
-      if (active > 0) enter("sending"); else { state = null; fade(0, 0.12); after(0.15, () => { if (!state) ui.window.setHidden_(true); }); }
+      if (active > 0) enter("sending"); else leave();
     } else { if (state === "sending" && steps % 3 === 0) fade(steps % 6 ? 0.45 : 1, 0.28); place(); }
   });
   keepTicking();
 }
 function keepTicking() { if (state && !ticking) { ticking = true; after(STEP, tick); } }
 function showLight(next) {
-  if (!style()) return;
+  if (!style() && next !== "ask") return state === "ask" ? safely(leave) : undefined;
   safely(() => {
     if (!ui) ui = build();
     const scene = ui.window.windowScene(); if (!scene || Number(scene.activationState()) === -1) ui.window.setWindowScene_(interfaceScene());      // after the phone was locked
@@ -181,6 +202,7 @@ const light = {
   begin() { active++; if (state !== "sending") showLight("sending"); },
   end(ok) { active = Math.max(0, active - 1); if (state === "sending") result = result === false ? false : ok; else if (!ok) showLight("failed"); },
   fail() { showLight("failed"); },
+  ask(run) { showLight("ask"); if (state === "ask") question = run; },
 };
 
 // ---- sending ----
@@ -201,11 +223,114 @@ function cameBack(key, byHand) {
 }
 
 let failing = false;                            // away from home every copy fails: only the first one vibrates
-// Posts data to the server. `byHand`: the user asked for it and feels how it went.
+// Sends data to the server. `byHand`: the user asked for it and feels how it went.
 function upload(path, headers, data, seconds, what, byHand) {
-  const end = (ok, ...words) => { log(...words); light.end(ok); if (byHand || !ok && !failing) tap(ok); failing = !ok; };
-  light.begin();
-  const base = String(pref("url") || "").trim().replace(/\/+$/, ""), token = String(pref("token") || "").trim();
+  const base = String(pref("url") || "").trim().replace(/\/+$/, ""), far = address(pref("away")), job = { path, headers, data, seconds, what };
+  const begin = byHand => { light.begin(); return (ok, ...words) => { log(...words); light.end(ok); if (byHand || !ok && !failing) tap(ok); failing = !ok; }; };
+  if (!far) return deliver(job, base, begin(byHand));
+  const fromAway = byHand => { const end = begin(byHand); overTailscale(far, end, done => deliver(job, far, done)); };
+  atHome(base, (home, name) => {
+    if (home) { const end = begin(byHand); deliver(job, base, (ok, ...words) => { if (ok) remember(name); end(ok, ...words); }); }
+    else if (byHand) fromAway(true);
+    else { log("away from home: touch the arrow on the clock to send the", what); light.ask(() => fromAway(true)); }
+  });
+}
+
+// ---- away from home ----
+// There the PC is reached over Tailscale, which is connected for this and put back afterwards. A network that only looks
+// like the one at home never gets anything: it is known by its name, or the PC has to answer there first, without the token.
+const TAILSCALE = "io.tailscale.ipn.ios", CONNECTING = 20, LINGER = 3, MANUAL = ["Tailscale On", "Tailscale Off"];
+const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
+const make = (name, sel, ...a) => cls(name).call("alloc").call(sel, ...a);
+const attempt = (what, run) => { try { return run(); } catch (e) { log(what + ":", String(e && e.message || e)); return null; } };
+function address(text) {                      // 100.64.0.1 is enough
+  let t = String(text || "").trim().replace(/\/+$/, ""); if (t && !/^https?:/i.test(t)) t = "http://" + t;
+  if (/^http:\/\/[^:\/\s]+$/i.test(t)) t += ":2243";
+  return /^https?:\/\/[^\/\s]+$/i.test(t) ? t : "";
+}
+function wifiName() {                         // "" = no Wi-Fi, or iOS does not tell
+  return String(attempt("Wi-Fi", () => { const c = cls("SBWiFiManager"); return ask(ask(cls("UIApplication").sharedApplication(), "wifiManager") || ask(c, "sharedInstance"), "currentNetworkName"); }) || "").trim();
+}
+let store = null;
+const notes = () => store = store || make("NSUserDefaults", "initWithSuiteName:", "com.ngd.dittolink");      // kept on the phone
+const homes = () => { const typed = String(pref("home") || "").split(",").map(s => s.trim()).filter(Boolean); return typed.length ? typed : [attempt("home", () => notes().call("stringForKey:", "home"))].filter(Boolean).map(String); };
+function remember(name) { if (name && !homes().length) attempt("home", () => { notes().call("setObject:forKey:", name, "home"); log("this Wi-Fi is remembered as the one at home"); }); }
+function atHome(base, then) {
+  const name = wifiName(), known = homes();
+  if (name && known.length) return then(known.includes(name), name);
+  answers(base, 1.5, ok => then(ok, name));
+}
+// Whether the server is there: it refuses a request without the token.
+function answers(base, seconds, then) {
+  const url = /^https?:\/\/[^\/\s]+$/.test(base) ? cls("NSURL").URLWithString_(base + "/ditto/stats") : null; if (!url) return then(false);
+  const request = cls("NSMutableURLRequest").requestWithURL_(url); request.setTimeoutInterval_(seconds); request.call("setValue:forHTTPHeaderField:", "1", "X-Ditto-Ping");
+  const task = cls("NSURLSession").sharedSession().dataTaskWithRequest_(request); task.resume();
+  const wait = left => {
+    if (Number(task.call("state")) === 3) { const r = task.error() ? null : task.response(); return then(!!r && Number(r.statusCode()) === 401); }
+    if (left <= 0) { task.call("cancel"); return then(false); }
+    after(0.1, () => wait(left - 0.1));
+  };
+  wait(seconds + 0.5);
+}
+function vpnIsOn() {                          // as the status bar knows it; null = it does not tell
+  return attempt("VPN", () => { for (const bar of views("STUIStatusBar")) { const entry = ask(ask(bar, "currentData"), "vpnEntry"); if (entry) return !!ask(entry, "isEnabled") && ask(entry, "boolValue") !== false; } return null; });
+}
+// Tailscale's own actions for Shortcuts are run without the app. If iOS does not find them, two shortcuts of the user do it.
+let running = null, offers = null;
+function tailscaleOffers() {
+  if (offers) return offers;
+  const provider = cls("LNMetadataProvider") ? cls("LNMetadataProvider").new() : null, ids = (ask(provider, "actionIdentifiersForBundleIdentifier:error:", TAILSCALE, 0) || []).map(String);
+  log("Tailscale offers:", ids.join(", ") || "nothing");
+  const found = { provider, on: ids.find(i => /connect/i.test(i) && !/disconnect|reconnect|toggle/i.test(i)), off: ids.find(i => /disconnect/i.test(i)) };
+  return ids.length ? offers = found : found;
+}
+function runOffer(provider, id, on) {
+  const intent = id && ask(provider, "actionForBundleIdentifier:andActionIdentifier:error:", TAILSCALE, id, 0); if (!intent) return false;
+  const values = [], names = [];
+  for (const p of ask(intent, "parameters") || []) {
+    const name = String(ask(p, "name")), type = ask(p, "valueType"); names.push(name);
+    if (type && !has(type, "enumerationIdentifier") && /connect|enable|active|state|^on$/i.test(name)) values.push(make("LNProperty", "initWithIdentifier:value:", name, make("LNValue", "initWithValue:valueType:", on, type)));
+  }
+  log("Tailscale:", id, names.length ? "with " + names.join(", ") : "", ask(intent, "openAppWhenRun") ? "(opens the app)" : "");
+  running = make("WFLinkActionWorkflowRunnerClient", "initWithLinkAction:bundleIdentifier:runSource:", make("LNAction", "initWithMetadata:bundleIdentifier:parameters:", intent, TAILSCALE, values), TAILSCALE, 0);
+  running.call("start"); return true;
+}
+function runShortcut(name) {
+  const c = cls("VCVoiceShortcutClient"), list = ask(ask(c, "standardClient"), "accessibilityWorkflowsWithError:", 0) || [];
+  const found = Array.isArray(list) && list.find(s => String(ask(s, "name")).trim().toLowerCase() === name.toLowerCase()); if (!found) return false;
+  running = make("WFAccessibilityWorkflowRunnerClient", "initWithWorkflowIdentifier:", ask(found, "identifier")); running.call("start"); log("Tailscale: the shortcut", name); return true;
+}
+function turnTailscale(on) {
+  const name = MANUAL[on ? 0 : 1];
+  if (attempt("shortcut", () => runShortcut(name))) return true;
+  if (attempt("Tailscale", () => { const o = tailscaleOffers(); return runOffer(o.provider, on ? o.on : o.off, on); })) return true;
+  log("Tailscale cannot be turned", on ? "on" : "off", "from here: make a shortcut named", name, "with Tailscale's action in it"); return false;
+}
+let riders = 0, ours = false;                 // ours: it was off before
+function overTailscale(far, end, go) {
+  riders++;
+  const done = (ok, ...words) => {
+    end(ok, ...words); riders--;
+    after(LINGER, () => { if (!riders && ours) { ours = false; turnTailscale(false); } });
+  };
+  const began = Date.now(), connect = () => {
+    if (!turnTailscale(true)) return done(false, "not sent: Tailscale is off");
+    ours = true;
+    const wait = () => answers(far, 2, ok => {
+      const s = (Date.now() - began) / 1000;
+      if (ok) { log("the PC answers over Tailscale after", s.toFixed(1), "s"); return go(done); }
+      if (s > CONNECTING) return done(false, "not sent: the PC does not answer over Tailscale. VPN:", vpnIsOn() === null ? "unknown" : vpnIsOn() ? "on" : "off");
+      after(0.3, wait);
+    });
+    after(0.5, wait);
+  };
+  const on = vpnIsOn();
+  if (on === false && !ours) return connect();
+  answers(far, ours ? 5 : 3, ok => ok ? go(done) : on && !ours ? done(false, "not sent: a VPN is on, but the PC does not answer there") : connect());
+}
+
+function deliver({ path, headers, data, seconds, what }, base, end) {
+  const token = String(pref("token") || "").trim();
   if (!/^https?:\/\/[^\/\s]+$/.test(base) || !token) return end(false, "fill in the address of the PC and the token in the settings");
   const url = cls("NSURL").URLWithString_(base + path);
   if (!url || !data) return end(false, "the request could not be made");
@@ -301,8 +426,9 @@ onPrefs(() => {
   if (auto && !wasAuto) skipCurrent();
   wasAuto = auto;
 });
-onSwitch(on => { if (on) skipCurrent(); else { state = null; active = 0; if (ui) ui.window.setHidden_(true); } });
+onSwitch(on => { if (on) skipCurrent(); else { state = null; active = 0; if (ui) { dismiss(); ui.window.setHidden_(true); } } });
 every(0.5, look);
 // jinsb has onPost only where the script lives in SpringBoard without it.
 if (typeof onPost === "function") onPost(SEND_NOW, sendNow); else log("Send to PC does not work here: turn on Stay without jinsb");
+if (address(pref("away"))) after(2, () => attempt("Tailscale", tailscaleOffers));
 log("ready");

@@ -166,7 +166,8 @@ stats = Stats(STATS_FILE)
 @app.after_request
 def count_request(response):
     if response.status_code == 401:
-        stats.add("refused")
+        if "X-Ditto-Ping" not in request.headers:  # l'iPhone demande seulement si le PC est là, sans jeton
+            stats.add("refused")
     elif request.endpoint in ("receive_clip", "receive_file"):
         if response.status_code >= 400:
             stats.add("errors")
