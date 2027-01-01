@@ -6,6 +6,7 @@ Routes (toutes protégées par jeton, en-tête « Authorization: Bearer <jeton> 
     GET  /ditto/latest       PC -> iPhone : dernier élément copié
     GET  /ditto/history      PC -> iPhone : derniers éléments, en vCards (pour « Choisir dans la liste »)
     GET  /ditto/item/<id>    PC -> iPhone : un élément précis
+    GET  /ditto/stats        compteurs pour l'icône de la barre des tâches
 
 Variables d'environnement facultatives : DITTO_TOKEN, DITTO_DB, DITTO_DROPS, DITTO_PORT.
 """
@@ -15,6 +16,7 @@ import glob
 import hashlib
 import hmac
 import io
+import json
 import logging
 import mimetypes
 import os
@@ -29,13 +31,13 @@ import threading
 import time
 import zipfile
 from contextlib import closing
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from urllib.parse import unquote
 
 import win32clipboard
-from flask import Flask, Response, jsonify, request
+from flask import Flask, Response, g, jsonify, request
 from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 from PIL.BmpImagePlugin import DibImageFile
 from werkzeug.exceptions import HTTPException
@@ -50,6 +52,7 @@ BASE_DIR = Path(__file__).resolve().parent
 SAVE_DIR = Path(os.getenv("DITTO_DROPS", r"C:\DittoDrops"))
 PORT = int(os.getenv("DITTO_PORT", "2243"))
 TOKEN_FILE = BASE_DIR / "token.txt"
+STATS_FILE = BASE_DIR / "stats.json"
 
 MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024  # fichier brut : écrit au fil de l'eau, jamais entier en mémoire
@@ -112,6 +115,68 @@ def on_unexpected_error(error):
         return jsonify(error=error.description), error.code
     log.exception("Erreur inattendue")
     return jsonify(error="Erreur interne, voir ditto.log"), 500
+
+
+# ---------------------------------------------------------------- statistiques
+
+class Stats:
+    """Compteurs par jour, gardés 90 jours. Ni contenu ni nom de fichier : seulement combien, quand et quel type."""
+    KEYS = ("text", "image", "file", "bytes", "sent", "refused", "errors")
+
+    def __init__(self, path):
+        self.path, self.lock, self.started = path, threading.Lock(), time.time()
+        try:
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            self.days, self.last = dict(saved["days"]), saved["last"]
+        except (OSError, ValueError, KeyError, TypeError):
+            self.days, self.last = {}, None
+
+    def add(self, key, size=0):
+        with self.lock:
+            day = self.days.setdefault(date.today().isoformat(), {})
+            day[key] = day.get(key, 0) + 1
+            if key in ("text", "image", "file"):
+                day["bytes"] = day.get("bytes", 0) + size
+                self.last = {"kind": key, "time": time.time()}
+            oldest = (date.today() - timedelta(days=90)).isoformat()
+            self.days = {d: v for d, v in self.days.items() if d >= oldest}
+            try:
+                temp = self.path.with_suffix(".tmp")
+                temp.write_text(json.dumps({"days": self.days, "last": self.last}), encoding="utf-8")
+                temp.replace(self.path)
+            except OSError as error:  # des compteurs perdus ne doivent pas faire échouer un envoi
+                log.warning("Statistiques non enregistrées : %s", error)
+
+    def since(self, days):
+        first = (date.today() - timedelta(days=days - 1)).isoformat()
+        recent = [v for d, v in self.days.items() if d >= first]
+        return {key: sum(v.get(key, 0) for v in recent) for key in self.KEYS}
+
+    def summary(self):
+        with self.lock:
+            return {"started": self.started, "last": self.last, "today": self.since(1), "week": self.since(7)}
+
+
+stats = Stats(STATS_FILE)
+
+
+@app.after_request
+def count_request(response):
+    if response.status_code == 401:
+        stats.add("refused")
+    elif request.endpoint in ("receive_clip", "receive_file"):
+        if response.status_code >= 400:
+            stats.add("errors")
+        elif "received" in g:  # absent quand le texte était déjà sur le PC
+            stats.add(*g.received)
+    elif request.endpoint in ("get_latest", "get_item"):
+        stats.add("sent" if response.status_code < 400 else "errors")
+    return response
+
+
+@app.get("/ditto/stats")
+def get_stats():
+    return jsonify(stats.summary())
 
 
 # ---------------------------------------------------------------- presse-papiers Windows
@@ -434,6 +499,7 @@ def copy_drop(target, as_image):
         except (UnidentifiedImageError, Image.DecompressionBombError, OSError):
             pass  # format illisible ici (HEIC sans pillow-heif) : copiée comme fichier
     write_clipboard(formats or file_formats(target))
+    g.received = ("image" if formats else "file", target.stat().st_size)
     log.info("%s enregistré", target.name)
     return f"{'Image copiée' if formats else 'Fichier copié'} : {target.name}"
 
@@ -463,6 +529,7 @@ def receive_clip():
         if fingerprint(content) == _last_sent:
             return "Déjà sur le PC"
         write_clipboard(text_formats(content))
+        g.received = ("text", len(content.encode("utf-8", "replace")))
         log.info("Texte reçu (%d caractères)", len(content))
         return "Texte copié"
 

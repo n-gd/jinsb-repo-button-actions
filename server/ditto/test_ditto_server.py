@@ -12,6 +12,7 @@ import tempfile
 import unittest
 import zipfile
 from contextlib import closing
+from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
@@ -70,6 +71,7 @@ class ServerTest(unittest.TestCase):
         self.addCleanup(os.environ.pop, "DITTO_DB")
         server.SAVE_DIR = self.dir / "drops"
         server._last_sent = None
+        server.stats = server.Stats(self.dir / "stats.json")
         server.app.config["TOKEN"] = "secret"
         self.client = server.app.test_client()
 
@@ -94,7 +96,7 @@ class ServerTest(unittest.TestCase):
 
     # ---- sécurité
     def test_token_is_required_everywhere(self):
-        for path in ("/ditto/latest", "/ditto/history", "/ditto/item/1", "/inconnu"):
+        for path in ("/ditto/latest", "/ditto/history", "/ditto/item/1", "/ditto/stats", "/inconnu"):
             self.assertEqual(self.client.get(path).status_code, 401, path)
         self.assertEqual(self.client.post("/ditto", json={"type": "text", "content": "x"}).status_code, 401)
         self.assertEqual(self.client.get("/ditto/latest", headers={"Authorization": "Bearer é"}).status_code, 401)
@@ -224,6 +226,35 @@ class ServerTest(unittest.TestCase):
         self.send_file(b"x" * 11, "gros.bin", 413)
         self.assertEqual(list(server.SAVE_DIR.iterdir()), [])
         self.assertEqual(self.client.post("/ditto/file", data=b"x").status_code, 401)
+
+    # ---- statistiques
+    def test_stats(self):
+        self.add(CF_UNICODETEXT="du PC".encode("utf-16-le"))
+        self.post(type="text", content="é")
+        self.send_file(png_bytes(), "a.png")
+        self.send_file(b"12345", "secret.zip")
+        self.get("/ditto/latest")
+        self.post(type="text", content="du PC")  # déjà sur le PC : pas compté
+        self.post(400, type="video", content="x")
+        self.client.get("/ditto/latest")
+        result = self.get("/ditto/stats").json
+        expected = {"text": 1, "image": 1, "file": 1, "bytes": 2 + len(png_bytes()) + 5, "sent": 1, "refused": 1, "errors": 1}
+        self.assertEqual((result["today"], result["week"], result["last"]["kind"]), (expected, expected, "file"))
+        saved = (self.dir / "stats.json").read_text()
+        self.assertFalse("secret" in saved or "a.png" in saved)
+
+        again = server.Stats(self.dir / "stats.json")  # après un redémarrage
+        self.assertEqual(again.summary()["today"], expected)
+        again.days["2000-01-01"] = {"text": 9}
+        again.days[(date.today() - timedelta(days=3)).isoformat()] = {"text": 2}
+        again.add("text", 1)
+        self.assertNotIn("2000-01-01", again.days)
+        self.assertEqual((again.since(1)["text"], again.since(7)["text"]), (2, 4))
+
+    def test_damaged_stats_start_again(self):
+        for damaged in ("", "[]", '{"days": 3, "last": null}'):
+            (self.dir / "stats.json").write_text(damaged)
+            self.assertEqual(server.Stats(self.dir / "stats.json").summary()["today"]["text"], 0)
 
     def test_bad_requests(self):
         self.assertEqual(self.client.post("/ditto", data="x", headers=AUTH).status_code, 400)

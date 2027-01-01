@@ -24,13 +24,18 @@ python ditto_server.py
 Lance ces commandes dans ce dossier, `server/ditto`. Au premier lancement, le serveur crée `token.txt` (à garder pour toi) et affiche le **jeton** et l'**adresse** (`http://NOM-DU-PC.local:2243`).
 Si `.local` ne répond pas depuis l'iPhone, utilise l'adresse IP du PC.
 
-Pour qu'il **démarre tout seul** à chaque ouverture de ta session Windows, sans fenêtre, et se relance s'il plante :
+Pour qu'il **démarre tout seul** à chaque ouverture de ta session Windows, avec une icône près de l'horloge, et se relance s'il plante :
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File demarrage.ps1
 ```
 
-Ajoute `-Retirer` à la fin pour l'enlever. Le jeton est dans `token.txt`, le journal dans `ditto.log`. N'en fais pas un service Windows
+L'icône est verte quand le serveur marche, bleue quand quelque chose vient d'arriver, orange au démarrage et grise à l'arrêt. Un clic ouvre
+les statistiques, un clic droit le menu : fichiers reçus, journal, redémarrer, quitter. Les statistiques (`stats.json`) ne contiennent que des
+compteurs par jour et la date du dernier envoi, jamais ce que tu copies. Windows range souvent l'icône derrière la flèche **^** : fais-la
+glisser sur la barre des tâches pour la garder visible.
+
+Ajoute `-Retirer` à la fin pour tout enlever. Le jeton est dans `token.txt`, le journal dans `ditto.log`. N'en fais pas un service Windows
 (NSSM) : un service a son propre presse-papiers, et rien n'arriverait dans Ditto.
 
 Si l'iPhone ne joint pas le PC, ouvre le port, dans un PowerShell **administrateur** (réseau Wi-Fi en profil « Privé ») :

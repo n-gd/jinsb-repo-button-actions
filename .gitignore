@@ -3,3 +3,4 @@ public/
 __pycache__/
 token.txt
 ditto.log*
+stats.json

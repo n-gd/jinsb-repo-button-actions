@@ -1,4 +1,4 @@
-﻿# Démarre le serveur Ditto à chaque ouverture de ta session Windows, sans fenêtre et sans droits administrateur.
+﻿# Démarre le serveur Ditto et son icône à chaque ouverture de ta session Windows, sans droits administrateur.
 #   powershell -ExecutionPolicy Bypass -File demarrage.ps1             installe (ou met à jour) et démarre
 #   powershell -ExecutionPolicy Bypass -File demarrage.ps1 -Retirer    arrête et supprime
 #
@@ -16,6 +16,8 @@ if ($Retirer) { "Retiré : le serveur ne démarre plus tout seul."; return }
 $python = & python -c 'import sys; print(sys.executable)'
 $pythonw = Join-Path (Split-Path $python) 'pythonw.exe'
 if (-not (Test-Path $pythonw)) { throw "pythonw.exe introuvable à côté de $python" }
+& $python -m pip install --quiet --disable-pip-version-check -r (Join-Path $PSScriptRoot 'requirements.txt')
+if ($LASTEXITCODE) { throw 'Installation des modules Python impossible' }
 $moi = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 
 $tache = @{
@@ -28,4 +30,4 @@ $tache = @{
 }
 Register-ScheduledTask @tache | Out-Null
 Start-ScheduledTask -TaskName $Nom
-"Installé : le serveur démarre maintenant, puis à chaque ouverture de session. Journal : $(Join-Path $PSScriptRoot 'ditto.log')"
+"Installé : le serveur démarre maintenant, puis à chaque ouverture de session. Son icône est près de l'horloge, peut-être derrière la flèche ^."
