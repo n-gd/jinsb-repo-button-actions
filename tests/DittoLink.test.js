@@ -6,18 +6,17 @@ function screen(p) {
   p.screen = [0, 0, 402, 874]; p.inset = 62; p.seen = []; p.windows = []; p.button = [];
   const rect = { "convertRect:toView:": r => r };
   p.view = (kind, frame, known = {}, state = {}) => { const v = view(kind, { ...rect, window: () => p.windows[0] || true, isHidden: () => false, bounds: () => v.state.frame, ...known }, { alpha: 1, ...state }); v.state.frame = frame; return v; };
-  p.label = [0, 0, 44, 20];
-  p.time = (text, frame) => p.view("clock", frame, { text: () => text, font: () => "clock font", attributedText: () => "styled " + text });
+  p.time = (text, frame) => p.view("clock", frame, { text: () => text, });
   p.clock = [p.time("14:52", [50, 24, 42, 20])];
   p.island = (...frames) => frames.map(([f, radius]) => p.view("island", f, { layer: () => obj("layer", { cornerRadius: () => radius }) }));
   p.islands = [];
   const scene = obj("scene", { "isKindOfClass:": () => true, activationState: () => 0, session: () => obj("session", { role: () => "UIWindowSceneSessionRoleApplication" }) });
-  const plain = name => ({ alloc: () => { const v = view(name, { bounds: () => name === "UILabel" ? p.label : v.state.frame, sizeToFit: () => { if (name === "UILabel") assert(v.state.frame[2] >= 200, "the label would be cut"); } }); return v; } });
+  const plain = name => ({ alloc: () => { const v = view(name, { bounds: () => v.state.frame }); return v; } });
   const ui = {
     UIApplication: { sharedApplication: () => obj("app", { connectedScenes: () => obj("set", { allObjects: () => [scene] }) }) }, UIWindowScene: {}, UIScreen: { mainScreen: () => obj("screen", { bounds: () => p.screen }) },
     UIWindow: { alloc: () => { const w = view("UIWindow", { "initWithWindowScene:": s => { w.state.scene = s; return w; }, windowScene: () => w.state.scene, safeAreaInsets: () => [p.inset, 0, 34, 0] }); w.state.hidden = true; p.windows.push(w); return w; } },
     UIViewController: { alloc: () => obj("new", { init: () => { const root = view("root", { bounds: () => p.screen }); p.root = p.root || root; return obj("page", { view: () => root }); } }) },
-    UIView: { ...plain("UIView"), "beginAnimations:context:": () => {}, "setAnimationDuration:": () => {}, commitAnimations: () => {} }, UILabel: plain("UILabel"), UIImageView: plain("UIImageView"),
+    UIView: { ...plain("UIView"), "beginAnimations:context:": () => {}, "setAnimationDuration:": () => {}, commitAnimations: () => {} }, UIImageView: plain("UIImageView"),
     UIButton: { "buttonWithType:": () => { const b = view("UIButton", { "addTarget:action:forControlEvents:": (o, sel, n) => { assert.equal(sel, "start"); assert.equal(n, 64); p.touched = () => o.start(); } }); p.button.push(b); return b; } },
     UIButtonConfiguration: { plainButtonConfiguration: () => { const b = obj("background"); return obj("configuration", { background: () => b }); } },
     UIColor: { "colorWithWhite:alpha:": (...c) => c, clearColor: () => "clear", whiteColor: () => "white", systemBlueColor: () => "blue", systemRedColor: () => "red" }, UIImage: { "systemImageNamed:": n => n }, UIFont: { "systemFontOfSize:weight:": n => "system " + n },
@@ -27,8 +26,8 @@ function screen(p) {
 // What the indicator shows now: { plate, text, symbol, rings }, each with its frame, or null if hidden
 function shown(p) {
   if (!p.windows.length || p.windows[0].state.hidden) return null;
-  const [plate, text, symbol, ...rings] = p.root.state.subviews, one = (v, more) => v.state.hidden ? null : { frame: v.state.frame, ...more };
-  return { plate: one(plate, { color: plate.state.backgroundColor }), text: one(text, { words: text.state.attributedText || text.state.text }), symbol: one(symbol, { image: symbol.state.image, tint: symbol.state.tintColor }),
+  const [plate, symbol, ...rings] = p.root.state.subviews, one = (v, more) => v.state.hidden ? null : { frame: v.state.frame, ...more };
+  return { plate: one(plate, { color: plate.state.backgroundColor }), symbol: one(symbol, { image: symbol.state.image, tint: symbol.state.tintColor }),
     rings: rings.map(r => one(r, r.state.configuration && { color: r.state.configuration.background().state.strokeColor, radius: r.state.configuration.background().state.cornerRadius })).filter(Boolean) };
 }
 // Runs the timers one after the other and notes each new picture
@@ -117,7 +116,7 @@ const data = (size = 10) => obj("data", { length: () => size }), named = name =>
 const sendShown = (p, text = "x") => { p.put([TEXT], { string: text }); p.w.repeats.forEach(f => f()); return play(p); };
 { // behind the clock: blue, a check mark, gone; over everything, and touches go through
   const p = phone(), [nothing, sending, done, ...rest] = sendShown(p); assert.equal(nothing, null);
-  assert.deepEqual(sending, { plate: { frame: [40, 22, 62, 24], color: "blue" }, text: { frame: [49, 24, 44, 20], words: "14:52" }, symbol: null, rings: [] });
+  assert.deepEqual(sending, { plate: { frame: [41, 22, 60, 24], color: "blue" }, symbol: { frame: [63, 26, 16, 16], image: "arrow.up", tint: "white" }, rings: [] });
   assert.equal(done.plate.color, "blue"); assert.equal(done.symbol.image, "checkmark"); assert.deepEqual(rest, [null]);
   assert.equal(p.windows.length, 2); assert(p.windows[1].state.hidden); assert.equal(p.windows[0].state.windowLevel, 1e9); assert.equal(p.windows[0].state.userInteractionEnabled, false); sendShown(p); assert.equal(p.windows.length, 2); assert(!p.logged("Error")); }
 { // it failed: red with a triangle; away from home only the first one vibrates
@@ -126,14 +125,13 @@ const sendShown = (p, text = "x") => { p.put([TEXT], { string: text }); p.w.repe
 { // something that cannot be sent shows at once; nothing shows for a copy that is left out
   const p = phone(); p.copy([TEXT, "org.nspasteboard.ConcealedType"], { string: "pw" }); assert.equal(p.windows.length, 0); p.w.posts["com.ngd.dittolink.send"](); assert.equal(play(p)[0].plate.color, "red"); }
 { // the clock of 2nd, seconds and a date, on a phone with Display Zoom while music plays (iPhone 16, 320 points wide)
-  const zoomed = light => { const p = phone({ prefs: { light } }); p.screen = [0, 0, 320, 693]; p.inset = 48; p.label = [0, 0, 39, 28]; p.clock = [p.time("16:47:57\n01/01", [26, 7, 39, 28])]; p.islands = p.island([[82.5, 9, 154, 30], 15]); return p; };
+  const zoomed = light => { const p = phone({ prefs: { light } }); p.screen = [0, 0, 320, 693]; p.inset = 48; p.clock = [p.time("16:47:57\n01/01", [26, 7, 39, 28])]; p.islands = p.island([[82.5, 9, 154, 30], 15]); return p; };
   let p = zoomed("Behind the clock"), all = sendShown(p).filter(Boolean); assert.equal(all.length, 2); assert(p.logged("island from 83")); assert(!p.logged("not found"));
-  assert.equal(all[0].text.words, "styled 16:47:57\n01/01"); assert.equal(all[1].text, null);       // a mark takes the clock's place
   for (const s of all) { const [x, , w, h] = s.plate.frame; assert(x >= 0 && x + w <= 80 && x <= 26 && x + w >= 65 && h >= 28, String(s.plate.frame)); }
-  assert.deepEqual(all[0].text.frame, [26, 7, 39, 28]); const [, done] = all, mark = done.symbol.frame; assert.equal(mark[0] + 8, done.plate.frame[0] + done.plate.frame[2] / 2);
+  const [, done] = all, mark = done.symbol.frame; assert.equal(mark[0] + 8, done.plate.frame[0] + done.plate.frame[2] / 2);
   for (const s of sendShown(zoomed("Dot")).filter(Boolean)) assert(s.plate.frame[0] + 8 <= 80); for (const s of sendShown(zoomed("Symbol")).filter(Boolean)) assert(s.symbol.frame[0] + 16 <= 80);
   p = zoomed("Dynamic Island"); assert.equal(sendShown(p)[1].rings.length, 1);
-  p = zoomed("Behind the clock"); p.clock = [p.time("16:47:57", [26, 7, 39, 28]), p.time("1.25 MB/s", [26, 7, 39, 28])]; p.clock[0].known.isHidden = () => true; assert.equal(sendShown(p)[1].text.words, "16:47:57"); }
+  p = zoomed("Behind the clock"); p.clock = [p.time("16:47:57", [26, 7, 39, 28]), p.time("1.25 MB/s", [26, 7, 39, 28])]; p.clock[0].known.isHidden = () => true; sendShown(p); assert(!p.logged("not found")); }
 { // the phone is unlocked: iOS puts the same things back after an empty pasteboard. Nothing red, nothing sent twice
   const p = phone({ prefs: { files: true, images: true } }), reds = () => play(p).filter(s => s && s.plate && s.plate.color === "red").length, step = (types, values) => { p.put(types, values); p.w.repeats.forEach(f => f()); return reds(); };
   const png = obj("data", { length: () => 10 }); step([TEXT], { string: "a" }); assert.equal(step([], {}), 0); assert.equal(step([TEXT], { string: "a" }), 0); assert.equal(p.sent.length, 1);
@@ -142,7 +140,7 @@ const sendShown = (p, text = "x") => { p.put([TEXT], { string: text }); p.w.repe
   step([], {}); step(["public.png"], { itemProviders: named("x"), "dataForPasteboardType:": png }); assert.equal(p.sent.length, 3); step([], {}); step([TEXT], { string: "b" }); assert.equal(p.sent.length, 4);
   p.put([], {}); p.w.posts["com.ngd.dittolink.send"](); assert(reds() > 0); }      // asked for by hand: it says so
 { // dot and symbol beside the clock
-  let p = phone({ prefs: { light: "Dot" } }), s = sendShown(p)[1]; assert.deepEqual(s, { plate: { frame: [97, 30, 8, 8], color: "blue" }, text: null, symbol: null, rings: [] });
+  let p = phone({ prefs: { light: "Dot" } }), s = sendShown(p)[1]; assert.deepEqual(s, { plate: { frame: [97, 30, 8, 8], color: "blue" }, symbol: null, rings: [] });
   p = phone({ prefs: { light: "Symbol" } }); s = sendShown(p).filter(Boolean).map(x => [x.symbol.image, x.symbol.tint, x.plate]); assert.deepEqual(s, [["arrow.up", "blue", null], ["checkmark", "blue", null]]); }
 { // around the island as it is: wide with music, a circle beside it for a second activity, each window counted once
   const p = phone({ prefs: { light: "Dynamic Island" } }); p.islands = p.island([[76, 14, 250, 37], 18.5], [[76, 14, 250, 37], 18.5], [[334, 14, 37, 37], 18.5], [[0, 0, 402, 874], 0]);
@@ -153,9 +151,9 @@ const sendShown = (p, text = "x") => { p.put([TEXT], { string: text }); p.w.repe
   const p = phone({ prefs: { light: "Dynamic Island" } }); p.islands = p.island([[138, 14, 126, 37], 18.5]); p.put([TEXT], { string: "x" }); p.w.repeats.forEach(f => f());
   for (let i = 0; i < 400 && !(shown(p) && shown(p).rings.length); i++) p.w.timers.shift()(); p.islands = p.island([[76, 14, 250, 37], 18.5]); p.w.timers.shift()(); p.w.timers.shift()(); assert.equal(shown(p).rings[0].frame[2], 258); play(p); }
 { // no island, or the phone is turned: the clock's place instead. Full screen video hides the clock: the time is written anyway
-  let p = phone({ prefs: { light: "Dynamic Island" } }); p.inset = 47; let s = sendShown(p)[1]; assert.equal(s.rings.length, 0); assert.equal(s.text.words, "14:52");
+  let p = phone({ prefs: { light: "Dynamic Island" } }); p.inset = 47; let s = sendShown(p)[1]; assert.equal(s.rings.length, 0); assert.equal(s.symbol.image, "arrow.up");
   p = phone({ prefs: { light: "Dynamic Island" } }); p.screen = [0, 0, 874, 402]; s = sendShown(p)[1]; assert.equal(s.rings.length, 0); assert(s.plate);
-  p = phone(); p.clock = []; assert.match(sendShown(p)[1].text.words, /^\d\d:\d\d$/); }
+  p = phone(); p.clock = []; assert(sendShown(p)[1].plate); assert(p.logged("not found")); }
 { // off, or broken: things are sent all the same
   let p = phone({ prefs: { light: "Off" } }); sendShown(p); assert.equal(p.windows.length, 0); assert.equal(p.sent.length, 1);
   p = phone(); p.clock = [obj("strange")]; sendShown(p); assert.equal(p.sent.length, 1); assert(p.logged("indicator:")); assert.equal(shown(p), null); }
@@ -171,7 +169,7 @@ function copyAway(p, { touch = true, text = "x" } = {}) {
 }
 { // at home as before, and only after the PC has answered
   const p = phone({ prefs: AWAY }); assert(!copyAway(p).asked); assert.deepEqual(hosts(p), [HOME]); assert.equal(p.pings.length, 1); assert.deepEqual(p.runs, []);
-  p.pc = false; const r = copyAway(p); assert(!r.asked); assert.deepEqual(r.pictures, ["exclamationmark.triangle.fill"]); assert.equal(p.sent.length, 1); assert.deepEqual(p.runs, []); }
+  p.pc = false; const r = copyAway(p); assert(!r.asked); assert.deepEqual(r.pictures, ["arrow.up", "exclamationmark.triangle.fill"]); assert.equal(p.sent.length, 1); assert.deepEqual(p.runs, []); }
 { // no name in the settings: home is where the PC answers
   const p = phone({ prefs: { away: "100.64.0.1" } }); assert(!copyAway(p).asked); p.wifi = "Cafe"; assert(copyAway(p).asked); assert.deepEqual(hosts(p), [HOME, FAR]); }
 { // elsewhere: an arrow, a touch, Tailscale on, sent, Tailscale off
@@ -190,6 +188,9 @@ function copyAway(p, { touch = true, text = "x" } = {}) {
   p.cuts = []; const r = copyAway(p); assert(r.pictures.includes("exclamationmark.triangle.fill")); assert(p.logged("make a shortcut named Tailscale On")); assert.equal(p.sent.length, 1); }
 { // the home Wi-Fi typed by hand, several names
   const p = phone({ prefs: { ...AWAY, home: "4G,  ca sa" } }); assert(!copyAway(p).asked); p.wifi = "Autre"; assert(copyAway(p, { touch: false }).asked); assert.deepEqual(hosts(p), [HOME]); }
+{ // VPN On Demand keeps Tailscale off: red soon, and it is not asked to disconnect
+  const p = phone({ prefs: AWAY }); p.wifi = "Cafe"; Object.defineProperty(p, "vpn", { get: () => false, set: () => {} }); const now = Date.now; let t = now(), from = t; Date.now = () => t += 200; const r = copyAway(p); Date.now = now;
+  assert.deepEqual(r.pictures, ["arrow.up", "exclamationmark.triangle.fill"]); assert(p.logged("VPN On Demand")); assert.deepEqual(p.runs, ["ConnectIntent"]); }
 { // the PC is off: red, and Tailscale goes off again
   const p = phone({ prefs: AWAY }); p.wifi = "Cafe"; p.pc = false; const now = Date.now; let t = now(); Date.now = () => t += 200; const r = copyAway(p); Date.now = now;
   assert.deepEqual(r.pictures, ["arrow.up", "exclamationmark.triangle.fill"]); assert.deepEqual(p.runs, ["ConnectIntent", "DisconnectIntent"]); assert.deepEqual(p.sent, []); }

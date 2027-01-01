@@ -76,22 +76,22 @@ function build() {
   window.setBackgroundColor_(color("clearColor")); window.setUserInteractionEnabled_(false); window.setRootViewController_(page);
   root.setBackgroundColor_(color("clearColor")); root.setUserInteractionEnabled_(false);
   whenGone(window, "setHidden:", 1);
-  const plate = add(make("UIView")), text = add(make("UILabel")), symbol = add(make("UIImageView"));
+  const plate = add(make("UIView")), symbol = add(make("UIImageView"));
   symbol.setContentMode_(1);
   // A button's background takes its outline as a UIColor. A layer wants a CGColor, which a script must not pass.
   // The window above lets every touch through. This one is only as large as the question and takes them.
   const touch = cls("UIWindow").alloc().initWithWindowScene_(scene), under = cls("UIViewController").alloc().init();
   touch.setWindowLevel_(1000000001); touch.setRootViewController_(under); touch.setBackgroundColor_(color("clearColor")); touch.setHidden_(true); whenGone(touch, "setHidden:", 1);
   under.view().setBackgroundColor_(cls("UIColor").call("colorWithWhite:alpha:", 1, 0.01));      // what is quite clear gets no touch
-  return { window, root, touch, under, plate, text, symbol, rings: [0, 1].map(() => add(cls("UIButton").buttonWithType_(0))), at: {} };
+  return { window, root, touch, under, plate, symbol, rings: [0, 1].map(() => add(cls("UIButton").buttonWithType_(0))), at: {} };
 }
 function move(name, view, frame, radius) {      // only what has changed is sent
   const key = frame ? frame.map(round).join() + "/" + round(radius || 0) : "";
   if (ui.at[name] === key) return false;
   ui.at[name] = key; view.setHidden_(!frame); if (frame) view.setFrame_(frame.map(round)); return true;
 }
-function fade(alpha, seconds) {
-  const V = cls("UIView"); V.call("beginAnimations:context:", null, null); V.setAnimationDuration_(seconds); ui.root.setAlpha_(alpha); V.commitAnimations();
+function fade(alpha, seconds, view = ui.root) {
+  const V = cls("UIView"); V.call("beginAnimations:context:", null, null); V.setAnimationDuration_(seconds); view.setAlpha_(alpha); V.commitAnimations();
 }
 const onScreen = view => view.call("convertRect:toView:", view.bounds(), null).map(Number);
 const seenIn = view => !!view.window() && !view.isHidden() && Number(view.alpha()) > 0.05;
@@ -103,12 +103,11 @@ function findClock(width) {
   for (const view of views(CLOCK)) {
     const text = String(view.text() || ""); if (!TIME.test(text.split("\n")[0])) continue;
     const r = onScreen(view); if (!(r[2] > 10 && r[1] >= 0 && r[1] < 90 && r[0] >= 0 && r[0] + r[2] / 2 < width / 2)) continue;
-    const seen = seenIn(view); if (seen || !found) found = { frame: r, text, font: view.font(), styled: text.includes("\n") ? view.attributedText() : null };
+    const seen = seenIn(view); if (seen || !found) found = { frame: r, seen: true };
     if (seen) break;
   }
   if (found) return found;
-  const now = new Date(), two = n => String(n).padStart(2, "0");      // hidden, for example by a full screen video
-  return { frame: [width * 0.165 - 21, hasIsland() ? 21 * zoom(width) : 12, 42, 20], text: two(now.getHours()) + ":" + two(now.getMinutes()), font: null };
+  return { frame: [width * 0.165 - 21, hasIsland() ? 21 * zoom(width) : 12, 42, 20], seen: false };      // hidden, for example by a full screen video
 }
 // With Display Zoom everything is smaller, in points, than the phone's own size.
 const zoom = width => width < 375 ? width / 393 : 1;
@@ -140,36 +139,30 @@ function takeTouches() {
 function place() {
   const [, , width, height] = ui.root.bounds().map(Number), turned = width > height; let how = state === "ask" ? STYLES[0] : style();
   if (how === "Dynamic Island" && (turned || !hasIsland())) how = "Behind the clock";
-  if (!clock || steps % 5 === 0) clock = turned ? { frame: [width / 2 - 21, 6, 42, 20], text: "", font: null } : findClock(width);
+  if (!clock || steps % 5 === 0) clock = turned ? { frame: [width / 2 - 21, 6, 42, 20], seen: false } : findClock(width);
   if (clock.edge === undefined) clock.edge = !turned && hasIsland() ? Math.min(...islands(width).map(p => p.frame[0]).filter(left => left > clock.frame[0] + clock.frame[2] - 2), Infinity) - 3 : Infinity;      // nothing goes past it
   const [x, y, w, h] = clock.frame, middle = y + h / 2, tint = color(state === "failed" ? "systemRedColor" : "systemBlueColor");
-  const picture = state === "done" ? "checkmark" : state === "failed" ? "exclamationmark.triangle.fill" : state === "ask" ? "arrow.up" : how === "Symbol" ? "arrow.up" : null;
+  const picture = state === "done" ? "checkmark" : state === "failed" ? "exclamationmark.triangle.fill" : how === "Behind the clock" || how === "Symbol" ? "arrow.up" : null;
   const parts = how === "Dynamic Island" ? islands(width) : [];
 
-  const look = [how, state, clock.text].join();
+  const look = [how, state].join();
   if (ui.look !== look) {
     ui.look = look; ui.at = {}; ui.plate.setBackgroundColor_(tint); ui.symbol.setTintColor_(how === "Symbol" ? tint : color("whiteColor"));
     if (picture) ui.symbol.setImage_(cls("UIImage").systemImageNamed_(picture));
-    ui.text.setFont_(clock.font || cls("UIFont").call("systemFontOfSize:weight:", 17, 0.3)); ui.text.setNumberOfLines_(2); ui.text.setTextAlignment_(1);
-    if (clock.styled) ui.text.setAttributedText_(clock.styled); else ui.text.setText_(clock.text);
-    ui.text.setTextColor_(color("whiteColor"));
-    ui.text.setFrame_([0, 0, 300, 80]); ui.text.sizeToFit();      // it never gets wider than it was
   }
-  // While something is sent the clock is written on the pill. A mark takes the clock's place, so the pill is no larger with it.
-  const pill = how === "Behind the clock", size = ui.text.bounds().map(Number), wide = clock.text ? size[2] : 16, start = x + w / 2 - wide / 2;
-  const pad = start + wide + 9 > clock.edge ? 6 : 9, tall = Math.max(24, clock.text ? size[3] + 4 : 0), left = Math.min(start, clock.edge - pad - wide);
-  const plate = pill ? [left - pad, middle - tall / 2, wide + 2 * pad, tall] : how === "Dot" ? [Math.min(x + w + 5, clock.edge - 8), middle - 4, 8, 8] : null;
+  // The pill covers the clock. A copy of the clock on it never looked quite like the real one.
+  const pill = how === "Behind the clock", pad = x + w + 9 > clock.edge ? 6 : 9, tall = Math.max(24, h + 4), left = Math.min(x, clock.edge - pad - w);
+  const plate = pill ? [left - pad, middle - tall / 2, w + 2 * pad, tall] : how === "Dot" ? [Math.min(x + w + 5, clock.edge - 8), middle - 4, 8, 8] : null;
   if (move("plate", ui.plate, plate, plate && plate[3] / 2) && plate) ui.plate.layer().setCornerRadius_(plate[3] / 2);
-  move("text", ui.text, pill && clock.text && !picture ? [left, middle - size[3] / 2, wide, size[3]] : null);
-  move("symbol", ui.symbol, pill && picture ? [left + wide / 2 - 8, middle - 8, 16, 16] : how === "Symbol" ? [Math.min(x + w + 4, clock.edge - 16), middle - 8, 16, 16] : null);
+  move("symbol", ui.symbol, pill ? [left + w / 2 - 8, middle - 8, 16, 16] : how === "Symbol" ? [Math.min(x + w + 4, clock.edge - 16), middle - 8, 16, 16] : null);
   ui.rings.forEach((ring, i) => { const p = parts[i], f = p && p.frame; if (move("ring" + i, ring, f ? [f[0] - 4, f[1] - 4, f[2] + 8, f[3] + 8] : null, p && p.radius) && p) outline(ring, p.radius + 4); });
   if (state === "ask") {
     const from = turned ? x - 20 : 0, area = [from, 0, Math.min(x + w + 20, clock.edge) - from, Math.max(44, y + h + 14)].map(round), key = area.join();
     if (ui.touched !== key) { ui.touched = key; ui.touch.setFrame_(area); ui.button.setFrame_([0, 0, area[2], area[3]]); ui.touch.setHidden_(false); }
   }
-  if (told !== how) { told = how; log("indicator:", how + ", clock", clock.frame.map(Math.round).join(" ") + (clock.font ? "" : " (not found)"), "island", parts.map(p => p.frame.map(Math.round).join(" ")).join(" + ") || (clock.edge < width ? "from " + Math.round(clock.edge + 3) : "-")); }
+  if (told !== how) { told = how; log("indicator:", how + ", clock", clock.frame.map(Math.round).join(" ") + (clock.seen ? "" : " (not found)"), "island", parts.map(p => p.frame.map(Math.round).join(" ")).join(" + ") || (clock.edge < width ? "from " + Math.round(clock.edge + 3) : "-")); }
 }
-function enter(next) { if (next === "ask") takeTouches(); else dismiss(); state = next; steps = 0; fade(1, 0.08); place(); }
+function enter(next) { if (next === "ask") takeTouches(); else dismiss(); state = next; steps = 0; fade(1, 0.08); fade(1, 0.08, ui.symbol); place(); }
 let question = null;                           // what a touch starts
 function dismiss() { question = null; if (ui) ui.touch.setHidden_(true); }
 function leave() { dismiss(); state = null; fade(0, 0.12); after(0.15, () => { if (!state) ui.window.setHidden_(true); }); }
@@ -184,7 +177,7 @@ function tick() {
     } else if (state === "sending" && result !== null && steps >= SHORTEST) { const ok = result; result = null; enter(ok ? "done" : "failed"); }
     else if (state !== "sending" && steps >= (state === "done" ? DONE : FAILED)) {
       if (active > 0) enter("sending"); else leave();
-    } else { if (state === "sending" && steps % 3 === 0) fade(steps % 6 ? 0.45 : 1, 0.28); place(); }
+    } else { if (state === "sending" && steps % 3 === 0) fade(steps % 6 ? 0.35 : 1, 0.28, told === STYLES[0] ? ui.symbol : ui.root); place(); }
   });
   keepTicking();
 }
@@ -240,7 +233,7 @@ function upload(path, headers, data, seconds, what, byHand) {
 // ---- away from home ----
 // There the PC is reached over Tailscale, which is connected for this and put back afterwards. The home Wi-Fi is known by
 // its name from the settings, and nothing is sent before the PC has answered there, without the token.
-const TAILSCALE = "io.tailscale.ipn.ios", CONNECTING = 20, LINGER = 3, MANUAL = ["Tailscale On", "Tailscale Off"];
+const TAILSCALE = "io.tailscale.ipn.ios", CONNECTING = 20, REFUSED = 8, LINGER = 3, MANUAL = ["Tailscale On", "Tailscale Off"];
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
 const make = (name, sel, ...a) => cls(name).call("alloc").call(sel, ...a);
 const attempt = (what, run) => { try { return run(); } catch (e) { log(what + ":", String(e && e.message || e)); return null; } };
@@ -313,7 +306,7 @@ function overTailscale(far, end, go) {
   riders++;
   const done = (ok, ...words) => {
     end(ok, ...words); riders--;
-    after(LINGER, () => { if (!riders && ours) { ours = false; turnTailscale(false); } });
+    after(LINGER, () => { if (!riders && ours) { ours = false; if (vpnIsOn() !== false) turnTailscale(false); } });
   };
   const began = Date.now(), connect = () => {
     if (!turnTailscale(true)) return done(false, "not sent: Tailscale is off");
@@ -321,6 +314,7 @@ function overTailscale(far, end, go) {
     const wait = () => answers(far, 2, ok => {
       const s = (Date.now() - began) / 1000;
       if (ok) { log("the PC answers over Tailscale after", s.toFixed(1), "s"); return go(done); }
+      if (s > REFUSED && vpnIsOn() === false) return done(false, "not sent: Tailscale did not connect. In its app, VPN On Demand has to be off");
       if (s > CONNECTING) return done(false, "not sent: the PC does not answer over Tailscale. VPN:", vpnIsOn() === null ? "unknown" : vpnIsOn() ? "on" : "off");
       after(0.3, wait);
     });
