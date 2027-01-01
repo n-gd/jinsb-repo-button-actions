@@ -1,0 +1,15 @@
+{
+  "id": "com.ngd.pcbattery",
+  "name": "PC Battery",
+  "version": "1.0",
+  "author": "n-gd",
+  "section": "Tweaks",
+  "description": "Shows the battery of your Windows PC in the Batteries widget.",
+  "prefs": [
+    { "key": "url", "title": "Address given by the PC", "kind": "text", "default": "" },
+    { "key": "name", "title": "Name", "kind": "text", "default": "PC" },
+    { "key": "icon", "title": "Icon", "kind": "choice", "default": "Keyboard", "options": ["Keyboard", "Mouse", "Game controller", "Speaker"] },
+    { "key": "keep", "title": "Keep the last level when the PC is off", "kind": "switch", "default": false },
+    { "kind": "note", "title": "The PC writes its level to a Gist on GitHub, so it works anywhere, also without your Wi-Fi. Run server/battery from this tweak's repository on the PC once: it gives you the address. The level can be about 5 minutes late. When the PC is off or asleep it leaves the widget within an hour. iOS has no icon of a computer there." }
+  ]
+}

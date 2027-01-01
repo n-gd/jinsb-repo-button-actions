@@ -4,3 +4,5 @@ __pycache__/
 token.txt
 ditto.log*
 stats.json
+config.json
+battery.log

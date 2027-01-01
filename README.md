@@ -15,6 +15,7 @@ Des tweaks pour [jinsb](https://github.com/34306/jinsb), sur iOS 27. Dans jinsb,
 | **Boutons** | Choisis ce que font les boutons Action, latéral, volume et Commande de l'appareil photo |
 | **DittoLink** | Envoie ce que tu copies vers [Ditto](https://github.com/sabrogden/Ditto) sur ton PC Windows ([guide](server/ditto/README.md)) |
 | **No Favorite Button** | Enlève l'étoile du lecteur, sur l'écran verrouillé et dans le centre de contrôle |
+| **PC Battery** | Ajoute la batterie de ton PC Windows au widget Batteries ([guide](server/battery/README.md)) |
 | **Vibration Tile** | Un bouton du centre de contrôle pour couper ou remettre les vibrations |
 
 **Boutons** reconnaît un, deux ou trois appuis, l'appui maintenu et les boutons pressés ensemble. Un bouton sans action reste géré par iOS, et l'appel d'urgence ne change pas.
@@ -37,6 +38,7 @@ Tweaks for [jinsb](https://github.com/34306/jinsb) on iOS 27. In jinsb, open Sou
 | **Boutons** | Choose what the Action, side and volume buttons and Camera Control do |
 | **DittoLink** | Sends what you copy to [Ditto](https://github.com/sabrogden/Ditto) on your Windows PC ([guide, in French](server/ditto/README.md)) |
 | **No Favorite Button** | Removes the star from the player on the Lock Screen and in Control Center |
+| **PC Battery** | Adds the battery of your Windows PC to the Batteries widget ([guide, in French](server/battery/README.md)) |
 | **Vibration Tile** | A Control Center button that turns vibrations on and off |
 
 **Boutons** tells one, two and three presses, a hold and buttons pressed together apart. A button without an action stays with iOS, and Emergency SOS is unchanged.
