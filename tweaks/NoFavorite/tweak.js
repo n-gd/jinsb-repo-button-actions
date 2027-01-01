@@ -4,8 +4,8 @@
 // and the button is hidden whenever the player or the button draws itself. Other apps can have another button there, so
 // those keep it unless its name fits. The log tells which buttons the player on the Lock Screen has.
 // On iOS 27 the player of the Lock Screen is drawn by another process, MediaRemoteUI, and SpringBoard only shows its picture
-// in a frame. There the place of the star is cut out of the picture, and a clear view over it takes the touches.
-const VERSION = "1.3";
+// in a frame. There the place of the star is erased from the picture by a view that also takes the touches.
+const VERSION = "1.4";
 const CONTROLS = "MRUTransportControls", LOCK = "MRULockscreenView", MUSIC = "com.apple.Music", STAR = /fav|like|love|\bstar\b|rating|wish/i;
 const PLAYERS = { MRUNowPlayingTransportControlsView: "Lock Screen player", "MediaControls.NowPlayingTransportControlsView": "Control Center player" };
 const BUTTONS = ["MRUTransportButton", "MediaControls.TransportButton"];
@@ -96,24 +96,22 @@ function drawerOf(host) {                     // the process that draws it, as f
   }
   return names.join(" ");
 }
+// A mask would take the star away too, but under one iOS passes no touch on to the process that draws the player. So a small
+// view lies over the star: what it covers is erased (destOut), inside this frame only (group blending), and it takes the touches.
+const ERASER = OURS + 2, OLD_GUARD = OURS + 1, same = (a, b) => !!a && !!b && String(a.call("hash")) === String(b.call("hash"));
 function cut(h, view, size) {
-  const [w, t] = size, key = size.join();
-  if (!h.mask) {
-    const part = () => { const v = cls("UIView").alloc().initWithFrame_([0, 0, 1, 1]); v.setBackgroundColor_(cls("UIColor").blackColor()); return v; };
-    h.mask = cls("UIView").alloc().initWithFrame_([0, 0, w, t]); h.parts = [part(), part()]; for (const p of h.parts) h.mask.addSubview_(p);
-    h.guard = cls("UIView").alloc().initWithFrame_([0, 0, 1, 1]); h.guard.setBackgroundColor_(cls("UIColor").call("colorWithRed:green:blue:alpha:", 1, 1, 1, 0.01));
-    h.guard.call("setTag:", OURS + 1);
-    whenGone(h.guard, "removeFromSuperview", 0); whenGone(view, "setMaskView:", 0);
-    const above = view.call("superview"), old = above && above.call("viewWithTag:", OURS + 1); if (old) old.call("removeFromSuperview");      // of the version before
+  if (!h.eraser) {
+    const above = view.call("superview"), old = above && above.call("viewWithTag:", OLD_GUARD), last = view.call("viewWithTag:", ERASER);
+    if (old) { old.call("removeFromSuperview"); view.setMaskView_(null); log("the mask of version 1.3 is gone"); }
+    if (last) last.call("removeFromSuperview");
+    h.eraser = cls("UIView").alloc().initWithFrame_([0, 0, 1, 1]); h.eraser.setBackgroundColor_(cls("UIColor").blackColor()); h.eraser.call("setTag:", ERASER);
+    h.eraser.layer().setCompositingFilter_("destOut");
   }
-  if (h.key !== key) { h.key = key; h.mask.setFrame_([0, 0, w, t]); h.parts[0].setFrame_([0, 0, w, t - STAR_TALL]); h.parts[1].setFrame_([STAR_WIDE, t - STAR_TALL, w - STAR_WIDE, STAR_TALL]); }
-  if (!h.cut) { h.cut = true; view.setMaskView_(h.mask); }
-  const above = view.call("superview"); if (!above) return;
-  const [x, y] = view.call("frame").map(Number), place = [x, y + t - STAR_TALL, STAR_WIDE, STAR_TALL].join();
-  if (h.place !== place) { h.place = place; h.guard.setFrame_(place.split(",").map(Number)); }
-  const now = h.guard.call("superview"); if (!now || String(now.call("hash")) !== String(above.call("hash"))) above.call("addSubview:", h.guard);
+  if (!h.cut) { h.cut = true; h.group = !!ask(view.layer(), "allowsGroupBlending"); if (!h.group) view.layer().setAllowsGroupBlending_(true); }
+  const place = [0, size[1] - STAR_TALL, STAR_WIDE, STAR_TALL], key = place.join(); if (h.place !== key) { h.place = key; h.eraser.setFrame_(place); }
+  if (!same((view.call("subviews") || []).at(-1), h.eraser)) view.call("addSubview:", h.eraser);      // on top
 }
-function mend(h, view) { if (h.cut) { h.cut = false; view.setMaskView_(null); h.guard.call("removeFromSuperview"); h.place = null; } }
+function mend(h, view) { if (h.cut) { h.cut = false; h.eraser.call("removeFromSuperview"); if (!h.group) view.layer().setAllowsGroupBlending_(false); } }
 function checkHost(host) {
   if (!host.call("isViewLoaded")) return;
   const view = host.call("view"), window = view.call("window"), id = String(host.call("hash"));

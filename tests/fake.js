@@ -35,7 +35,7 @@ function view(kind = "UIView", known = {}, state = {}) {
   const anchor = name => obj("anchor", { "constraintEqualToConstant:": c => obj("constraint", {}, { name, c }), "constraintEqualToAnchor:": () => obj("constraint", {}, { name }) });
   Object.assign(v.known, {
     init: () => v, "initWithFrame:": f => { v.state.frame = f; return v; }, bounds: () => [0, 0, v.state.frame[2], v.state.frame[3]],
-    "addSubview:": s => { v.state.subviews = [...v.state.subviews, s]; s.state.superview = v; },
+    "addSubview:": s => { v.state.subviews = [...v.state.subviews.filter(x => x !== s), s]; s.state.superview = v; },
     removeFromSuperview: () => { const p = v.state.superview; if (p) p.state.subviews = p.state.subviews.filter(s => s !== v); v.state.superview = null; },
     "viewWithTag:": t => v.state.tag === t ? v : v.state.subviews.map(s => s.call("viewWithTag:", t)).find(Boolean) || null,
     widthAnchor: () => anchor("w"), heightAnchor: () => anchor("h"), centerXAnchor: () => anchor("x"), centerYAnchor: () => anchor("y"),
