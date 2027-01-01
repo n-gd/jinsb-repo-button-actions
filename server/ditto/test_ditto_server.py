@@ -13,6 +13,7 @@ import unittest
 import zipfile
 from contextlib import closing
 from pathlib import Path
+from urllib.parse import quote
 
 import win32clipboard
 import win32con
@@ -165,6 +166,11 @@ class ServerTest(unittest.TestCase):
         self.post(type=" Text ", content="ligne 1\nligne 2 👋")
         self.assertEqual(read_clipboard(win32clipboard.CF_UNICODETEXT), "ligne 1\r\nligne 2 👋")
 
+    def test_receive_digits_only(self):
+        for number in ("0612345678", "+33612345678", "12", "１２"):
+            self.post(type="text", content=number)
+            self.assertEqual(read_clipboard(win32clipboard.CF_UNICODETEXT), number)
+
     def test_text_coming_back_from_the_phone_is_ignored(self):
         self.add(CF_UNICODETEXT="du PC\r\n!".encode("utf-16-le"))
         self.get("/ditto/latest")
@@ -188,6 +194,36 @@ class ServerTest(unittest.TestCase):
             self.post(type="file", content=b64(b"x"), filename=name)
         self.assertEqual(len(list(server.SAVE_DIR.iterdir())), 6)
         self.assertFalse((self.dir / "evil.txt").exists())
+
+    def send_file(self, data, name=None, status=200, **headers):
+        if name is not None:
+            headers["X-Filename"] = quote(name)
+        response = self.client.post("/ditto/file", data=data, headers={**AUTH, **headers})
+        self.assertEqual(response.status_code, status, response.get_data(as_text=True))
+        return response.get_data(as_text=True)
+
+    def test_receive_raw_file(self):
+        big = os.urandom(server.app.config["MAX_CONTENT_LENGTH"] + 1)  # plus gros que la limite des envois JSON
+        self.send_file(big, "Été n°1.zip")
+        target = server.SAVE_DIR / "Été n°1.zip"
+        self.assertEqual(target.read_bytes(), big)
+        self.assertEqual(read_clipboard(win32clipboard.CF_HDROP), (str(target),))
+        self.assertIn("evil.txt", self.send_file(b"x", "../../evil.txt"))
+        self.assertFalse((self.dir / "evil.txt").exists())
+        self.assertIn(".pdf", self.send_file(b"x", **{"Content-Type": "application/pdf"}))
+
+    def test_receive_raw_image(self):
+        self.assertIn("Image copiée", self.send_file(png_bytes(), "photo.png"))
+        self.assertEqual(ImageGrab.grabclipboard().convert("RGB").getpixel((0, 0)), (255, 0, 0))
+        self.assertIn("Fichier copié", self.send_file(b"HEIC ?", "IMG_2.HEIC"))
+
+    def test_bad_raw_files_leave_nothing_behind(self):
+        self.send_file(b"", "vide.txt", 400)
+        original, server.MAX_UPLOAD_BYTES = server.MAX_UPLOAD_BYTES, 10
+        self.addCleanup(setattr, server, "MAX_UPLOAD_BYTES", original)
+        self.send_file(b"x" * 11, "gros.bin", 413)
+        self.assertEqual(list(server.SAVE_DIR.iterdir()), [])
+        self.assertEqual(self.client.post("/ditto/file", data=b"x").status_code, 401)
 
     def test_bad_requests(self):
         self.assertEqual(self.client.post("/ditto", data="x", headers=AUTH).status_code, 400)

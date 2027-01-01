@@ -60,17 +60,18 @@ Pour le lancer : Réglages > Bouton Action > Raccourci, ou Réglages > Accessibi
    - `type` : `text`
    - `content` : *Presse-papiers*
 
-### « Partager vers le PC » (photos et fichiers)
+### « Partager vers le PC » (photos, vidéos et fichiers, même lourds)
 
-Dans les détails du raccourci, active « Afficher dans la feuille de partage » et accepte *Images* et *Fichiers*.
+Dans les détails du raccourci, active « Afficher dans la feuille de partage » et accepte *Images*, *Médias* et *Fichiers*.
 
-1. **Encodage base64** : *Encoder* l'*Entrée du raccourci*, sauts de ligne *Aucun*
-2. **Obtenir le contenu de l'URL** : même adresse, méthode POST, corps JSON
-   - `type` : `image` (pour tout : ce qui n'est pas une image est copié comme fichier)
-   - `content` : *Encodé en base64*
-   - `filename` : *Entrée du raccourci* (détail *Nom*), un point, *Entrée du raccourci* (détail *Extension de fichier*)
+1. **Répéter avec chaque élément** de l'*Entrée du raccourci*
+2. **Encodage URL** : *Encoder* le texte `Nom.Extension`, fait de *Élément répété* (détail *Nom*), un point, *Élément répété* (détail *Extension de fichier*)
+3. **Obtenir le contenu de l'URL** : `http://NOM-DU-PC.local:2243/ditto/file`, méthode POST
+   - en-têtes : `Authorization` comme plus haut, et `X-Filename` : *Texte encodé en URL*
+   - corps de la requête : **Fichier**, *Élément répété*
 
-Les photos HEIC arrivent comme fichiers. Pour les coller comme images : `pip install pillow-heif`.
+Ensuite : sélectionne un ou plusieurs fichiers, **Partager**, « Partager vers le PC ». Tout arrive dans `C:\DittoDrops`, jusqu'à 1 Go par
+fichier, et le dernier est prêt à coller. Les photos HEIC arrivent comme fichiers. Pour les coller comme images : `pip install pillow-heif`.
 
 ## 3. Tweak jinsb
 
@@ -80,6 +81,15 @@ presse-papiers et envoie chaque nouvelle copie au serveur, ce que Raccourcis ne 
 1. Dans jinsb > Sources, ouvre ou ajoute `https://raw.githubusercontent.com/n-gd/jinsb-repo-button-actions/source`, puis installe **DittoLink**.
 2. Dans ses réglages, remplis **Address of the PC** (`http://NOM-DU-PC.local:2243`) et **Token** (ton jeton).
 3. Touche **Inject**, puis copie un texte. L'onglet Log doit afficher `text sent`.
+
+| Ce que tu copies | Envoi |
+|---|---|
+| Texte, lien, numéro de téléphone | à chaque copie |
+| Image | à chaque copie si tu actives « Send images too » |
+| Fichier, vidéo, contact | à chaque copie si tu actives « Send files too » |
+
+**Envoyer à la main** ce qui est copié, quel que soit son type : dans **Triggr Lite**, donne à un bouton l'action *Send to PC*. L'iPhone
+vibre quand c'est arrivé, et autrement en cas d'échec. Limite : 50 Mo et un seul élément. Pour plus, utilise « Partager vers le PC ».
 
 Pour couper ou remettre l'envoi sans ouvrir jinsb : dans Raccourcis, l'action **Change Tweak Setting** (jinsb 2.5 ou plus)
 avec le réglage « Send each copy ». Et **Triggr Lite** peut lancer « Depuis le PC » avec un bouton : action *Run Shortcut*.
@@ -91,7 +101,7 @@ avec le réglage « Send each copy ». Et **Triggr Lite** peut lancer « Depuis 
 - iOS demande « Autoriser le collage » à chaque copie. Le réglage « Allow the paste without asking », activé au départ, répond à ta place, pour DittoLink seulement.
   Si ClipLog est activé aussi, il a son propre réglage : « When iOS asks to allow the paste ».
 - Tout ce que tu copies part vers le PC, sauf ce qu'un gestionnaire de mots de passe marque comme confidentiel. Tous ne le font pas.
-- Les images sont désactivées au départ. Après un respring, il faut refaire Inject.
+- Après un respring, il faut refaire Inject.
 
 ## Tests
 

@@ -2,6 +2,7 @@
 
 Routes (toutes protégées par jeton, en-tête « Authorization: Bearer <jeton> ») :
     POST /ditto              iPhone -> PC : {"type": "text|image|file", "content": ..., "filename": ...}
+    POST /ditto/file         iPhone -> PC : le fichier brut, son nom dans l'en-tête X-Filename (encodé comme une URL)
     GET  /ditto/latest       PC -> iPhone : dernier élément copié
     GET  /ditto/history      PC -> iPhone : derniers éléments, en vCards (pour « Choisir dans la liste »)
     GET  /ditto/item/<id>    PC -> iPhone : un élément précis
@@ -15,9 +16,11 @@ import hashlib
 import hmac
 import io
 import logging
+import mimetypes
 import os
 import re
 import secrets
+import shutil
 import socket
 import sqlite3
 import struct
@@ -29,6 +32,7 @@ from contextlib import closing
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from urllib.parse import unquote
 
 import win32clipboard
 from flask import Flask, Response, jsonify, request
@@ -48,6 +52,8 @@ PORT = int(os.getenv("DITTO_PORT", "2243"))
 TOKEN_FILE = BASE_DIR / "token.txt"
 
 MAX_FILE_BYTES = 50 * 1024 * 1024
+MAX_UPLOAD_BYTES = 1024 * 1024 * 1024  # fichier brut : écrit au fil de l'eau, jamais entier en mémoire
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".heic", ".heif", ".webp", ".bmp", ".tif", ".tiff"}
 THUMBNAIL_SIZE = (128, 128)
 HISTORY_DEFAULT, HISTORY_MAX = 10, 50
 
@@ -127,7 +133,10 @@ def write_clipboard(formats):
         try:
             win32clipboard.EmptyClipboard()
             for fmt, data in formats:
-                win32clipboard.SetClipboardData(fmt, data)
+                if isinstance(data, str):  # SetClipboardData prendrait « 0612345678 » pour un handle Windows
+                    win32clipboard.SetClipboardText(data, fmt)
+                else:
+                    win32clipboard.SetClipboardData(fmt, data)
         finally:
             win32clipboard.CloseClipboard()
 
@@ -393,18 +402,40 @@ def safe_filename(name, default):
     return name[-150:] or default
 
 
-def save_drop(name, data):
-    """Enregistre dans SAVE_DIR sans jamais écraser un fichier existant."""
+def save_drop(name, stream):
+    """Enregistre un flux dans SAVE_DIR sans jamais écraser un fichier existant."""
     SAVE_DIR.mkdir(parents=True, exist_ok=True)
     wanted, n = Path(name), 1
     while True:
         target = SAVE_DIR / (name if n == 1 else f"{wanted.stem} ({n}){wanted.suffix}")
         try:
-            with open(target, "xb") as file:
-                file.write(data)
-            return target
+            file = open(target, "xb")
         except FileExistsError:
             n += 1
+            continue
+        try:
+            with file:
+                shutil.copyfileobj(stream, file, 1024 * 1024)
+            if not target.stat().st_size:
+                raise ApiError("Contenu vide")
+        except BaseException:  # envoi interrompu : pas de fichier à moitié écrit
+            target.unlink(missing_ok=True)
+            raise
+        return target
+
+
+def copy_drop(target, as_image):
+    """Met un fichier reçu dans le presse-papiers, comme image si possible."""
+    formats = None
+    if as_image and target.stat().st_size <= MAX_FILE_BYTES:
+        try:
+            with Image.open(target) as image:
+                formats = image_formats(image)
+        except (UnidentifiedImageError, Image.DecompressionBombError, OSError):
+            pass  # format illisible ici (HEIC sans pillow-heif) : copiée comme fichier
+    write_clipboard(formats or file_formats(target))
+    log.info("%s enregistré", target.name)
+    return f"{'Image copiée' if formats else 'Fichier copié'} : {target.name}"
 
 
 def decode_content(content):
@@ -440,17 +471,19 @@ def receive_clip():
 
     stamp = f"{datetime.now():%Y%m%d_%H%M%S}"
     default = f"img_{stamp}.png" if kind == "image" else f"fichier_{stamp}.dat"
-    data = decode_content(content)
-    formats = None
-    if kind == "image":
-        try:
-            formats = image_formats(Image.open(io.BytesIO(data)))
-        except (UnidentifiedImageError, OSError):
-            pass  # format illisible ici (HEIC sans pillow-heif) : copiée comme fichier
-    target = save_drop(safe_filename(filename, default), data)
-    write_clipboard(formats or file_formats(target))
-    log.info("%s enregistré", target.name)
-    return f"{'Image copiée' if formats else 'Fichier copié'} : {target.name}"
+    target = save_drop(safe_filename(filename, default), io.BytesIO(decode_content(content)))
+    return copy_drop(target, as_image=kind == "image")
+
+
+@app.post("/ditto/file")
+def receive_file():
+    request.max_content_length = MAX_UPLOAD_BYTES
+    default = f"fichier_{datetime.now():%Y%m%d_%H%M%S}"
+    name = safe_filename(unquote(request.headers.get("X-Filename", "")), default)
+    if not Path(name).suffix:
+        name += mimetypes.guess_extension(request.mimetype or "") or ".dat"
+    target = save_drop(name, request.stream)
+    return copy_drop(target, as_image=target.suffix.lower() in IMAGE_SUFFIXES)
 
 
 # ---------------------------------------------------------------- démarrage
@@ -476,7 +509,7 @@ def main():
         logging.getLogger("werkzeug").setLevel(logging.WARNING)
         app.run(host="0.0.0.0", port=PORT)
     else:
-        serve(app, host="0.0.0.0", port=PORT, threads=4, max_request_body_size=app.config["MAX_CONTENT_LENGTH"])
+        serve(app, host="0.0.0.0", port=PORT, threads=4, max_request_body_size=MAX_UPLOAD_BYTES)
 
 
 if __name__ == "__main__":
