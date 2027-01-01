@@ -17,12 +17,12 @@
   {
    "id": "com.ngd.dittolink",
    "name": "DittoLink",
-   "version": "1.5",
+   "version": "1.5.1",
    "author": "n-gd",
    "description": "Sends what you copy to Ditto on your Windows PC.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.dittolink-1.5.json",
-   "sha256": "c0221c93ee47d66154a550cfdd04001dd3b83e79b3751b1a05ca540324dd433d",
+   "file": "packages/com.ngd.dittolink-1.5.1.json",
+   "sha256": "afc129cfcbb74603b4fb71b8bb062efd4973e16d5556c4c5418034604cf55f25",
    "icon": "icons/com.ngd.dittolink.png"
   },
   {
