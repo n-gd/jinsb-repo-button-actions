@@ -1,0 +1,12 @@
+{
+  "id": "com.ngd.vibrationprobe",
+  "name": "Vibration Tile",
+  "version": "1.0",
+  "author": "n-gd",
+  "section": "Control Center",
+  "description": "A Control Center button for Accessibility, Touch, Vibration.",
+  "prefs": [
+    { "key": "tile", "title": "Button to use", "kind": "choice", "default": "Dark Mode", "options": ["Dark Mode", "Rotation Lock", "Silent Mode", "None"] },
+    { "kind": "note", "title": "Add this button to Control Center: it becomes Vibration, and is lit while vibrations are on. Dark Mode is the best choice, as holding the brightness slider still has it. Off also silences the vibration of emergency alerts. None gives the button back." }
+  ]
+}

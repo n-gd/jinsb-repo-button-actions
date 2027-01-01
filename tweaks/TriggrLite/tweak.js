@@ -190,6 +190,27 @@ function keepAwake(on) {
   kept.awake = send(sb().idleTimerGlobalCoordinator(), "acquireIdleTimerDisableAssertionForReason:", "Triggr Lite");
   if (kept.awake) whenGone(kept.awake, "invalidate", 0);
 }
+// Settings, Accessibility, Touch, Vibration. iOS sets it with a C function, which stores the value and posts Darwin
+// notifications: the first makes every process forget the value it has read, the others make them read it again.
+function darwinPosters() {
+  const posters = [];
+  for (const [framework, name, create, selector] of [["Contacts", "CNChangeNotifierDarwinWrapper", c => c.new(), "postNotification:"], ["ClassKit", "CLSDarwinNotificationCenter", c => c.defaultCenter(), "postNotificationName:"]]) {
+    if (!cls(name)) send(cls("NSBundle").call("bundleWithPath:", "/System/Library/Frameworks/" + framework + ".framework"), "load");
+    const c = cls(name), poster = c && create(c);
+    if (has(poster, selector)) posters.push(n => poster.call(selector, n));
+  }
+  return posters;
+}
+function toggleVibration() {
+  const key = "VibrationDisabled", store = kept.accessibility = kept.accessibility || make("NSUserDefaults", "initWithSuiteName:", "com.apple.Accessibility");
+  const off = !Number(store.call("objectForKey:", key) || 0), posters = kept.posters = kept.posters || darwinPosters();
+  const post = n => posters.forEach(p => p(n));
+  store.call("setObject:forKey:", off, key); store.call("synchronize");
+  post("com.apple.accessibility.cache.VibrationDisabled");
+  after(0.15, () => { post("com.apple.accessibility.vibration.disabled"); post("VibrationDisabledPreferenceDidChange"); });
+  log("Vibration:", off ? "off" : "on");
+  if (!off) after(0.5, () => make("UIImpactFeedbackGenerator", "initWithStyle:", 1).call("impactOccurred"));       // to feel that it is back
+}
 function toggleDoNotDisturb() {
   const c = cls("DNDModeAssertionService"), details = cls("DNDModeAssertionDetails");
   if (!c || !details) return;
@@ -277,6 +298,7 @@ const ACTIONS = {
     const muted = !!Number(ringer.call("valueForKey:", "_ringerMuted"));
     send(ringer, "setRingerMuted:withFeedback:reason:clientType:", !muted, true, "Triggr Lite", 1);
   },
+  "Toggle Vibration": toggleVibration,
   "Toggle Do Not Disturb": toggleDoNotDisturb,
   "Answer Call": () => { const c = calls(), call = send(c, "incomingCall"); if (call) send(c, "answerCall:", call); },
   "End or Decline Call": () => {
@@ -327,7 +349,7 @@ const ACTIONS = {
 };
 
 // ---- hooks ----
-const VERSION = "1.0.6.8";
+const VERSION = "1.0.6.9";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 

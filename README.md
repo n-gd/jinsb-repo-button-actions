@@ -32,7 +32,7 @@ Actions:
 
 - Home Screen, App Switcher, Control Center, Notification Center, Spotlight, Siri, Reachability
 - Apple Pay, Camera Control, Camera, Screenshot, Lock, Power Off Slider, Flashlight, Silent Mode, Rotation Lock
-- Wi-Fi, Bluetooth, Airplane Mode, Do Not Disturb, Low Power Mode, Dark Mode, Keep Screen Awake
+- Wi-Fi, Bluetooth, Airplane Mode, Do Not Disturb, Vibration, Low Power Mode, Dark Mode, Keep Screen Awake
 - Volume, brightness, media controls, skip 15 seconds, shuffle, repeat, AirPlay, answer or end a call
 - AirPods noise control: Noise Cancellation, Transparency, Adaptive, Off, toggle, next mode
 - Take a photo or record a video at once in the Camera app, with the 0.5x camera if iOS offers it
@@ -54,6 +54,10 @@ Previous Track goes to the previous song, also when the current one has played f
 There is no Cellular Data or Auto-Brightness toggle, because jinsb scripts can't call C functions.
 
 I tested it on an iPhone 17e with iOS 27.0.1. I haven't tested the Camera Control, AirPods, Run Shortcut, Take Photo and Record Video actions, rules, combos, or the triggers for Camera Control, three Action button presses, a volume button twice and both volume buttons yet.
+
+## Vibration Tile
+
+A Control Center button for the Vibration setting under Accessibility, Touch. Scripts can't add a button of their own, so it takes over one that iOS has: Dark Mode, Rotation Lock or Silent Mode. Changing the setting works on an iPhone with iOS 27, the button itself is not tested yet. This tweak is by n-gd.
 
 ## PullOver Pro
 
