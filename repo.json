@@ -106,23 +106,23 @@
   {
    "id": "com.johndie.triggrlite",
    "name": "Triggr Lite",
-   "version": "1.0.6.8",
+   "version": "1.0.6.9",
    "author": "Jond_ie",
    "description": "Assign actions to the Action, lock and volume buttons and Camera Control.",
    "section": "System",
-   "file": "packages/com.johndie.triggrlite-1.0.6.8.json",
-   "sha256": "7624dbdcfaba5e7d558f2120019732b611205512e58e8a0e0c238c56d39684c2",
+   "file": "packages/com.johndie.triggrlite-1.0.6.9.json",
+   "sha256": "d17ce946f49ae58c0f928243d26c962e9b0ca5988d088142ad13ab116f0039a3",
    "icon": "icons/com.johndie.triggrlite.png"
   },
   {
    "id": "com.ngd.vibrationprobe",
-   "name": "Vibration Switch (test)",
-   "version": "0.3",
+   "name": "Vibration Tile",
+   "version": "1.0",
    "author": "n-gd",
-   "description": "Turns Settings, Accessibility, Touch, Vibration off and on, and logs what a Control Center button needs.",
-   "section": "Tests",
-   "file": "packages/com.ngd.vibrationprobe-0.3.json",
-   "sha256": "6a18db3e8c2dbeb23388bedfe3951b342f93b0385d14d7414eb861541c911d91"
+   "description": "A Control Center button for Accessibility, Touch, Vibration.",
+   "section": "Control Center",
+   "file": "packages/com.ngd.vibrationprobe-1.0.json",
+   "sha256": "8677afeccd6a54716483d8a48ee750e245541ee6b2ae81904c92f8ae44b9c87e"
   },
   {
    "id": "com.johndie.dotbadges",
