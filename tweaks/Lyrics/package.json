@@ -1,7 +1,7 @@
 {
   "id": "com.ngd.lyricsprobe",
   "name": "Lyrics",
-  "version": "1.0",
+  "version": "1.1",
   "author": "n-gd",
   "section": "Tweaks",
   "description": "The synced lyrics of the Apple Music song playing, on a page of their own in a widget stack.",
@@ -11,6 +11,7 @@
     { "key": "front", "title": "Turn the stack to the lyrics", "kind": "choice", "default": "When they arrive", "options": ["When they arrive", "At each song", "Never"] },
     { "key": "pause", "title": "When paused, stay for", "kind": "choice", "default": "30 s", "options": ["10 s", "30 s", "1 min", "5 min", "Always"] },
     { "key": "tap", "title": "Tap on the lyrics", "kind": "choice", "default": "Open Music", "options": ["Open Music", "Jump to the line", "Play / Pause", "Nothing"] },
+    { "key": "name", "title": "Name under the widget (empty: Lyrics)", "kind": "text", "default": "" },
     { "kind": "section", "title": "Look" },
     { "key": "back", "title": "Background", "kind": "choice", "default": "Cover colour", "options": ["Cover colour", "Blurred cover", "Black"] },
     { "key": "text", "title": "Text size", "kind": "slider", "default": 20, "min": 12, "max": 32, "step": 1 },
