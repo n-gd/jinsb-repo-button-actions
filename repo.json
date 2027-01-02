@@ -28,12 +28,12 @@
   {
    "id": "com.ngd.intruderphoto",
    "name": "Intruder Photo",
-   "version": "2.1",
+   "version": "2.2",
    "author": "n-gd",
    "description": "Takes a photo of whoever unlocks your iPhone or tries to.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.intruderphoto-2.1.json",
-   "sha256": "67799b0e7e12902104219adefa60e25249827c771d2297debb895b029d26d571",
+   "file": "packages/com.ngd.intruderphoto-2.2.json",
+   "sha256": "817c075a20f8b210583681cc9d09f55ea75c96fd2b31de7350418b8f4a0e6095",
    "icon": "icons/com.ngd.intruderphoto.png"
   },
   {
