@@ -39,12 +39,12 @@
   {
    "id": "com.ngd.lyricsprobe",
    "name": "Lyrics",
-   "version": "1.0",
+   "version": "1.1",
    "author": "n-gd",
    "description": "The synced lyrics of the Apple Music song playing, on a page of their own in a widget stack.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.lyricsprobe-1.0.json",
-   "sha256": "b9812e599c162fb83077b643750a49911653a705ffbd471254632b26dd40c66b",
+   "file": "packages/com.ngd.lyricsprobe-1.1.json",
+   "sha256": "b98109b1d2e632fd980fdd39b8976805579ca5e755d87d80133a01f86e9df46c",
    "icon": "icons/com.ngd.lyricsprobe.png"
   },
   {
