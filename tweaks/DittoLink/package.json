@@ -1,7 +1,7 @@
 {
   "id": "com.ngd.dittolink",
   "name": "DittoLink",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "author": "n-gd",
   "section": "Tweaks",
   "description": "Sends what you copy to Ditto on your Windows PC, and lists what you copied there.",

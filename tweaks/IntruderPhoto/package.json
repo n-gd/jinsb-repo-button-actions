@@ -1,12 +1,32 @@
 {
   "id": "com.ngd.intruderphoto",
   "name": "Intruder Photo",
-  "version": "1.0",
+  "version": "2.0",
   "author": "n-gd",
   "section": "Tweaks",
-  "description": "Takes a photo of whoever enters your passcode.",
+  "description": "Takes a photo of whoever unlocks your iPhone or tries to.",
   "prefs": [
-    { "key": "when", "title": "Take a photo at", "kind": "choice", "default": "Every code", "options": ["Every code", "Wrong codes"] },
-    { "kind": "note", "title": "The front camera takes the photo just after the code, on the keypad or with Pattern Lock. A pattern with the wrong number of points counts as a wrong code. The photo goes to Photos and nowhere else. iOS shows its green dot while the camera is on." }
+    { "kind": "section", "title": "When" },
+    { "key": "wrong", "title": "Wrong code", "kind": "switch", "default": true },
+    { "key": "right", "title": "Right code", "kind": "switch", "default": true },
+    { "key": "noface", "title": "Face ID refused", "kind": "switch", "default": false },
+    { "key": "face", "title": "Face ID accepted", "kind": "switch", "default": false },
+    { "key": "after", "title": "Wrong codes before the first photo", "kind": "choice", "default": "1", "options": ["1", "2", "3", "5"] },
+    { "key": "hours", "title": "Only between these hours, like 22-7", "kind": "text", "default": "" },
+    { "key": "pause", "title": "Pause after a photo", "kind": "choice", "default": "None", "options": ["None", "1 minute", "5 minutes", "1 hour"] },
+    { "kind": "section", "title": "Where" },
+    { "key": "where", "title": "Take photos", "kind": "choice", "default": "Everywhere", "options": ["Everywhere", "Away from home", "At home"] },
+    { "key": "home", "title": "Home Wi-Fi (several with commas)", "kind": "text", "default": "" },
+    { "key": "spot", "title": "Home position: here, or 48.8584, 2.2945", "kind": "text", "default": "" },
+    { "kind": "section", "title": "Photo" },
+    { "key": "camera", "title": "Camera", "kind": "choice", "default": "Front", "options": ["Front", "Back", "Both"] },
+    { "key": "count", "title": "Photos in a row", "kind": "choice", "default": "1", "options": ["1", "2", "3", "5"] },
+    { "key": "caption", "title": "Write what happened in the caption", "kind": "switch", "default": true },
+    { "key": "position", "title": "Add the place to the photo", "kind": "switch", "default": false },
+    { "kind": "section", "title": "Then" },
+    { "key": "tell", "title": "Tell me about wrong codes when I unlock", "kind": "switch", "default": true },
+    { "key": "say", "title": "Say this after a wrong code", "kind": "text", "default": "" },
+    { "key": "pc", "title": "Also send it to the PC with DittoLink", "kind": "switch", "default": false },
+    { "kind": "note", "title": "Photos go to Photos. Search there for Intruder Photo to find them by their caption. A pattern with the wrong number of points counts as a wrong code. Write here as the home position while you are at home, and this place is remembered on the phone. Within 200 m of it you are at home. Away from home, photos for the PC wait until you are back. Face ID refused can also happen to you, for example in the dark, and the camera can disturb the next try of Face ID. iOS shows its green dot while the camera is on." }
   ]
 }

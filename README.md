@@ -14,7 +14,7 @@ Des tweaks pour [jinsb](https://github.com/34306/jinsb), sur iOS 27. Dans jinsb,
 |---|---|
 | **Boutons** | Choisis ce que font les boutons Action, latéral, volume et Commande de l'appareil photo |
 | **DittoLink** | Envoie ce que tu copies vers [Ditto](https://github.com/sabrogden/Ditto) sur ton PC Windows, et montre ce que tu y as copié ([guide](server/ditto/README.md)) |
-| **Intruder Photo** | Prend en photo la personne qui fait ton code |
+| **Intruder Photo** | Prend en photo la personne qui déverrouille l'iPhone ou essaie |
 | **No Favorite Button** | Enlève l'étoile du lecteur, sur l'écran verrouillé et dans le centre de contrôle |
 | **Pattern Lock** | Un schéma à dessiner à la place du code de l'iPhone |
 | **PC Battery** | Ajoute la batterie de ton PC Windows au widget Batteries ([guide](server/battery/README.md)) |
@@ -34,7 +34,7 @@ Des tweaks pour [jinsb](https://github.com/34306/jinsb), sur iOS 27. Dans jinsb,
 
 **Pattern Lock** ne change pas ton code : les points sont les touches 1 à 9, sans leurs chiffres, et rien n'est enregistré. Un point seulement traversé, comme le 5 entre deux coins, est retiré s'il est en trop. Pour le même chiffre deux fois de suite, sors du point et reviens. Il faut un code de 4 ou 6 chiffres. **123** remet le clavier, et le premier déverrouillage après un redémarrage se fait au clavier. Le schéma n'apparaît pas sur les captures d'écran, et tu peux cacher ses points.
 
-**Intruder Photo** se sert de la caméra avant, juste après le code. La photo va dans Photos et nulle part ailleurs. Le point vert d'iOS s'allume pendant la prise.
+**Intruder Photo** prend la photo juste après un code faux, un bon code ou Face ID, selon tes réglages. Il peut tenir compte de l'heure et du lieu, et envoyer aussi la photo au PC avec DittoLink. Sinon, elle reste dans Photos. Le point vert d'iOS s'allume pendant la prise.
 
 **Quiet Screenshots** laisse passer l'alerte dans Snapchat, Instagram, WhatsApp et les autres messageries, où elle est là pour la personne en face.
 
@@ -46,7 +46,7 @@ Tweaks for [jinsb](https://github.com/34306/jinsb) on iOS 27. In jinsb, open Sou
 |---|---|
 | **Boutons** | Choose what the Action, side and volume buttons and Camera Control do |
 | **DittoLink** | Sends what you copy to [Ditto](https://github.com/sabrogden/Ditto) on your Windows PC, and lists what you copied there ([guide, in French](server/ditto/README.md)) |
-| **Intruder Photo** | Takes a photo of whoever enters your passcode |
+| **Intruder Photo** | Takes a photo of whoever unlocks the iPhone or tries to |
 | **No Favorite Button** | Removes the star from the player on the Lock Screen and in Control Center |
 | **Pattern Lock** | A pattern to draw in place of the iPhone's passcode |
 | **PC Battery** | Adds the battery of your Windows PC to the Batteries widget ([guide, in French](server/battery/README.md)) |
@@ -66,7 +66,7 @@ Tweaks for [jinsb](https://github.com/34306/jinsb) on iOS 27. In jinsb, open Sou
 
 **Pattern Lock** leaves your passcode as it is: the points are the keys 1 to 9 without their digits, and nothing is stored. A point that is only crossed, like the 5 between two corners, is left out if it is one too many. For the same digit twice in a row, leave the point and come back. It needs a passcode of 4 or 6 digits. **123** brings the keypad back, and the first unlock after a restart is on the keypad. The pattern is left out of screenshots, and its points can be hidden.
 
-**Intruder Photo** uses the front camera just after the passcode. The photo goes to Photos and nowhere else. iOS shows its green dot meanwhile.
+**Intruder Photo** takes the photo just after a wrong code, a right one or Face ID, as you choose. It can go by the time and the place, and also send the photo to the PC with DittoLink. Otherwise it stays in Photos. iOS shows its green dot meanwhile.
 
 **Quiet Screenshots** lets the notice through in Snapchat, Instagram, WhatsApp and other messengers, where it is there for the other person.
 

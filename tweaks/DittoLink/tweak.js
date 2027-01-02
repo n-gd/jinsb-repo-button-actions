@@ -500,6 +500,20 @@ function deliver(job, base, end) {
   }, () => end(false, "not sent"));
 }
 
+// Other tweaks can lay files into this folder. They go to the PC at home, without the indicator, and stay there until then.
+const OUTBOX = "com.ngd.dittolink.outbox";
+let emptying = false;
+function emptyOutbox() {
+  if (emptying) return; const files = cls("NSFileManager") && cls("NSFileManager").defaultManager(); if (!files) return; const folder = String(files.temporaryDirectory().path()).replace(/\/$/, "") + "/" + OUTBOX;
+  const names = () => (files.call("contentsOfDirectoryAtPath:error:", folder, 0) || []).map(String).filter(n => !n.startsWith(".")).sort(), base = String(pref("url") || "").trim().replace(/\/+$/, ""); if (!names().length) return;
+  emptying = true; const over = () => { emptying = false; };
+  atHome(base, home => { if (!home) return over(); const next = () => attempt("outbox", () => {
+    const name = names()[0], path = folder + "/" + name; if (!name) return over(); const data = cls("NSData").dataWithContentsOfFile_(path), drop = () => files.call("removeItemAtPath:error:", path, 0);
+    if (!data || Number(data.length()) > MAX_DATA) { drop(); return next(); }
+    deliver({ path: "/ditto/file", headers: { "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent(name) }, data, seconds: 120, what: "file from another tweak" }, base, (ok, ...words) => { log(...words); if (!ok) return over(); drop(); next(); });
+    return true; }) === null && over(); next(); });
+}
+
 function sendText(text, byHand) {
   if (typeof text !== "string" || !text.length || text.length > MAX_TEXT) return byHand ? refuse(true, "no text that can be sent") : log("no text that can be sent");
   if (cameBack(text, byHand)) return;
@@ -687,10 +701,10 @@ onPrefs(() => {
   if (auto && !wasAuto) skipCurrent();
   wasAuto = auto;
 });
-onSwitch(on => { if (on) { skipCurrent(); if (isKept()) giveBack(); } else { if (list) { const s = list; s.done = null; closeSheet(s); s.window.setHidden_(true); } readers.clear(); dropVpn(); closeIsle(); state = null; active = 0; jobs = []; if (ui) { dismiss(); ui.window.setHidden_(true); } } });
+onSwitch(on => { if (on) { skipCurrent(); if (isKept()) giveBack(); } else { if (list) { const s = list; s.done = null; closeSheet(s); s.window.setHidden_(true); } readers.clear(); dropVpn(); closeIsle(); state = null; active = 0; jobs = []; emptying = false; if (ui) { dismiss(); ui.window.setHidden_(true); } } });
 every(0.5, look);
 // jinsb has onPost only where the script lives in SpringBoard without it.
-if (typeof onPost === "function") { onPost(SEND_NOW, sendNow); onPost(SHOW_LIST, showList); } else log("Send to PC does not work here: turn on Stay without jinsb");
+if (typeof onPost === "function") { onPost(SEND_NOW, sendNow); onPost(SHOW_LIST, showList); onPost(OUTBOX, () => attempt("outbox", emptyOutbox)); every(600, () => attempt("outbox", emptyOutbox)); } else log("Send to PC does not work here: turn on Stay without jinsb");
 if (isKept()) after(2, giveBackAtStart);      // SpringBoard ended before it was done
 if (attempt("kept", () => kept().stringForKey_("island"))) { isleBad = true; log("SpringBoard ended just after the activity in the Dynamic Island: only the line is drawn. Choose the indicator again to try once more"); }
 log("ready");
