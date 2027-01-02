@@ -48,6 +48,17 @@
    "icon": "icons/com.ngd.dittolink.png"
   },
   {
+   "id": "com.ngd.hideicons",
+   "name": "Hide Icons",
+   "version": "1.0",
+   "author": "n-gd",
+   "description": "Takes icons off the Home Screen that iOS does not let you remove, like the web bookmarks of a company or a school.",
+   "section": "Tweaks",
+   "file": "packages/com.ngd.hideicons-1.0.json",
+   "sha256": "d2a5312742138d06b651f598dacb2adde64efb11640c6c75756261f7f3d7b9e9",
+   "icon": "icons/com.ngd.hideicons.png"
+  },
+  {
    "id": "com.ngd.intruderphoto",
    "name": "Intruder Photo",
    "version": "2.2",
@@ -138,12 +149,12 @@
   {
    "id": "com.ngd.vibrationtile",
    "name": "Vibration and Location",
-   "version": "2.0",
+   "version": "2.1",
    "author": "n-gd",
    "description": "Control Center buttons that turn vibrations and Location Services on and off. You choose where each one is.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.vibrationtile-2.0.json",
-   "sha256": "01573d40d8415577440f79d403315e3e82553d6989dd15aaeddc833f1f65264f",
+   "file": "packages/com.ngd.vibrationtile-2.1.json",
+   "sha256": "32d4b42c41d7ad2243fa2b0bf398d39d3c8204b6d2fd4d60b8daa96903d98186",
    "icon": "icons/com.ngd.vibrationtile.png"
   }
  ]
