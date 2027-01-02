@@ -14,7 +14,7 @@ function world(prefs, state = {}) {
     const call = (sel, ...a) => {
       if (sel === "respondsToSelector:") return true;
       const n = (sel.match(/:/g) || []).length; assert.strictEqual(a.length, n, sel + " argument count");
-      const get = { incomingCallExists: values.ringing, level: values.level, isUserLocked: values.locked, isPresented: values.presented, isButtonDown: values.lockDown, screenIsOn: !values.dark, hasConsumersForLockButtonDoublePressUp: !!values.pay, brightness: 0.5, count: 0, wiFiEnabled: true, enabled: true, isInAirplaneMode: false, getPowerMode: 0, userInterfaceStyle: 2, incomingCall: values.ringing ? obj('call') : null, bundleIdentifier: 'p.p', recentAppLayouts: [obj('layout')], allItems: ['a.a', 'b.b', 'p.p', 'q.q'].map(id => ({ call: s => s === 'respondsToSelector:' ? true : id })), _loadFlashlightLevel: 3 };
+      const get = { isMainSwitcherVisible: false, incomingCallExists: values.ringing, level: values.level, isUserLocked: values.locked, isPresented: values.presented, isButtonDown: values.lockDown, screenIsOn: !values.dark, hasConsumersForLockButtonDoublePressUp: !!values.pay, brightness: 0.5, count: 0, wiFiEnabled: true, enabled: true, isInAirplaneMode: false, getPowerMode: 0, userInterfaceStyle: 2, incomingCall: values.ringing ? obj('call') : null, bundleIdentifier: 'p.p', recentAppLayouts: [obj('layout')], allItems: ['a.a', 'b.b', 'p.p', 'q.q'].map(id => ({ call: s => s === 'respondsToSelector:' ? true : id })), _loadFlashlightLevel: 3 };
       if (sel === "captureHardwareButton") return w.capture || null;
       if (sel === "changeTrack:eventSource:") { sent.push([sel, ...a]); if (a[0] < 0) return false; if (w.player) w.player.skip(1, t); return true; }     // iOS 27 refuses to go back
       if (sel === "_sendMediaCommand:options:") { sent.push([sel, ...a]); return w.player ? w.player.command(a[0], a[1], t) : true; }
@@ -54,6 +54,7 @@ function world(prefs, state = {}) {
     hook: (c, s, f) => { hooks[c + " " + s] = f; return true; }, onSwitch: () => {}, onPrefs: f => { w.changed = f; }, views: () => [], whenGone: () => {}, every: () => {}, post: n => { sent.push(["post", n]); },
     after: (s, f) => timers.push({ at: t + s, f }), Date: class { static now() { return t * 1000; } getHours() { return values.hour ?? 12; } },
   };
+  for (const k of ["cls", "views", "callback", "newClass"]) if (state[k]) env[k] = state[k];
   const ivars = { _inhibitActions: 0, _buttonActiveAssertion: null, _systemActionPreviewingAssertion: null, _systemActionPerformedInteractionAssertion: null }, dead = [];
   const assertion = name => ({ call: s => s === "respondsToSelector:" ? true : (dead.push(name), null) });
   const act = { call: (s, a, b) => { if (s === "valueForKey:") { assert(a in ivars, a); return ivars[a]; } assert.equal(s, "setValue:forKey:"); assert(b in ivars, b); ivars[b] = a; } };
@@ -242,7 +243,7 @@ test("PC Clipboard tells DittoLink", () => { const w = world({ actionPress: "PC 
 test("Send to PC tells DittoLink", () => { const w = world({ actionPress: "Send to PC" }); assert(MENU.includes("Send to PC")); w.act(); w.wait(1); assert.deepEqual(w.sent.filter(s => s[0] === "post"), [["post", "com.ngd.dittolink.send"]]); });
 test("Skip 15 s, Shuffle, Repeat", () => { for (const [a, n] of [["Forward 15 s", 17], ["Back 15 s", 18], ["Shuffle", 6], ["Repeat", 7]]) { const w = world({ actionPress: a }); w.act(); w.wait(1); assert.equal(w.sent[0][1], n); if (n > 7) assert.deepEqual(w.sent[0][2], { kMRMediaRemoteOptionSkipInterval: 15 }); } });
 test("the menu: no action lost, headings between, and a heading does nothing", () => { assert(MENU.includes("— Music —")); assert.equal(new Set(MENU).size, MENU.length); const w = world({ volumeUp: "— Music —" }); assert.equal(w.press("up"), 2); });
-test("the settings: a section before every group, help next to it, short names", () => { const heads = pkg.prefs.filter(p => p.title.startsWith("━━")); assert.equal(heads.length, 9); assert(pkg.prefs[0].title.includes("Two buttons\n")); assert(pkg.prefs.filter(p => p.kind === "note").length <= 1); const keys = pkg.prefs.filter(p => p.key).map(p => p.key); assert.equal(new Set(keys).size, keys.length); });
+test("the settings: a section before every group, help next to it, short names", () => { const heads = pkg.prefs.filter(p => p.title.startsWith("━━")); assert.equal(heads.length, 10); assert(pkg.prefs[0].title.includes("App switcher\n")); assert(pkg.prefs.filter(p => p.kind === "note").length <= 1); const keys = pkg.prefs.filter(p => p.key).map(p => p.key); assert.equal(new Set(keys).size, keys.length); });
 test("lock button unassigned: iOS at once", () => { const w = world({}); assert.equal(w.lock(2), 2); w.wait(1); assert.deepEqual(w.sent, []); });
 test("lock twice runs once", () => { const w = world({ lockDouble: "Screenshot" }); assert.equal(w.lock(2), 0); w.wait(1); assert.deepEqual(w.names(), [SHOT]); });
 test("lock twice set: one press still locks", () => { const w = world({ lockDouble: "Screenshot" }); assert.equal(w.lock(1), 0); w.wait(1); assert.deepEqual(w.names(), ["ios performSinglePressAction"]); });
@@ -295,5 +296,59 @@ test("Action + volume set: each alone as before, the other volume button too", (
 test("Action + volume: Camera and a ringing call keep the volume buttons", () => { const w = world({ actionVolumeUp: "Screenshot" }); w.front("com.apple.camera"); assert.equal(withVolume(w, "action", "up"), 2); assert.equal(withVolume(w, "volume", "up"), 2); assert.deepEqual(w.sent, []); clean(w); });
 test("all three pairs set: each runs its own", () => { const w = world({ actionVolumeUp: "Screenshot", actionVolumeDown: "Lock", lockAction: "Home Screen" }); withVolume(w, "action", "up"); withVolume(w, "volume", "down"); together("lock")(w); assert.deepEqual(w.names(), [SHOT, LOCK, HOME]); clean(w); });
 test("a volume button held without an action keeps moving the volume, and stops", () => { const w = world({ volumeBoth: "Screenshot" }); w.press("up", 1); const steps = w.sent.length; assert(steps > 3 && steps < 10, steps); assert(w.names().every(x => x === STEP)); w.wait(2); assert.equal(w.sent.length, steps); });
+
+// ---- buttons in the app switcher ----
+const BEGIN = "SBSwitcherController layoutStateTransitionCoordinator:transitionDidBeginWithTransitionContext:", END = BEGIN.replace("Begin", "End");
+function switcher(prefs, { apps = ["a.a", "b.b", "q.q"], middle = 1, size = [320, 693], noGlass, noKill } = {}) {
+  const sent = [], made = []; let open = false, hand;
+  const thing = (kind, known = {}) => {
+    const v = { kind, subs: [], set: {} }; made.push(v);
+    const call = (sel, ...a) => {
+      assert.equal(a.length, (sel.match(/:/g) || []).length, sel);
+      if (sel === "respondsToSelector:") return !(noGlass && a[0] === "glassButtonConfiguration") && !(noKill && a[0].startsWith("killContainer"));
+      if (sel in known) return known[sel](...a);
+      if (sel === "addSubview:") { v.subs.push(a[0]); a[0].raw.above = v; return null; }
+      if (sel === "removeFromSuperview") { if (v.above) v.above.subs = v.above.subs.filter(x => x.raw !== v); v.above = null; return null; }
+      if (sel === "superview") return v.above || null; if (sel === "viewWithTag:") return v.subs.find(x => x.raw.set.tag === a[0]) || null;
+      if (sel === "tag") return v.set.tag; if (sel === "alloc") return o; if (sel.startsWith("initWith")) { v.set.init = a[0]; if (sel === "initWithFrame:") v.set.frame = a[0]; return o; }
+      if (sel === "addTarget:action:forControlEvents:") { assert.equal(a[2], 64); v.press = () => a[0].press(o); return null; }
+      const m = /^set(\w)(\w*):$/.exec(sel); if (m) { v.set[m[1].toLowerCase() + m[2]] = a[0]; return null; }
+      return null;
+    };
+    const o = new Proxy({}, { get: (_, k) => k === "raw" ? v : k === "press" ? known.press : k === "call" ? call : typeof k === "string" && k !== "then" ? (...a) => call(k.replace(/_/g, ":"), ...a) : undefined });
+    return o;
+  };
+  const above = thing("screen", { bounds: () => [0, 0, ...size] }), item = id => thing("item", { bundleIdentifier: () => id });
+  const cards = apps.map((id, i) => thing("card", { bounds: () => [0, 0, 320, 693], "convertRect:toView:": () => [50 + (i - middle) * 150, 100, 220, 480], appLayout: () => thing("layout", { allItems: () => [item(id)] }) }));
+  const content = thing("content", { view: () => above, "killContainer:forReason:": (c, r) => { sent.push(["kill", apps[cards.indexOf(c)], r]); } });
+  const control = thing("control", { isMainSwitcherVisible: () => open, contentViewController: () => content });
+  const scene = thing("scene", { switcherController: () => control }), known = {
+    UIScreen: { mainScreen: () => thing("s", { bounds: () => [0, 0, ...size], scale: () => 3 }) }, UIView: { "animateWithDuration:animations:": (s, f) => { f(); } },
+    UIApplication: { sharedApplication: () => thing("sb", { activeDisplayWindowScene: () => scene, "launchApplicationWithIdentifier:suspended:": id => { sent.push(["open", id]); }, "_simulateHomeButtonPressWithCompletion:": () => { sent.push(["home"]); w.leave(1); }, takeScreenshot: () => { sent.push(["shot"]); } }) },
+    SBMainSwitcherControllerCoordinator: { sharedInstance: () => thing("c", { recentAppLayouts: () => apps.map(id => thing("l", { allItems: () => [item(id)] })), "_deleteAppLayoutsMatchingBundleIdentifier:": id => { sent.push(["close", id]); } }) },
+    SBMediaController: { sharedInstance: () => thing("m", { nowPlayingApplication: () => item("q.q") }) }, FBSystemService: { sharedInstance: () => thing("f", { "terminateApplication:forReason:andReport:withDescription:completion:": id => { sent.push(["end", id]); } }) },
+    UIImage: { "systemImageNamed:": n => n === "nope" ? null : thing("symbol", { "imageWithConfiguration:": () => n }), "_applicationIconImageForBundleIdentifier:format:scale:": id => "icon " + id },
+    UIButtonConfiguration: { glassButtonConfiguration: () => "glass", grayButtonConfiguration: () => "gray" }, UIButton: { "buttonWithConfiguration:primaryAction:": c => { const b = thing("button", { tag: () => b.raw.set.tag }); b.raw.look = c; return b; } },
+  };
+  known.UIButtonConfiguration.glassButtonConfiguration = () => thing("glass"); known.UIButtonConfiguration.grayButtonConfiguration = () => thing("gray");
+  const w = world(prefs, { cls: n => thing(n, known[n]), views: n => n === "SBFluidSwitcherItemContainer" ? cards : [], callback: f => f,
+    newClass: (n, up, m) => ({ alloc: () => ({ init: () => hand = { press: b => m["pressed:"][1](null, null, b) } }) }) });
+  const context = mode => ({ toLayoutState: () => ({ unlockedEnvironmentMode: () => mode }) });
+  w.enter = () => { w.hooks[BEGIN](control, () => {}, null, context(2)); open = true; w.hooks[END](control, () => {}, null, context(2)); };
+  w.leave = mode => { w.hooks[BEGIN](control, () => {}, null, context(mode)); open = mode === 2; w.hooks[END](control, () => {}, null, context(mode)); };
+  Object.assign(w, { did: sent, bars: () => above.raw.subs, buttons: () => above.raw.subs.length ? above.raw.subs[0].raw.subs.map(b => b.raw) : [], tap(i) { w.buttons()[i].press(); w.wait(2); } });
+  return w;
+}
+const places = w => { const [x, , wide] = w.bars()[0].raw.set.frame; return w.buttons().map(b => b.set.frame[0] + x + b.set.frame[2] / 2); };
+test("app switcher: nothing set, nothing added", () => { const w = switcher({}); w.enter(); assert.equal(w.bars().length, 0); w.leave(1); });
+test("app switcher: one to four buttons, centred, apart and on screen, gone when it closes", () => { const all = {}; for (let n = 1; n <= 4; n++) for (const switcherSize of [44, 56, 72]) { all["switcher" + n] = "Screenshot"; const w = switcher({ ...all, switcherSize }); w.enter(); const at = places(w); assert.equal(at.length, n); assert(Math.abs(at.reduce((a, b) => a + b) / n - 160) < 0.01); assert(at[0] - switcherSize / 2 >= 8, n + " " + switcherSize + " " + at); at.slice(1).forEach((x, i) => assert(x - at[i] >= switcherSize + 3.9, at)); const [, y, , h] = w.bars()[0].raw.set.frame; assert(y > 577 && y + h < 693, y); assert.equal(w.bars()[0].raw.set.alpha, 1); w.leave(1); assert.equal(w.bars().length, 0); } });
+test("app switcher: opened again, moved and resized in the settings: one bar only", () => { const w = switcher({ switcher2: "Screenshot", switcher4: "Lock" }); w.enter(); w.leave(2); assert.equal(w.bars().length, 1); assert.equal(w.buttons().length, 2); w.prefs({ switcherHeight: 20 }); const y = w.bars()[0].raw.set.frame[1]; w.leave(1); w.enter(); assert.equal(w.bars().length, 1); assert(Math.abs(y - w.bars()[0].raw.set.frame[1] - 20) < 0.01); w.tap(0); assert.deepEqual(w.did, [["shot"]]); });
+test("app switcher: not while the phone is on its side", () => { const w = switcher({ switcher1: "Lock" }, { size: [693, 320] }); w.enter(); assert.equal(w.bars().length, 0); });
+test("app switcher: symbol, own symbol, emoji, app icon; gray without glass", () => { const w = switcher({ switcher1: "Lock", switcher2: "Lock", switcher2Icon: "star.fill", switcher3: "Siri", switcher3Icon: "🎧", switcher4: "Open App 1", app: "x.y" }); w.enter(); const f = w.buttons().map(b => b.subs[0].raw.set); assert.deepEqual([f[0].init, f[1].init, f[2].text, f[3].init], ["lock.fill", "star.fill", "🎧", "icon x.y"]); assert(f.every(x => x.userInteractionEnabled === false)); assert.equal(w.buttons()[0].look.raw.kind, "glass"); const g = switcher({ switcher1: "Lock" }, { noGlass: true }); g.enter(); assert.equal(g.buttons()[0].look.raw.kind, "gray"); });
+test("app switcher: Quit App swipes the card in the middle away", () => { for (const middle of [0, 1, 2]) { const w = switcher({ switcher1: "Quit App" }, { middle }); w.enter(); w.tap(0); assert.deepEqual(w.did, [["kill", ["a.a", "b.b", "q.q"][middle], 1]]); } const w = switcher({ switcher1: "Quit App" }, { noKill: true }); w.enter(); w.tap(0); assert.deepEqual(w.did, [["close", "b.b"]]); });
+test("app switcher: closing others keeps the card in the middle and the music", () => { const w = switcher({ switcher1: "Close Other Apps" }); w.front("a.a"); w.enter(); w.tap(0); assert.deepEqual(w.did, [["close", "a.a"]]); });
+test("app switcher: closing all goes home first", () => { let w = switcher({ switcher1: "Close All Apps", switcher2: "Close All but Music" }); w.enter(); w.tap(0); assert.deepEqual(w.did, [["home"], ["close", "a.a"], ["close", "b.b"], ["close", "q.q"]]); assert.equal(w.bars().length, 0); w.did.length = 0; w.enter(); w.tap(1); assert.deepEqual(w.did, [["home"], ["close", "a.a"], ["close", "b.b"]]); });
+test("app switcher: Relaunch App ends the card in the middle, then opens it", () => { const w = switcher({ switcher1: "Relaunch App" }); w.front("a.a"); w.enter(); w.tap(0); assert.deepEqual(w.did, [["end", "b.b"], ["open", "b.b"]]); });
+test("every action has a symbol", () => { const names = code.slice(code.indexOf("const SYMBOLS"), code.indexOf("const bar =")); for (const a of MENU) if (a !== "None" && !a.startsWith("—") && !a.startsWith("Open App")) assert(names.includes('"' + a + '": "'), a); });
 
 console.log(n + " passed");

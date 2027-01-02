@@ -12,7 +12,7 @@ Des tweaks pour [jinsb](https://github.com/34306/jinsb), sur iOS 27. Dans jinsb,
 
 | Tweak | Ce qu'il fait |
 |---|---|
-| **Boutons** | Choisis ce que font les boutons Action, latéral, volume et Commande de l'appareil photo |
+| **Boutons** | Choisis ce que font les boutons Action, latéral, volume et Commande de l'appareil photo, et ajoute jusqu'à 4 boutons au sélecteur d'apps |
 | **DittoLink** | Envoie ce que tu copies vers [Ditto](https://github.com/sabrogden/Ditto) sur ton PC Windows, et montre ce que tu y as copié ([guide](server/ditto/README.md)) |
 | **Intruder Photo** | Prend en photo la personne qui déverrouille l'iPhone ou essaie |
 | **Lyrics** | Les paroles synchronisées d'Apple Music, sur leur propre page dans une pile de widgets |
@@ -25,6 +25,7 @@ Des tweaks pour [jinsb](https://github.com/34306/jinsb), sur iOS 27. Dans jinsb,
 **Boutons** reconnaît un, deux ou trois appuis, l'appui maintenu et les boutons pressés ensemble. Un bouton sans action reste géré par iOS, et l'appel d'urgence ne change pas.
 
 - **Rules** : une autre action selon l'app ou la situation. La première règle qui convient l'emporte.
+- **App switcher** : jusqu'à 4 boutons sous les cartes, avec une icône au choix.
 - **Two buttons** : deux boutons pressés en même temps, comme Action + latéral.
 - **Sequences** : jusqu'à trois actions à la suite avec un seul bouton.
 - **Settings** : le délai entre les appuis et la durée de l'appui maintenu.
@@ -47,7 +48,7 @@ Tweaks for [jinsb](https://github.com/34306/jinsb) on iOS 27. In jinsb, open Sou
 
 | Tweak | What it does |
 |---|---|
-| **Boutons** | Choose what the Action, side and volume buttons and Camera Control do |
+| **Boutons** | Choose what the Action, side and volume buttons and Camera Control do, and add up to 4 buttons to the app switcher |
 | **DittoLink** | Sends what you copy to [Ditto](https://github.com/sabrogden/Ditto) on your Windows PC, and lists what you copied there ([guide, in French](server/ditto/README.md)) |
 | **Intruder Photo** | Takes a photo of whoever unlocks the iPhone or tries to |
 | **Lyrics** | The synced lyrics of Apple Music, on a page of their own in a widget stack |
@@ -60,6 +61,7 @@ Tweaks for [jinsb](https://github.com/34306/jinsb) on iOS 27. In jinsb, open Sou
 **Boutons** tells one, two and three presses, a hold and buttons pressed together apart. A button without an action stays with iOS, and Emergency SOS is unchanged.
 
 - **Rules**: another action in an app or a situation. The first rule that fits wins.
+- **App switcher**: up to 4 buttons under the cards, each with an icon of your choice.
 - **Two buttons**: two buttons pressed at the same time, such as Action + Side.
 - **Sequences**: up to three actions in a row from one button.
 - **Settings**: the time between presses and the time to hold.

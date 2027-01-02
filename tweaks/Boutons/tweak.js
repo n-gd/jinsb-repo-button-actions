@@ -265,13 +265,41 @@ function stepBrightness(step) {
   const level = Math.min(1, Math.max(0, cls("UIScreen").mainScreen().brightness() + step));
   send(kept.brightness = kept.brightness || c.new(), "setProperty:forKey:", level, "DisplayBrightness");
 }
-function closeBackgroundApps() {
-  const switcher = shared("SBMainSwitcherControllerCoordinator"), list = send(switcher, "recentAppLayouts");
+// keep: identifiers of the apps that stay. In the app switcher the card in the middle counts as the app in use.
+const coordinator = () => shared("SBMainSwitcherControllerCoordinator");
+const playingApp = () => { const app = send(media(), "nowPlayingApplication"); return app ? app.bundleIdentifier() : null; };
+function closeApps(keep) {
+  const switcher = coordinator(), list = send(switcher, "recentAppLayouts");
   const each = (a, f) => { if (Array.isArray(a)) a.forEach(f); else if (a) for (let i = 0, n = a.count(); i < n; i++) f(a.call("objectAtIndex:", i)); };
-  const playing = send(media(), "nowPlayingApplication"), keep = [frontApp, playing && playing.bundleIdentifier()], ids = new Set();
+  const ids = new Set();
   each(list, layout => each(send(layout, "allItems"), item => { const id = send(item, "bundleIdentifier"); if (id && !keep.includes(id)) ids.add(id); }));
   ids.forEach(id => send(switcher, "_deleteAppLayoutsMatchingBundleIdentifier:", id));
 }
+function closeAll(keep) {                     // from the Home Screen: iOS would otherwise be left with an app on screen that is gone
+  if (!frontApp && !switcherOpen()) return closeApps(keep);
+  ACTIONS["Home Screen"](); after(0.5, () => closeApps(keep));
+}
+const switcherController = () => onScene("switcherController");
+const switcherOpen = () => { const c = switcherController(); return has(c, "isMainSwitcherVisible") && !!c.isMainSwitcherVisible(); };
+function middleCard() {                       // { card, id } of the app switcher, or null
+  if (!switcherOpen()) return null;
+  let best = null; const middle = cls("UIScreen").mainScreen().bounds()[2] / 2;
+  for (const card of views("SBFluidSwitcherItemContainer")) {
+    const [x, , w] = card.call("convertRect:toView:", card.bounds(), null), far = Math.abs(x + w / 2 - middle);
+    if (!best || far < best.far) best = { card, far };
+  }
+  const item = best && (send(send(best.card, "appLayout"), "allItems") || [])[0]; if (!item) return null;
+  return { card: best.card, id: send(item, "bundleIdentifier") };
+}
+const appInUse = () => { const m = middleCard(); return m ? m.id : frontApp; };
+const terminate = id => send(shared("FBSystemService"), "terminateApplication:forReason:andReport:withDescription:completion:", id, 1, false, "Boutons: Quit App", null);
+function quitApp() {
+  const m = middleCard(); if (!m) return frontApp && terminate(frontApp);
+  const screen = send(switcherController(), "contentViewController");
+  if (has(screen, "killContainer:forReason:")) screen.call("killContainer:forReason:", m.card, 1);       // as if it was swiped up
+  else send(coordinator(), "_deleteAppLayoutsMatchingBundleIdentifier:", m.id);
+}
+function relaunchApp() { const id = appInUse(); if (!id) return; terminate(id); after(0.8, () => openApp(id)); }
 const kept = {};              // objects that must outlive the action that made them
 function keepAwake(on) {
   if (!on) { if (kept.awake) kept.awake.call("invalidate"); kept.awake = null; return; }
@@ -343,11 +371,11 @@ const ACTIONS = {
   "Open Link": () => openURL(String(pref("url") || "").trim()),
   "Last App": () => openApp(lastApp),
   "Music App": () => { const app = send(media(), "nowPlayingApplication"); if (app) openApp(app.bundleIdentifier()); },
-  "Quit App": () => {
-    if (frontApp) send(shared("FBSystemService"), "terminateApplication:forReason:andReport:withDescription:completion:",
-      frontApp, 1, false, "Boutons: Quit App", null);
-  },
-  "Close Other Apps": closeBackgroundApps,
+  "Quit App": quitApp,
+  "Relaunch App": relaunchApp,
+  "Close Other Apps": () => closeApps([appInUse(), playingApp()]),
+  "Close All but Music": () => closeAll([playingApp()]),
+  "Close All Apps": () => closeAll([]),
   // # Music
   "Play / Pause": () => send(shared("SBMediaController"), "togglePlayPauseForEventSource:", 0),
   "Next Track": nextTrack,
@@ -439,7 +467,7 @@ const ACTIONS = {
 };
 
 // ---- hooks ----
-const VERSION = "1.3";
+const VERSION = "1.4";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 
@@ -772,8 +800,70 @@ listen("SpringBoard", "frontDisplayDidChange:", (self, orig, display) => {
   noteFront(id, id && has(display, "displayName") ? display.displayName() : "");
 });
 
+// ---- buttons in the app switcher ----
+// They lie in the switcher's own view, over the cards, and take only the touches on themselves. iOS says when the switcher
+// has come to rest (then they appear) and when it starts to go somewhere else (then they leave).
+const SPOTS = ["switcher1", "switcher2", "switcher3", "switcher4"], BAR = 260214, MANY = 96;
+const SYMBOLS = {
+  "Do Nothing": "circle", "Sequence 1": "1.square.fill", "Sequence 2": "2.square.fill", "Sequence 3": "3.square.fill",
+  "Shortcut 1": "1.circle.fill", "Shortcut 2": "2.circle.fill", "Shortcut 3": "3.circle.fill", "Send to PC": "desktopcomputer.and.arrow.down", "PC Clipboard": "doc.on.clipboard.fill", "Open Link": "link",
+  "Last App": "arrow.uturn.backward", "Music App": "music.note", "Quit App": "xmark", "Relaunch App": "arrow.clockwise", "Close Other Apps": "rectangle.on.rectangle.slash", "Close All but Music": "music.note.list", "Close All Apps": "trash.fill",
+  "Play / Pause": "playpause.fill", "Next Track": "forward.end.fill", "Previous Track": "backward.end.fill", "Forward 15 s": "goforward.15", "Back 15 s": "gobackward.15", "Shuffle": "shuffle", "Repeat": "repeat",
+  "Volume Up": "speaker.plus.fill", "Volume Down": "speaker.minus.fill", "AirPlay": "airplayaudio", "AirPods ANC / Transparency": "airpodspro", "AirPods Next Mode": "airpodspro", "AirPods ANC": "person.fill", "AirPods Transparency": "person.wave.2.fill", "AirPods Adaptive": "wand.and.stars", "AirPods ANC Off": "ear",
+  "Flashlight": "flashlight.on.fill", "Photo 0.5x": "camera.macro", "Video 0.5x": "video.fill", "Camera": "camera.fill", "Camera Control": "button.programmable", "Screenshot": "camera.viewfinder",
+  "Silent Mode": "bell.slash.fill", "Vibration": "iphone.radiowaves.left.and.right", "Do Not Disturb": "moon.fill", "Answer Call": "phone.fill", "End Call": "phone.down.fill",
+  "Home Screen": "house.fill", "App Switcher": "square.on.square", "Control Center": "switch.2", "Notifications": "bell.fill", "Spotlight": "magnifyingglass", "Siri": "waveform", "Reachability": "chevron.down", "Apple Pay": "creditcard.fill",
+  "Lock": "lock.fill", "Rotation Lock": "lock.rotation", "Dark Mode": "circle.lefthalf.filled", "Keep Screen On": "cup.and.saucer.fill", "Brightness Up": "sun.max.fill", "Brightness Down": "sun.min.fill",
+  "Wi-Fi": "wifi", "Bluetooth": "antenna.radiowaves.left.and.right", "Airplane Mode": "airplane", "Low Power Mode": "battery.25", "Power Off": "power",
+};
+const bar = { view: null, look: "", hand: null, icons: [] };
+const quietly = (what, f) => { try { return f(); } catch (e) { log(what + ":", String(e && e.message || e)); return null; } };
+const white = () => cls("UIColor").whiteColor();
+function symbol(name, size) { const image = name && cls("UIImage").call("systemImageNamed:", name); return image ? image.call("imageWithConfiguration:", cls("UIImageSymbolConfiguration").call("configurationWithPointSize:weight:", size * 0.38, 6)) : null; }
+// What is typed in the settings comes first: the name of a symbol, or an emoji. Apps show their own icon.
+function face(name, own, size) {
+  const typed = String(own || "").trim(), chosen = typed && /^[a-z0-9.]+$/.test(typed) && symbol(typed, size);
+  if (typed && !chosen) {
+    const l = make("UILabel", "initWithFrame:", [0, 0, size, size]); l.setText_(typed); l.setTextAlignment_(1); l.setTextColor_(white()); l.setFont_(cls("UIFont").systemFontOfSize_(size * 0.44)); l.setAdjustsFontSizeToFitWidth_(true); return l;
+  }
+  const n = /^Open App (\d)$/.exec(name), id = !chosen && n && appList(n[1] - 1)[0] && findApp(appList(n[1] - 1)[0]), U = cls("UIImage"), ICON = "_applicationIconImageForBundleIdentifier:format:scale:";
+  const icon = id && has(U, ICON) ? U.call(ICON, id, 2, cls("UIScreen").mainScreen().scale()) : null;
+  const v = make("UIImageView", "initWithImage:", icon || chosen || symbol(SYMBOLS[name], size) || symbol("app.fill", size)), k = icon ? size * 0.22 : 0;
+  v.setFrame_([k, k, size - 2 * k, size - 2 * k]); v.setContentMode_(icon ? 1 : 4); v.setTintColor_(white()); return v;
+}
+function glassButton(spot, name, size) {
+  const C = cls("UIButtonConfiguration"), look = has(C, "glassButtonConfiguration") ? C.glassButtonConfiguration() : C.grayButtonConfiguration(); look.setCornerStyle_(4);
+  const b = cls("UIButton").call("buttonWithConfiguration:primaryAction:", look, null), f = face(name, pref(spot + "Icon"), size);
+  f.setUserInteractionEnabled_(false); b.addSubview_(f); b.setTag_(SPOTS.indexOf(spot) + 1); b.setAccessibilityLabel_(name); b.call("addTarget:action:forControlEvents:", bar.hand, "pressed:", 64); bar.icons.push([b, f]);
+  return b;
+}
+function hideBar() { const v = bar.view; bar.view = null; bar.look = ""; bar.icons = []; if (v) v.removeFromSuperview(); }
+function showBar(controller) {
+  const screen = send(controller, "contentViewController"), above = screen && screen.view(); if (!above) return;
+  const [, , w, h] = above.bounds(), used = SPOTS.filter(actionFor), size = setting("switcherSize", 56, 40, 80) * 1000;
+  if (!used.length || w > h) return hideBar();                         // on its side the cards leave no room
+  const look = JSON.stringify([w, h, size, pref("switcherHeight"), used.map(s => [s, actionFor(s), pref(s + "Icon")]), APPS.map(a => pref(a))]);
+  if (bar.view && bar.look === look && bar.view.superview()) return above.bringSubviewToFront_(bar.view);
+  hideBar(); const left = above.viewWithTag_(BAR); if (left) left.removeFromSuperview();
+  bar.hand = bar.hand || newClass("GDSwitcherHand", "NSObject", { "pressed:": ["v@:@", (self, orig, b) => { quietly("the button", () => { fire(SPOTS[b.tag() - 1]); }); }] }).alloc().init();
+  const step = used.length > 1 ? Math.max(size + 4, Math.min(MANY, (w - 48 - size) / (used.length - 1))) : 0, wide = step * (used.length - 1) + size;
+  const y = Math.min(h - size - 12, Math.max(0, h * 0.905 - size / 2 - setting("switcherHeight", 0, -40, 60) * 1000));
+  const v = make("UIView", "initWithFrame:", [(w - wide) / 2, y, wide, size]); v.setTag_(BAR);
+  used.forEach((spot, i) => { const b = glassButton(spot, actionFor(spot), size); b.setFrame_([i * step, 0, size, size]); v.addSubview_(b); });
+  v.setAlpha_(0); above.addSubview_(v); for (const [b, f] of bar.icons) b.bringSubviewToFront_(f);
+  bar.view = v; bar.look = look; if (!bar.told) { bar.told = true; log("app switcher:", used.length, "buttons in place"); }
+  if (quietly("fading", () => { cls("UIView").call("animateWithDuration:animations:", 0.18, callback(() => { v.setAlpha_(1); })); return true; }) !== true) v.setAlpha_(1);
+}
+const MOVES = "layoutStateTransitionCoordinator:transitionDid";
+listen("SBSwitcherController", MOVES + "BeginWithTransitionContext:", (self, orig, c, context) => {
+  orig(); if (bar.view) quietly("the switcher leaves", () => { if (Number(context.toLayoutState().unlockedEnvironmentMode()) !== 2) hideBar(); });
+});
+listen("SBSwitcherController", MOVES + "EndWithTransitionContext:", (self, orig) => {
+  orig(); quietly("the switcher", () => { if (self.isMainSwitcherVisible()) showBar(self); else hideBar(); });
+});
+
 onSwitch(on => {
-  if (!on) keepAwake(false);
+  if (!on) { keepAwake(false); quietly("the buttons", hideBar); }
   waiting = null;
   for (const b of [button.up, button.down]) { b.ours = false; b.hold = 0; }
   act.down = act.chord = lock.mute = false;
@@ -781,7 +871,7 @@ onSwitch(on => {
 });
 // Reads what the chosen actions need before the first press.
 function readAhead() {
-  const chosen = new Set([...Object.values(BUTTONS).map(t => pref(t)), ...rules.map(r => r.action), ...[1, 2, 3].flatMap(n => ["A", "B", "C"].map(x => pref("combo" + n + x)))]);
+  const chosen = new Set([...Object.values(BUTTONS).concat(SPOTS).map(t => pref(t)), ...rules.map(r => r.action), ...[1, 2, 3].flatMap(n => ["A", "B", "C"].map(x => pref("combo" + n + x)))]);
   if (!shortcuts && [...chosen].some(a => String(a).startsWith("Shortcut"))) readShortcuts();
   for (const name of Object.keys(CAPTURES)) if (chosen.has(name) && !captures[CAPTURES[name][0]]) readCapture(name);
   APPS.forEach((key, n) => { if (chosen.has("Open App " + (n + 1)) && appList(n)[0]) findApp(appList(n)[0]); });
