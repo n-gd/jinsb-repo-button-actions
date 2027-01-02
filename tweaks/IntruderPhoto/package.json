@@ -1,7 +1,7 @@
 {
   "id": "com.ngd.intruderphoto",
   "name": "Intruder Photo",
-  "version": "2.1",
+  "version": "2.2",
   "author": "n-gd",
   "section": "Tweaks",
   "description": "Takes a photo of whoever unlocks your iPhone or tries to.",
@@ -18,7 +18,9 @@
     { "key": "where", "title": "Take photos", "kind": "choice", "default": "Everywhere", "options": ["Everywhere", "Away from home", "At home"] },
     { "key": "home", "title": "Home Wi-Fi (several with commas)", "kind": "text", "default": "" },
     { "key": "spot", "title": "Home position: here, or 48.8584, 2.2945", "kind": "text", "default": "" },
-    { "kind": "section", "title": "Photo" },
+    { "kind": "section", "title": "How" },
+    { "key": "shortcut", "title": "Shortcut that takes the photo (empty = camera here)", "kind": "text", "default": "" },
+    { "kind": "section", "title": "Photo (camera here only)" },
     { "key": "camera", "title": "Camera", "kind": "choice", "default": "Front", "options": ["Front", "Back", "Both"] },
     { "key": "count", "title": "Photos in a row", "kind": "choice", "default": "1", "options": ["1", "2", "3", "5"] },
     { "key": "patient", "title": "Wait longer when iOS holds the camera", "kind": "switch", "default": true },
@@ -28,6 +30,6 @@
     { "key": "tell", "title": "Tell me about wrong codes when I unlock", "kind": "switch", "default": true },
     { "key": "say", "title": "Say this after a wrong code", "kind": "text", "default": "" },
     { "key": "pc", "title": "Also send it to the PC with DittoLink", "kind": "switch", "default": false },
-    { "kind": "note", "title": "Photos go to Photos. Search there for Intruder Photo to find them by their caption. A pattern with the wrong number of points counts as a wrong code. Write here as the home position while you are at home, and this place is remembered on the phone. Within 200 m of it you are at home. Away from home, photos for the PC wait until you are back. Face ID refused can also happen to you, for example in the dark, and the camera can disturb the next try of Face ID. iOS shows its green dot while the camera is on." }
+    { "kind": "note", "title": "Two ways to take the photo. The camera here is simple but iOS does not let it run while the phone is locked, so a wrong code on the lock screen often gets nothing. A shortcut runs on a path iOS allows even locked: make one with Take Photo (camera Front, Show Camera Preview off) then Save to Album, name it, and write that name above. The shortcut owns the photo, so the Camera, Caption, Place and send-to-PC settings below do not apply to it — add a Save and a send step inside the shortcut instead. The When and Where settings still decide when it runs. Photos go to Photos; search there for Intruder Photo to find the camera-here ones by their caption. A pattern with the wrong number of points counts as a wrong code. Write here as the home position while you are at home, and this place is remembered on the phone. Within 200 m of it you are at home. Away from home, photos for the PC wait until you are back. iOS shows its green dot while the camera is on." }
   ]
 }

@@ -4,8 +4,9 @@
 //
 // What happened is read from iOS's own result of each attempt. It comes with the kind of attempt; the passcode is never looked at.
 // The camera starts only after an attempt: Face ID needs it before.
-const VERSION = "2.1", ID = "com.ngd.intruderphoto";
+const VERSION = "2.2", ID = "com.ngd.intruderphoto";
 const CONTROL = "SBFUserAuthenticationController", FACES = "SBUIBiometricResource", PATTERN = "com.ngd.patternlock.wrong", OUTBOX = "com.ngd.dittolink.outbox";
+const VOICE = "VCVoiceShortcutClient", RUNNER = "WFAccessibilityWorkflowRunnerClient";      // to run a shortcut the way Back Tap does
 const CODE = 1, FACE = 2, REFUSED = 1, ACCEPTED = 2, NO_MATCH = [10, 11];      // iOS's numbers: kinds of attempts, results, Face ID that did not match (11: and is blocked now)
 const VIDEO = "vide", BACK = 1, FRONT = 2, LIGHT = 0.5, NEXT = 0.6, START = 5, PATIENT = 20, SHOT = 6, FIND = 6, NEAR = 200, AGAIN = 3, BREAK = 0.7;      // seconds, metres around home, and new tries when iOS takes the camera away
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
@@ -26,7 +27,10 @@ function happened(kind) {
   const tries = wrongs; if (good) { if (set("tell", true) && (wrongs || caught)) { const text = summary(); after(1.2, () => gently("the message", () => show(text))); } wrongs = caught = 0; }
   if (!set(...ON[kind]) || job || kind === "wrong" && tries < number(set("after", "1")) || !inHours(new Date())) return;
   const pause = { "1 minute": 1, "5 minutes": 5, "1 hour": 60 }[set("pause", "None")]; if (pause && Date.now() - latest < pause * 60000) return;
-  const wanted = place(); if (wanted === false) return log("no photo here:", WHAT[kind]); take(kind, tries, wanted);
+  const wanted = place(); if (wanted === false) return log("no photo here:", WHAT[kind]);
+  const named = String(set("shortcut", "")).trim();      // a shortcut set: it takes the photo, on a path iOS allows on the lock screen
+  if (named) { latest = Date.now(); if (kind === "wrong" || kind === "noface") caught++; return fireShortcut(named); }
+  take(kind, tries, wanted);
 }
 function inHours(now) {                         // 22-7 goes over midnight
   const text = String(set("hours", "")).trim(), m = /^(\d{1,2})\D+(\d{1,2})\D*$/.exec(text); if (!m) { if (text && !warned) { warned = true; log("hours: write them like 22-7"); } return true; }
@@ -133,6 +137,21 @@ function hand_over(shots) {                     // DittoLink takes what lies in 
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-"); shots.forEach((data, i) => data.call("writeToFile:atomically:", folder + "/intruder_" + stamp + "_" + (i + 1) + ".jpg", true)); post(OUTBOX);
 }
 
+// ---------------- a shortcut takes the photo ----------------
+// iOS blocks a camera opened inside SpringBoard while the phone is locked, but it runs a shortcut the way Back Tap does.
+// The shortcut owns the photo: give it Take Photo (camera preview off) and Save to Album, plus a send-to-PC step if wanted.
+const plain = name => String(name).normalize("NFC").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
+let runner = null, workflows = null;
+function readShortcuts() {
+  const list = gently("shortcuts", () => ask(ask(cls(VOICE), "standardClient"), "accessibilityWorkflowsWithError:", 0)); if (!Array.isArray(list)) return null;
+  const names = list.map(s => String(ask(s, "name"))); workflows = new Map(); list.forEach((s, i) => { if (!workflows.has(plain(names[i]))) workflows.set(plain(names[i]), ask(s, "identifier")); }); return names;
+}
+function fireShortcut(name) {
+  if (!cls(RUNNER)) return log("iOS has no way to run a shortcut here"); const wanted = plain(name);
+  if (!workflows || !workflows.has(wanted)) { const names = readShortcuts(); if (!names) return log("iOS did not give the list of shortcuts"); if (!workflows.has(wanted)) return log("no shortcut named", String(name).trim() + ". There are:", names.join(", ") || "none"); } else after(3, readShortcuts);
+  runner = cls(RUNNER).call("alloc").call("initWithWorkflowIdentifier:", workflows.get(wanted)); gently("shortcut", () => runner.call("start")); log("the shortcut takes the photo:", String(name).trim());
+}
+
 // ---------------- what is said ----------------
 function speak() {
   const text = String(set("say", "")).trim(); if (!text || wrongs < number(set("after", "1"))) return;
@@ -162,5 +181,5 @@ else {
   onPost(PATTERN, () => happened("wrong"));     // a pattern with the wrong number of points is no attempt for iOS, but somebody drew it
   onPrefs(() => { warned = false; remember(); });
   onSwitch(v => { on = v; if (!v) { end(); hide(); if (guide) gently("position", () => guide.stopUpdatingLocation()); } });
-  after(0, remember); log("ready, version " + VERSION + ": a photo at", Object.keys(ON).filter(k => set(...ON[k])).map(k => WHAT[k]).join(", ") || "nothing");
+  after(0, remember); const how = String(set("shortcut", "")).trim(); log("ready, version " + VERSION + ": a photo at", Object.keys(ON).filter(k => set(...ON[k])).map(k => WHAT[k]).join(", ") || "nothing", how ? "— by the shortcut \"" + how + "\"" : "— by the camera here");
 }
