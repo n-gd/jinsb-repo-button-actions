@@ -6,7 +6,7 @@
 // passcode has digits is not handed over: it does not count as an attempt. If it has too many, those that the finger only
 // crossed on its way are left out.
 // Only for passcodes of 4 or 6 digits. After a restart iOS's keypad is there until the first unlock.
-const VERSION = "1.3";
+const VERSION = "1.4";
 const LOCK = "SBUIPasscodeLockViewWithKeypad", SIMPLE = "SBUIPasscodeLockViewSimpleFixedDigitKeypad", PAD = "SBUIPasscodeLockNumberPad", WORDS = "SBUIPasscodeLockViewWithKeyboard";
 const COLORS = { White: [1, 1, 1], Blue: [0.25, 0.6, 1], Green: [0.3, 0.85, 0.45], Orange: [1, 0.6, 0.2], Pink: [1, 0.4, 0.65], Purple: [0.7, 0.45, 1] }, RED = [1, 0.27, 0.23];
 const SHORT = "Short trail", NEAR = 0.3, LEFT = 0.35;      // in distances between two keys: how near a point is reached, and left
@@ -47,9 +47,12 @@ function add(e, i, at = e.dots[i].place, when = Date.now()) {
   if (trace() === "Line and points" && before !== undefined && before !== i) { const v = line(e); stretch(v, e.dots[before].place, e.dots[i].place); e.lines.push(v); }
   if (pref("hold")) { const turn = ++e.turn; after(HOLD, () => { if (e.turn === turn && e.inside === i) safely("holding", add, e, i); }); }
 }
+// Points that only look like the others: they may light up and vibrate, but are left out of what is handed over. Which ones
+// they are says which digits the passcode does not have, so that is never logged either.
+const fake = i => String(pref("fakes") || "").includes("1234567890"[i]), real = e => { const keep = e.points.map((_, k) => k).filter(k => !fake(e.points[k])); return { points: keep.map(k => e.points[k]), marks: keep.map(k => e.marks[k]) }; };
 function reach(e, x, y, when) {                       // on a point? It is left a little further out than it is entered
   if (e.inside >= 0) { const [a, b] = e.dots[e.inside].place; if (Math.hypot(x - a, y - b) < e.near * LEFT) return; e.inside = -1; const m = e.marks[e.marks.length - 1]; if (m) { m.to = [x, y]; m.stay = when - m.since; } if (pref("hold")) e.turn++; }
-  const i = e.dots.findIndex(d => Math.hypot(x - d.place[0], y - d.place[1]) < e.near * NEAR); if (i < 0) return;
+  const i = e.dots.findIndex(d => Math.hypot(x - d.place[0], y - d.place[1]) < e.near * NEAR); if (i < 0 || fake(i) && pref("react") === false) return;
   e.inside = i; if (pref("again") || !e.points.includes(i)) add(e, i, [x, y], when);
 }
 function follow(e, x, y) {                      // a fast finger jumps: all places in between count
@@ -71,7 +74,7 @@ function meant(e, count) {
   const out = list.slice(0, extra); return e.points.filter((_, k) => !out.includes(k));
 }
 function finish(e) {
-  const field = e.lock._entryField(); e.turn++; e.inside = -1; if (!e.points.length) return clear(e); const points = meant(e, Number(field.maxNumbersAllowed()));
+  const field = e.lock._entryField(); e.turn++; e.inside = -1; if (!e.points.length) return clear(e); const points = meant(real(e), Number(field.maxNumbersAllowed()));
   if (!points) { cls("UINotificationFeedbackGenerator").alloc().init().notificationOccurred_(2); if (e.points.length > 2) post(WRONG); return wrong(e); }
   const sounds = e.lock.playsKeypadSounds(); e.lock.setPlaysKeypadSounds_(false); if (e.live) { e.live.removeFromSuperview(); e.live = null; }
   try {
