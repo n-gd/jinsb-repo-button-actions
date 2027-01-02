@@ -39,6 +39,7 @@ function get(url, headers, secs, then) {                 // then(status, text); 
   const ok = gently("request", () => {
     session = session || openSession(); const u = cls("NSURL").URLWithString_(url); if (!u) { then(0, null); return true; }
     const req = cls("NSMutableURLRequest").requestWithURL_(u); req.setTimeoutInterval_(secs);
+    req.call("setHTTPShouldHandleCookies:", false);      // send our own Cookie header as-is, do not let the session replace it
     for (const k in headers) req.call("setValue:forHTTPHeaderField:", headers[k], k);
     const task = session.dataTaskWithRequest_(req), n = Number(task.taskIdentifier());
     readers.set(n, { data: cls("NSMutableData").data(), then: (resp, data) => then(resp ? Number(resp.statusCode()) : 0, data ? String(cls("NSString").alloc().call("initWithData:encoding:", data, 4) || "") : null) });
@@ -64,7 +65,7 @@ function cookieWay(adamID, mine) {
   devToken(dev => {
     if (mine !== song || !on) return; if (!dev) return log("RESULT cookie: no developer token, cannot try");
     const base = { "Origin": "https://music.apple.com", "Referer": "https://music.apple.com/", "User-Agent": UA };
-    const h = Object.assign({ "Authorization": "Bearer " + dev, "media-user-token": TOKEN }, base);
+    const h = Object.assign({ "Authorization": "Bearer " + dev, "Cookie": "media-user-token=" + TOKEN }, base);
     const kinds = ["syllable-lyrics", "lyrics"];
     function tryKind(i) {
       const kind = kinds[i]; if (!kind || mine !== song || !on) return;
