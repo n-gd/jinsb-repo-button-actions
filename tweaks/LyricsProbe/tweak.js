@@ -6,7 +6,7 @@
 //      no MusicKit, so it sidesteps the wall. If it works, the widget is possible.
 // The network is done the way DittoLink does it (a session whose answers come back on the main queue), so nothing freezes.
 // Your token is kept in a file, not in a setting, so it does not stay in the log. No lyrics text is ever logged: counts only.
-const VERSION = "0.4", STACK = "SBHWidgetStackScrollView", EVENTS = ["_MRLyricsEventProtobuf", "_MRLyricsItemProtobuf"];
+const VERSION = "0.5", STACK = "SBHWidgetStackScrollView", EVENTS = ["_MRLyricsEventProtobuf", "_MRLyricsItemProtobuf"];
 const LOOK = 2, DRAW = 0.2;
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
@@ -49,10 +49,14 @@ function get(url, headers, secs, then) {                 // then(status, text); 
 }
 
 // ---------------- B. the cookie way ----------------
+// What is pasted may come with its name, quotes or line breaks around it.
+const cleanBearer = v => String(v || "").replace(/^[\s"']*(authorization\s*:)?\s*(bearer\s+)?/i, "").replace(/[\s"']/g, "");
+const cleanUser = v => { const t = String(v || ""), m = /media-user-token["']?\s*[=:]\s*["']?([^;\s"']+)/i.exec(t); return m ? m[1] : t.replace(/[\s"';]/g, ""); };
+const shape = t => /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(t) ? "looks right" : "does NOT look right (it should start with eyJ and have 2 dots)";
 function devToken(then) {
-  if (DEV) return then(DEV);
-  const typed = String(pref("dev") || "").trim();          // the Bearer from music.apple.com's DevTools, the sure one
-  if (typed) { DEV = typed; log("dev token: from settings, length", DEV.length); return then(DEV); }
+  const typed = cleanBearer(pref("dev"));                  // the one pasted always wins over the one found earlier
+  if (typed) { log("dev token: from the settings,", typed.length, "characters,", shape(typed)); return then(typed); }
+  if (DEV) { log("dev token: the one found on its own, the setting is empty"); return then(DEV); }
   get("https://music.apple.com/us/browse", { "User-Agent": UA }, 6, (st, html) => {
     const files = html ? (html.match(/\/assets\/[^"']*\.js/g) || []) : []; const js = files.find(x => /index/.test(x)) || files[0];
     if (!js) { log("dev token: no JS bundle from music.apple.com (HTTP " + st + ")"); return then(null); }
@@ -66,8 +70,7 @@ function cookieWay(adamID, mine) {
   if (!TOKEN) return log("cookie: put your media-user-token in the settings to test this way");
   devToken(dev => {
     if (mine !== song || !on) return; if (!dev) return log("RESULT cookie: no developer token, cannot try");
-    const base = { "Origin": "https://music.apple.com", "Referer": "https://music.apple.com/", "User-Agent": UA };
-    const h = Object.assign({ "Authorization": "Bearer " + dev, "Cookie": "media-user-token=" + TOKEN }, base);
+    const h = { "Authorization": "Bearer " + dev, "Cookie": "media-user-token=" + TOKEN, "Origin": "https://music.apple.com", "Referer": "https://music.apple.com/" };
     const kinds = ["syllable-lyrics", "lyrics"];
     function tryKind(i) {
       const kind = kinds[i]; if (!kind || mine !== song || !on) return;
@@ -81,14 +84,8 @@ function cookieWay(adamID, mine) {
         lines = parse(String(ttml)); const first = lines[0];
         log("RESULT cookie: YES with", kind, "- HTTP", st, "-", String(ttml).length, "chars, timing", (/timing="(\w+)"/.exec(ttml) || [])[1] || "?", "-", lines.length, "lines,", lines.filter(l => l.words.length).length, "with words", first ? "- first " + first.from + " to " + first.to : "");
       });
-    };
-    // control: the dev token alone on a plain catalog lookup. 200 => dev token + storefront are good, so a 401 on
-    // the lyrics is the media-user-token; 401 here => the dev token; 404 here => wrong storefront (STORE).
-    get("https://amp-api.music.apple.com/v1/catalog/" + STORE + "/songs/" + adamID, Object.assign({ "Authorization": "Bearer " + dev }, base), 7, (sc, cb) => {
-      if (mine !== song || !on) return;
-      log("cookie control (dev token only): catalog /" + STORE + "/songs HTTP", sc, cb ? "body " + cb.length + " chars" : "no body");
-      tryKind(0);
-    });
+    }
+    tryKind(0);
   });
 }
 
@@ -145,11 +142,12 @@ function draw() {
 function file(name) { const u = gently("docs dir", () => cls("NSFileManager").defaultManager().call("URLsForDirectory:inDomains:", 9, 1)); return u && u.length ? String(u[0].path()) + "/" + name : null; }
 function loadToken() {
   STORE = String(pref("store") || "fr").trim() || "fr";
-  const typed = String(pref("user") || "").trim(), path = file(".aml");
+  const typed = cleanUser(pref("user")), path = file(".aml");
   if (typed) { if (path) gently("saving the token", () => cls("NSString").stringWithString_(typed).call("writeToFile:atomically:encoding:error:", path, true, 4, null)); gently("clearing the setting", () => pref("user", "")); TOKEN = typed; }
   else if (path) TOKEN = String(gently("reading the token", () => cls("NSString").call("stringWithContentsOfFile:encoding:error:", path, 4, null)) || "").trim();
-  log("settings: store", STORE, "- token", TOKEN ? "set (" + TOKEN.length + " characters, kept in a file)" : "empty");
+  log("settings: store", STORE, "- token", TOKEN ? "set (" + TOKEN.length + " characters, kept in a file)" + (/^eyJ/.test(TOKEN) ? " - this looks like the Bearer, not the user token" : "") : "empty");
 }
 
 log("Lyrics Probe", VERSION, "is here"); loadToken(); listen(); after(1, check); every(LOOK, check); every(DRAW, draw);
-onPrefs(loadToken); onSwitch(v => { on = v; if (!v) { clear(); song = now = lines = null; } });
+onPrefs(() => { loadToken(); song = null; });      // the song playing is tried again with the new settings
+onSwitch(v => { on = v; if (!v) { clear(); song = now = lines = null; } });
