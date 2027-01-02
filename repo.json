@@ -6,12 +6,12 @@
   {
    "id": "com.ngd.boutons",
    "name": "Boutons",
-   "version": "1.3",
+   "version": "1.4",
    "author": "n-gd, Jond_ie",
-   "description": "Choose what the Action, side and volume buttons and Camera Control do.",
+   "description": "Choose what the Action, side and volume buttons and Camera Control do, and add up to 4 buttons to the app switcher.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.boutons-1.3.json",
-   "sha256": "405561cc6db13e696d17259ff353e3c9f83c396baab466194e0382c747b2083b",
+   "file": "packages/com.ngd.boutons-1.4.json",
+   "sha256": "15b14c4204b80957fc1df961b07693043035650d7076838994b188d2ba11d941",
    "icon": "icons/com.ngd.boutons.png"
   },
   {
