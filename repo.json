@@ -38,13 +38,13 @@
   },
   {
    "id": "com.ngd.lyricsprobe",
-   "name": "Lyrics Probe",
-   "version": "0.5",
+   "name": "Lyrics",
+   "version": "1.0",
    "author": "n-gd",
-   "description": "A test: can SpringBoard get Apple Music's timed lyrics with your account's token, and draw them on a widget stack? Logs counts only, never the lyrics. Remove it after the test.",
-   "section": "Tests",
-   "file": "packages/com.ngd.lyricsprobe-0.5.json",
-   "sha256": "aa7be3faf91d243d6aee1a73816d469644bdbcd8ab76eb9fbb54d3fde57152ad",
+   "description": "The synced lyrics of the Apple Music song playing, on a page of their own in a widget stack.",
+   "section": "Tweaks",
+   "file": "packages/com.ngd.lyricsprobe-1.0.json",
+   "sha256": "b9812e599c162fb83077b643750a49911653a705ffbd471254632b26dd40c66b",
    "icon": "icons/com.ngd.lyricsprobe.png"
   },
   {
