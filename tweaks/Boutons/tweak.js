@@ -382,6 +382,7 @@ const ACTIONS = {
   "Shortcut 3": () => runShortcut("shortcut3"),
   "Send to PC": () => post("com.ngd.dittolink.send"),            // DittoLink sends what is copied
   "PC Clipboard": () => post("com.ngd.dittolink.history"),       // DittoLink lists what was copied on the PC
+  "Stickers": () => post("com.ngd.stickers.toggle"),             // the panel of Stickers
   "Open Link": () => openURL(String(pref("url") || "").trim()),
   "Last App": () => openApp(lastApp),
   "Music App": () => { const app = send(media(), "nowPlayingApplication"); if (app) openApp(app.bundleIdentifier()); },
@@ -485,7 +486,7 @@ const ACTIONS = {
 };
 
 // ---- hooks ----
-const VERSION = "1.7";
+const VERSION = "1.8";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 
@@ -824,7 +825,7 @@ listen("SpringBoard", "frontDisplayDidChange:", (self, orig, display) => {
 const SPOTS = ["switcher1", "switcher2", "switcher3", "switcher4"], BAR = 260214, MANY = 96;
 const SYMBOLS = {
   "Do Nothing": "circle", "Sequence 1": "1.square.fill", "Sequence 2": "2.square.fill", "Sequence 3": "3.square.fill",
-  "Shortcut 1": "1.circle.fill", "Shortcut 2": "2.circle.fill", "Shortcut 3": "3.circle.fill", "Send to PC": "desktopcomputer.and.arrow.down", "PC Clipboard": "doc.on.clipboard.fill", "Open Link": "link",
+  "Shortcut 1": "1.circle.fill", "Shortcut 2": "2.circle.fill", "Shortcut 3": "3.circle.fill", "Stickers": "face.smiling.inverse", "Send to PC": "desktopcomputer.and.arrow.down", "PC Clipboard": "doc.on.clipboard.fill", "Open Link": "link",
   "Last App": "arrow.uturn.backward", "Music App": "music.note", "App Settings": "gearshape.fill", "App Notifications": "bell.badge.fill", "App Store Page": "bag.fill", "Quit App": "xmark", "Relaunch App": "arrow.clockwise", "Close Other Apps": "rectangle.on.rectangle.slash", "Close All but Music": "music.note.list", "Close All Apps": "trash.fill",
   "Play / Pause": "playpause.fill", "Next Track": "forward.end.fill", "Previous Track": "backward.end.fill", "Forward 15 s": "goforward.15", "Back 15 s": "gobackward.15", "Shuffle": "shuffle", "Repeat": "repeat",
   "Volume Up": "speaker.plus.fill", "Volume Down": "speaker.minus.fill", "AirPlay": "airplayaudio", "AirPods ANC / Transparency": "airpodspro", "AirPods Next Mode": "airpodspro", "AirPods ANC": "person.fill", "AirPods Transparency": "person.wave.2.fill", "AirPods Adaptive": "wand.and.stars", "AirPods ANC Off": "ear",
