@@ -75,7 +75,7 @@ function phone({ prefs = {}, status = 200, error = null, kept = {}, more = {} } 
     UINotificationFeedbackGenerator: { alloc: () => obj("new", { init: () => obj("tap", { "notificationOccurred:": n => p.taps.push(n) }) }) },
     NSURL: { "URLWithString:": u => u }, NSJSONSerialization: { "dataWithJSONObject:options:error:": o => JSON.stringify(o) }, NSMutableURLRequest: { "requestWithURL:": request },
     ...screen(p),
-    NSURLSession: { sharedSession: () => obj("session", { "dataTaskWithRequest:": r => { const q = r.state.request, ping = q.url.endsWith("/ditto/stats"), lost = () => ping && !p.there(q.url); return obj("task", { resume: () => { assert(!ping || !q.headers.Authorization, "a token in a question"); (ping ? p.pings : p.sent).push(q); }, state: () => 3,
+    NSURLSession: { sharedSession: () => obj("session", { "dataTaskWithRequest:": r => { const q = r.state.request, ping = q.url.endsWith("/ditto/stats"), lost = () => ping && !p.there(q.url); let slow = false; return obj("task", { resume: () => { assert(!ping || !q.headers.Authorization, "a token in a question"); (ping ? p.pings : p.sent).push(q); slow = !ping && !!p.slow; }, state: () => slow ? 0 : 3, cancel: () => { slow = false; if (!ping) p.stopped = (p.stopped || 0) + 1; },
       error: () => lost() ? obj("error") : error && obj("error", { localizedDescription: () => error }), response: () => error || lost() ? null : obj("response", { statusCode: () => ping ? 401 : status }) }); } }) },
     ...net(p), ...more }; Object.assign(p.kept, kept);
   const views = { get STUIStatusBar() { return p.vpn === null ? [] : [obj("bar", { currentData: () => obj("data", { vpnEntry: () => obj("entry", { isEnabled: () => p.vpn, boolValue: () => p.vpn }) }) })]; }, get STUIStatusBarStringView() { return p.clock; }, get SBSystemApertureContainerView() { return p.islands; } };
@@ -296,4 +296,12 @@ function desk({ prefs = {}, lang = "fr-FR", locked = false, ...rest } = {}) {
 { // away from home Tailscale stays for as long as the list is open, and goes afterwards
   for (const how of ["touch", "swipe"]) { const p = desk({ prefs: AWAY }); p.wifi = "Cafe"; p.ask(60); assert.equal(p.vpn, true); assert.equal(p.sheet().length, 5); assert(p.calls[0].url.startsWith(FAR)); if (how === "touch") p.touch(0); else p.swipe(); p.run(200); assert.equal(p.vpn, false); assert.equal(p.copied.length, how === "touch" ? 1 : 0); } }
 { const p = desk(); p.ask(); p.w.turn(false); assert.equal(p.sheet(), null); assert(p.windows.every(w => w.state.hidden)); }
+{ // Send to PC again during a long sending stops it, and the indicator goes without red. Not in the first second, and not what has arrived
+  const now = Date.now; let clock = 1e12; Date.now = () => clock; try {
+    const p = phone(), file = () => p.put(["com.adobe.pdf"], { "dataForPasteboardType:": data() }), press = p.w.posts["com.ngd.dittolink.send"], some = n => { for (let i = 0; i < n && p.w.timers.length; i++) p.w.timers.shift()(); };
+    p.slow = true; file(); press(); some(60); assert.equal(p.sent.length, 1); assert(shown(p)); clock += 5000; press(); assert.equal(p.stopped, 1); p.w.run(); assert(p.logged("stopped, the file was not sent")); assert.equal(shown(p), null); assert(!p.logged("not sent:")); assert.equal(p.sent.length, 1); assert.deepEqual(p.taps, [0]);
+    p.slow = false; file(); press(); p.w.run(); assert.equal(p.sent.length, 2); clock += 5000; file(); press(); p.w.run(); assert.equal(p.sent.length, 3); assert.equal(p.stopped, 1);
+    p.slow = true; file(); press(); some(60); file(); press(); some(60); assert.equal(p.sent.length, 5); assert.equal(p.stopped, 1); p.w.timers.length = 0; p.w.turn(false); p.slow = false; p.w.timers.length = 0; p.w.turn(true); clock += 5000; file(); press(); p.w.run(); assert.equal(p.sent.length, 6);
+    const q = phone({ prefs: AWAY }); q.wifi = "Cafe"; q.pc = false; q.put([TEXT], { string: "x" }); q.w.posts["com.ngd.dittolink.send"](); for (let i = 0; i < 90; i++) q.w.timers.shift()(); clock += 5000; q.w.posts["com.ngd.dittolink.send"](); q.w.run(); assert(q.logged("stopped, the text was not sent")); assert.equal(q.vpn, false); assert.equal(q.sent.length, 0);
+  } finally { Date.now = now; } }
 console.log("DittoLink passed");

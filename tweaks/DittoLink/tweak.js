@@ -245,6 +245,7 @@ const light = {
   begin(way = "arrow.up") { arrow = way; active++; if (state !== "sending") showLight("sending"); },
   end(ok) { active = Math.max(0, active - 1); if (state === "sending") result = result === false ? false : ok; else if (!ok) showLight("failed"); },
   fail() { showLight("failed"); },
+  cancel() { active = Math.max(0, active - 1); if (!active) { result = null; if (state === "sending") safely(leave); } },
   ask(run) { arrow = "arrow.up"; showLight("ask"); if (state === "ask") question = run; },
 };
 
@@ -266,12 +267,19 @@ function cameBack(key, byHand) {
 }
 
 let failing = false;                            // away from home every copy fails: only the first one vibrates
+// What is being sent. Send to PC stops it if it has been going on for a second: a second press in a hurry is no such wish.
+let jobs = [];
+const finished = job => !!job.task && Number(job.task.call("state")) === 3;
+function stopSending() {
+  const now = jobs.filter(job => !job.stopped && !finished(job)); if (!now.some(job => Date.now() - job.since >= 1000)) return false;
+  for (const job of now) { job.stopped = true; if (job.task) job.task.call("cancel"); } tap(true); return true;
+}
 // Sends data to the server. `byHand`: the user asked for it and feels how it went.
 function upload(path, headers, data, seconds, what, byHand) {
   const base = String(pref("url") || "").trim().replace(/\/+$/, ""), far = address(pref("away")), job = { path, headers, data, seconds, what };
-  const begin = byHand => { light.begin(); return (ok, ...words) => { log(...words); light.end(ok); if (byHand || !ok && !failing) tap(ok); failing = !ok; }; };
+  const begin = byHand => { job.since = Date.now(); jobs.push(job); light.begin(); return (ok, ...words) => { jobs = jobs.filter(j => j !== job); if (job.stopped && !ok) { log("stopped, the", what, "was not sent"); return light.cancel(); } log(...words); light.end(ok); if (byHand || !ok && !failing) tap(ok); failing = !ok; }; };
   if (!far) return deliver(job, base, begin(byHand));
-  const fromAway = byHand => { const end = begin(byHand); overTailscale(far, end, done => deliver(job, far, done)); };
+  const fromAway = byHand => { const end = begin(byHand); overTailscale(far, end, done => deliver(job, far, done), job); };
   atHome(base, home => {
     if (home) deliver(job, base, begin(byHand));
     else if (home === null) begin(byHand)(false, "not sent: at home, but the PC does not answer");
@@ -437,8 +445,8 @@ function dropVpn() {
 }
 
 let riders = 0, ours = false;                 // ours: it was off before
-function overTailscale(far, end, go) {
-  if (returning) return after(0.2, () => overTailscale(far, end, go));
+function overTailscale(far, end, go, job = {}) {
+  if (job.stopped) return end(false); if (returning) return after(0.2, () => overTailscale(far, end, go, job));
   riders++; let over = false;
   const done = (ok, ...words) => {
     over = true; end(ok, ...words); riders--;
@@ -453,7 +461,7 @@ function overTailscale(far, end, go) {
     // A question to the PC is also what makes iOS connect. One that was asked before the VPN was there can hang, so others follow.
     const question = () => answers(far, 2, ok => { if (!ok || over) return; over = true; log("the PC answers over Tailscale after", since().toFixed(1), "s"); go(done); });
     const wait = () => {
-      if (over) return; const s = since(), on = vpnIsOn();
+      if (over) return; if (job.stopped) return done(false); const s = since(), on = vpnIsOn();
       if (on && !was) { log("VPN on after", s.toFixed(1), "s"); next = 0; } was = !!on;
       if (s > REFUSED && on === false) return done(false, "not sent: Tailscale did not connect" + (direct || byShortcut ? "" : ". With VPN On Demand it needs a shortcut named " + MANUAL[0] + ", with iOS's action Set VPN"));
       if (s > CONNECTING) return done(false, "not sent: the PC does not answer over Tailscale. VPN:", on === null ? "unknown" : on ? "on" : "off");
@@ -464,10 +472,11 @@ function overTailscale(far, end, go) {
   });
   const on = vpnIsOn();
   if (on === false && !ours) return connect();
-  answers(far, ours ? 5 : 3, ok => ok ? go(done) : on && !ours ? done(false, "not sent: a VPN is on, but the PC does not answer there") : connect());
+  answers(far, ours ? 5 : 3, ok => job.stopped ? done(false) : ok ? go(done) : on && !ours ? done(false, "not sent: a VPN is on, but the PC does not answer there") : connect());
 }
 
-function deliver({ path, headers, data, seconds, what }, base, end) {
+function deliver(job, base, end) {
+  const { path, headers, data, seconds, what } = job; if (job.stopped) return end(false);
   const token = String(pref("token") || "").trim();
   if (!/^https?:\/\/[^\/\s]+$/.test(base) || !token) return end(false, "fill in the address of the PC and the token in the settings");
   const url = cls("NSURL").URLWithString_(base + path);
@@ -480,8 +489,9 @@ function deliver({ path, headers, data, seconds, what }, base, end) {
   request.setHTTPBody_(data);
 
   const task = cls("NSURLSession").sharedSession().dataTaskWithRequest_(request);
-  task.resume();
-  waitFor(() => Number(task.call("state")) === 3, seconds, "sending", () => {
+  job.task = task; task.resume();
+  waitFor(() => job.stopped || finished(job), seconds, "sending", () => {
+    if (job.stopped) return end(false);
     const error = task.error(), response = task.response(), code = response ? Number(response.statusCode()) : 0;
     if (error) end(false, "not sent:", String(error.localizedDescription()));
     else if (code === 404) end(false, "the server on the PC is too old for this, update it");
@@ -662,7 +672,7 @@ function look() {
   sendCopied(false);
 }
 
-function sendNow() { seen = Number(board().changeCount()); sendCopied(true); }
+function sendNow() { if (stopSending()) return; seen = Number(board().changeCount()); sendCopied(true); }
 
 // What was copied while sending was off is not sent afterwards.
 function skipCurrent() { seen = Number(board().changeCount()); }
@@ -676,7 +686,7 @@ onPrefs(() => {
   if (auto && !wasAuto) skipCurrent();
   wasAuto = auto;
 });
-onSwitch(on => { if (on) { skipCurrent(); if (isKept()) giveBack(); } else { if (list) { const s = list; s.done = null; closeSheet(s); s.window.setHidden_(true); } readers.clear(); dropVpn(); closeIsle(); state = null; active = 0; if (ui) { dismiss(); ui.window.setHidden_(true); } } });
+onSwitch(on => { if (on) { skipCurrent(); if (isKept()) giveBack(); } else { if (list) { const s = list; s.done = null; closeSheet(s); s.window.setHidden_(true); } readers.clear(); dropVpn(); closeIsle(); state = null; active = 0; jobs = []; if (ui) { dismiss(); ui.window.setHidden_(true); } } });
 every(0.5, look);
 // jinsb has onPost only where the script lives in SpringBoard without it.
 if (typeof onPost === "function") { onPost(SEND_NOW, sendNow); onPost(SHOW_LIST, showList); } else log("Send to PC does not work here: turn on Stay without jinsb");

@@ -132,6 +132,8 @@ presse-papiers et envoie chaque nouvelle copie au serveur, ce que Raccourcis ne 
 | Image | à chaque copie si tu actives « Send images too » |
 | Fichier, vidéo, contact | à chaque copie si tu actives « Send files too » |
 
+**Annuler un envoi** trop long : refais *Send to PC* pendant qu'il est en cours.
+
 **Envoyer à la main** ce qui est copié, quel que soit son type : dans **Boutons**, donne à un bouton l'action *Send to PC*. L'iPhone
 vibre quand c'est arrivé, et autrement en cas d'échec. Limite : 50 Mo et un seul élément. Pour plus, utilise « Partager vers le PC ».
 
