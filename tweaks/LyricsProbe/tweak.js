@@ -63,8 +63,10 @@ function cookieWay(adamID, mine) {
   if (!TOKEN) return log("cookie: put your media-user-token in the settings to test this way");
   devToken(dev => {
     if (mine !== song || !on) return; if (!dev) return log("RESULT cookie: no developer token, cannot try");
-    const h = { "Authorization": "Bearer " + dev, "media-user-token": TOKEN, "Origin": "https://music.apple.com", "Referer": "https://music.apple.com/", "User-Agent": UA };
-    const kinds = ["syllable-lyrics", "lyrics"], tryKind = i => {
+    const base = { "Origin": "https://music.apple.com", "Referer": "https://music.apple.com/", "User-Agent": UA };
+    const h = Object.assign({ "Authorization": "Bearer " + dev, "media-user-token": TOKEN }, base);
+    const kinds = ["syllable-lyrics", "lyrics"];
+    function tryKind(i) {
       const kind = kinds[i]; if (!kind || mine !== song || !on) return;
       get("https://amp-api.music.apple.com/v1/catalog/" + STORE + "/songs/" + adamID + "/" + kind, h, 7, (st, body) => {
         if (mine !== song || !on) return;
@@ -77,7 +79,13 @@ function cookieWay(adamID, mine) {
         log("RESULT cookie: YES with", kind, "- HTTP", st, "-", String(ttml).length, "chars, timing", (/timing="(\w+)"/.exec(ttml) || [])[1] || "?", "-", lines.length, "lines,", lines.filter(l => l.words.length).length, "with words", first ? "- first " + first.from + " to " + first.to : "");
       });
     };
-    tryKind(0);
+    // control: the dev token alone on a plain catalog lookup. 200 => dev token + storefront are good, so a 401 on
+    // the lyrics is the media-user-token; 401 here => the dev token; 404 here => wrong storefront (STORE).
+    get("https://amp-api.music.apple.com/v1/catalog/" + STORE + "/songs/" + adamID, Object.assign({ "Authorization": "Bearer " + dev }, base), 7, (sc, cb) => {
+      if (mine !== song || !on) return;
+      log("cookie control (dev token only): catalog /" + STORE + "/songs HTTP", sc, cb ? "body " + cb.length + " chars" : "no body");
+      tryKind(0);
+    });
   });
 }
 
