@@ -1,12 +1,15 @@
 {
   "id": "com.ngd.patternlock",
   "name": "Pattern Lock",
-  "version": "1.2",
+  "version": "1.3",
   "author": "n-gd",
   "section": "Tweaks",
   "description": "Draw a pattern in place of typing your passcode.",
   "prefs": [
     { "key": "trace", "title": "Show while drawing", "kind": "choice", "default": "Short trail", "options": ["Short trail", "Line and points", "Points only", "Hidden"] },
+    { "key": "points", "title": "Show the points", "kind": "switch", "default": true },
+    { "key": "words", "title": "Show \"Draw your pattern\"", "kind": "switch", "default": true },
+    { "key": "unseen", "title": "Hide the pattern in screenshots and recordings", "kind": "switch", "default": true },
     { "key": "color", "title": "Color", "kind": "choice", "default": "White", "options": ["White", "Blue", "Green", "Orange", "Pink", "Purple"] },
     { "key": "haptic", "title": "Vibrate on each point", "kind": "switch", "default": true },
     { "key": "zero", "title": "Add a point for 0", "kind": "switch", "default": false },

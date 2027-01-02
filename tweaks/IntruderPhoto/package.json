@@ -1,0 +1,12 @@
+{
+  "id": "com.ngd.intruderphoto",
+  "name": "Intruder Photo",
+  "version": "1.0",
+  "author": "n-gd",
+  "section": "Tweaks",
+  "description": "Takes a photo of whoever enters your passcode.",
+  "prefs": [
+    { "key": "when", "title": "Take a photo at", "kind": "choice", "default": "Every code", "options": ["Every code", "Wrong codes"] },
+    { "kind": "note", "title": "The front camera takes the photo just after the code, on the keypad or with Pattern Lock. A pattern with the wrong number of points counts as a wrong code. The photo goes to Photos and nowhere else. iOS shows its green dot while the camera is on." }
+  ]
+}

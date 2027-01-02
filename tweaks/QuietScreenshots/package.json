@@ -1,0 +1,12 @@
+{
+  "id": "com.ngd.quietscreenshots",
+  "name": "Quiet Screenshots",
+  "version": "1.0",
+  "author": "n-gd",
+  "section": "Tweaks",
+  "description": "Apps no longer react when you take a screenshot.",
+  "prefs": [
+    { "key": "except", "title": "Except these apps (bundle IDs, with commas)", "kind": "text", "default": "" },
+    { "kind": "note", "title": "Snapchat, Instagram, Messenger, Facebook, WhatsApp, Telegram, Signal, BeReal, Locket and Viber are still told: there the notice is for the person who sent you something. Screen recordings are not covered, and an app that turns black in screenshots stays black." }
+  ]
+}

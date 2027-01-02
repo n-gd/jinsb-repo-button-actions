@@ -47,13 +47,13 @@ function load(id, { classes = {}, views = {}, prefs = {} } = {}) {
   const pkg = JSON.parse(fs.readFileSync(path.join(dir, entry.file), "utf8"));
   const values = Object.fromEntries(pkg.prefs.map(p => [p.key, p.default]));
   Object.assign(values, prefs);
-  const w = { posts: {}, hooks: {}, fixed: {}, timers: [], repeats: [], logs: [], gone: [], values, classes };
+  const w = { posted: [], posts: {}, hooks: {}, fixed: {}, timers: [], repeats: [], logs: [], gone: [], values, classes };
   const stock = { UIView: { alloc: () => view() }, UIColor: { "colorWithRed:green:blue:alpha:": (...c) => c, "colorWithHue:saturation:brightness:alpha:": (...c) => c,
     clearColor: () => "clear", whiteColor: () => "white", blackColor: () => "black" } };
   const env = {
     cls: n => { const k = { ...stock, ...classes }[n]; return k ? obj(n, k) : null; }, views: n => views[n] || [],
     hook: (c, s, f) => { w.hooks[c + " " + s] = f; }, always: (c, s, v) => { w.fixed[s] = [v, true]; return t => { w.fixed[s][1] = t; }; },
-    after: (s, f) => w.timers.push(f), every: (s, f) => { w.repeats.push(f); return () => {}; }, pref: k => values[k], onPrefs: f => { w.prefs = f; }, onPost: (name, f) => { w.posts[name] = f; },
+    after: (s, f) => w.timers.push(f), every: (s, f) => { w.repeats.push(f); return () => {}; }, pref: k => values[k], onPrefs: f => { w.prefs = f; }, onPost: (name, f) => { w.posts[name] = f; }, post: name => { w.posted.push(name); },
     onSwitch: f => { w.turn = v => { f(v); w.run(); }; }, whenGone: (...a) => w.gone.push(a), callback: f => f,
     newClass: (name, above, methods) => ({ alloc: () => ({ init: () => obj(name, Object.fromEntries(Object.entries(methods).map(([sel, [, f]]) => [sel, (...a) => f(null, null, ...a)]))) }) }), log: (...a) => w.logs.push(a.join(" ")), device: { model: "test" },
   };

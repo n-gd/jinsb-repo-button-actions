@@ -6,11 +6,11 @@
 // passcode has digits is not handed over: it does not count as an attempt. If it has too many, those that the finger only
 // crossed on its way are left out.
 // Only for passcodes of 4 or 6 digits. After a restart iOS's keypad is there until the first unlock.
-const VERSION = "1.2";
+const VERSION = "1.3";
 const LOCK = "SBUIPasscodeLockViewWithKeypad", SIMPLE = "SBUIPasscodeLockViewSimpleFixedDigitKeypad", PAD = "SBUIPasscodeLockNumberPad", WORDS = "SBUIPasscodeLockViewWithKeyboard";
 const COLORS = { White: [1, 1, 1], Blue: [0.25, 0.6, 1], Green: [0.3, 0.85, 0.45], Orange: [1, 0.6, 0.2], Pink: [1, 0.4, 0.65], Purple: [0.7, 0.45, 1] }, RED = [1, 0.27, 0.23];
 const SHORT = "Short trail", NEAR = 0.3, LEFT = 0.35;      // in distances between two keys: how near a point is reached, and left
-const DOT = 14, BIG = 24, LINE = 5, HOLD = 0.7, TAG = 260128;
+const DOT = 14, BIG = 24, LINE = 5, HOLD = 0.7, TAG = 260128, UNSEEN = 18, WRONG = "com.ngd.patternlock.wrong";      // UNSEEN: what iOS itself sets on a layer that is to be left out of screenshots and recordings
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
 const french = String((ask(cls("NSLocale"), "preferredLanguages") || [])[0] || "").startsWith("fr");
 const TITLE = french ? "Dessine ton schéma" : "Draw your pattern", BACK = french ? "Schéma" : "Pattern";
@@ -18,13 +18,14 @@ let on = true, broken = false, told = false, other = false, misses = 0, shown = 
 // shown: { lock, pad, inner, over, swap, keys, dots, near, lines, live, points, marks, at, when, inside, turn, digits }
 
 const paint = (rgb, a = 1) => cls("UIColor").call("colorWithRed:green:blue:alpha:", ...rgb, a), color = () => COLORS[pref("color")] || COLORS.White;
+const bare = () => pref("points") === false, said = () => pref("words") !== false, pixel = n => Math.round(n * 3) / 3;
 const trace = () => pref("trace") || SHORT, isSimple = o => !!cls(SIMPLE) && o.isKindOfClass_(cls(SIMPLE)), of = lock => shown.find(e => e.lock.isEqual_(lock));
 // Whatever goes wrong here, iOS's keypad comes back
 function safely(what, fn, ...a) { try { return fn(...a); } catch (e) { broken = true; log(what + " does not work, the keypad is back:", String(e && e.message || e)); for (const x of [...shown]) try { leave(x); } catch (y) { } } }
 
 // ---------------- the points ----------------
 function round(size, rgb) { const v = cls("UIView").alloc().initWithFrame_([0, 0, size, size]); v.setUserInteractionEnabled_(false); v.setBackgroundColor_(paint(rgb)); v.layer().setCornerRadius_(size / 2); return v; }
-function look(e, i, lit, rgb) { const v = e.dots[i].view, size = lit ? BIG : DOT; v.setBounds_([0, 0, size, size]); v.layer().setCornerRadius_(size / 2); v.setBackgroundColor_(paint(rgb || (lit ? color() : COLORS.White), lit ? 1 : 0.85)); }
+function look(e, i, lit, rgb) { const v = e.dots[i].view, size = lit ? BIG : DOT; v.setBounds_([0, 0, size, size]); v.layer().setCornerRadius_(size / 2); v.setBackgroundColor_(paint(rgb || (lit ? color() : COLORS.White), lit ? 1 : 0.85)); v.setAlpha_(lit || !bare() ? 1 : 0); }
 function stretch(v, [x, y], [X, Y]) {           // a line between two places
   const long = Math.hypot(X - x, Y - y), c = long ? (X - x) / long : 1, s = long ? (Y - y) / long : 0;
   v.setBounds_([0, 0, long + LINE, LINE]); v.setCenter_([(x + X) / 2, (y + Y) / 2]); v.setTransform_([c, s, -s, c, 0, 0]);
@@ -35,7 +36,7 @@ function clear(e) {
   e.dots.forEach((d, i) => look(e, i, false));
 }
 function wrong(e) {                             // red for a moment
-  const turn = ++e.turn; if (trace() !== "Hidden") { for (const v of e.lines) v.setBackgroundColor_(paint(RED)); for (const i of trace() === SHORT ? e.dots.keys() : new Set(e.points)) look(e, i, true, RED); }      // a short trail does not show afterwards what was drawn
+  const turn = ++e.turn; if (trace() !== "Hidden") { for (const v of e.lines) v.setBackgroundColor_(paint(RED)); for (const i of trace() === SHORT ? bare() ? [] : e.dots.keys() : new Set(e.points)) look(e, i, true, RED); }      // a short trail does not show afterwards what was drawn
   e.points = []; e.marks = []; if (e.live) { e.live.removeFromSuperview(); e.live = null; } after(0.6, () => { if (e.turn === turn && shown.includes(e)) safely("clearing", clear, e); });
 }
 function add(e, i, at = e.dots[i].place, when = Date.now()) {
@@ -71,7 +72,7 @@ function meant(e, count) {
 }
 function finish(e) {
   const field = e.lock._entryField(); e.turn++; e.inside = -1; if (!e.points.length) return clear(e); const points = meant(e, Number(field.maxNumbersAllowed()));
-  if (!points) { cls("UINotificationFeedbackGenerator").alloc().init().notificationOccurred_(2); return wrong(e); }
+  if (!points) { cls("UINotificationFeedbackGenerator").alloc().init().notificationOccurred_(2); if (e.points.length > 2) post(WRONG); return wrong(e); }
   const sounds = e.lock.playsKeypadSounds(); e.lock.setPlaysKeypadSounds_(false); if (e.live) { e.live.removeFromSuperview(); e.live = null; }
   try {
     field.reset(); const turn = e.turn; after(3, () => { if (e.turn === turn && shown.includes(e)) safely("clearing", clear, e); });
@@ -87,7 +88,7 @@ function drawn(gesture) {
 function places(e) {                            // the points lie where the keys are
   const wanted = pref("zero") ? "1234567890" : "123456789", found = {}; for (const [i, key] of e.keys.entries()) { const c = String(ask(key, "stringCharacter") || (e.keys.length === 12 ? "123456789 0 "[i] : "")); if (/^\d$/.test(c)) found[c] = key; }
   if ([...wanted].some(c => !found[c])) throw new Error("keys are missing");
-  const at = key => key.superview().call("convertPoint:toView:", key.center(), e.over), list = [...wanted].map(c => ({ key: found[c], place: at(found[c]) }));
+  const at = key => key.superview().call("convertPoint:toView:", key.center(), e.over), list = [...wanted].map(c => ({ key: found[c], place: at(found[c]).map(pixel) }));
   const key = JSON.stringify(list.map(d => d.place)); if (e.places === key) return; e.places = key; for (const d of e.dots) d.view.removeFromSuperview();
   e.dots = list; let near = 1e9; list.forEach((a, i) => list.slice(i + 1).forEach(b => { near = Math.min(near, Math.hypot(a.place[0] - b.place[0], a.place[1] - b.place[1])); })); e.near = near;
   for (const d of e.dots) { d.view = round(DOT, COLORS.White); d.view.setCenter_(d.place); e.over.addSubview_(d.view); } clear(e);
@@ -105,7 +106,7 @@ function enter(lock) {
   const old = pad.viewWithTag_(TAG); if (old) old.removeFromSuperview(); const old2 = pad.viewWithTag_(TAG + 1); if (old2) old2.removeFromSuperview();
   Hand = Hand || newClass("GDPatternHand", "NSObject", { "drawn:": ["v@:@", (self, orig, g) => { safely("drawing", drawn, g); }], "swap:": ["v@:@", (self, orig, b) => { safely("the change", swap, b); }] }).alloc().init();
   const [, , w, h] = pad.bounds(), over = cls("UIView").alloc().initWithFrame_([0, 0, w, h]), button = cls("UIButton").buttonWithType_(1), press = cls("UILongPressGestureRecognizer").alloc().call("initWithTarget:action:", Hand, "drawn:");
-  press.setMinimumPressDuration_(0); over.setTag_(TAG); over.addGestureRecognizer_(press); pad.call("insertSubview:aboveSubview:", over, inner);      // below Emergency and Cancel
+  press.setMinimumPressDuration_(0); over.setTag_(TAG); if (pref("unseen") !== false) over.layer().setDisableUpdateMask_(UNSEEN); over.addGestureRecognizer_(press); pad.call("insertSubview:aboveSubview:", over, inner);      // below Emergency and Cancel
   button.setTag_(TAG + 1); button.call("addTarget:action:forControlEvents:", Hand, "swap:", 64); button.setTintColor_(paint(COLORS.White)); button.setFrame_([w / 2 - 40, inner.frame()[1] + Number(pad.ancillaryButtonOffset()) - 22, 80, 44]); pad.addSubview_(button);
   const e = { lock, pad, inner, over, swap: button, keys, dots: [], lines: [], live: null, points: [], at: null, inside: -1, turn: 0, digits: false, plain: "" };
   shown.push(e); places(e); face(e); if (!told) { told = true; log("the pattern is on the passcode screen"); }
@@ -136,7 +137,7 @@ else {
   if (cls(WORDS)) hook(WORDS, "layoutSubviews", (self, orig) => { orig(); unfit(); });      // a passcode with letters
   hook(LOCK, "resetForFailedPasscode", (self, orig) => { orig(); const e = of(self); if (e && !e.digits) safely("the end", wrong, e); });
   hook(PAD, "setVisible:animated:", (self, orig, visible, animated) => { orig(visible, animated); if (visible) safely("the pattern", () => { const lock = ask(self, "delegate"); if (lock && lock.isKindOfClass_(cls(LOCK))) arrive(lock); }); const e = shown.find(x => x.pad.isEqual_(self)); if (e) safely("hiding", () => { e.over.setAlpha_(visible ? 1 : 0); e.swap.setAlpha_(visible ? 1 : 0); }); });
-  hook("SBUIPasscodeLockViewBase", "_defaultStatusText", (self, orig) => { const plain = orig(), e = of(self); if (e) e.plain = String(plain); return on && !broken && isSimple(self) && !(e && e.digits) ? TITLE : plain; });
+  hook("SBUIPasscodeLockViewBase", "_defaultStatusText", (self, orig) => { const plain = orig(), e = of(self); if (e) e.plain = String(plain); return on && !broken && isSimple(self) && !(e && e.digits) && said() ? TITLE : plain; });
   const all = () => { for (const lock of views(SIMPLE)) safely("the pattern", arrive, lock); };
   onPrefs(() => { broken = false; misses = 0; for (const e of [...shown]) safely("the settings", leave, e); all(); });
   onSwitch(v => { on = v; broken = false; misses = 0; feel = null; if (v) all(); else for (const e of [...shown]) safely("the end", leave, e); });
