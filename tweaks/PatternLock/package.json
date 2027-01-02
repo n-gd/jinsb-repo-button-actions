@@ -1,7 +1,7 @@
 {
   "id": "com.ngd.patternlock",
   "name": "Pattern Lock",
-  "version": "1.0",
+  "version": "1.0.1",
   "author": "n-gd",
   "section": "Tweaks",
   "description": "Draw a pattern in place of typing your passcode.",

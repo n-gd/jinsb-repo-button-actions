@@ -5,14 +5,14 @@
 // stored, and nothing about what was drawn may ever go into the log. A drawing with another number of points than the
 // passcode has digits is not handed over: it does not count as an attempt.
 // Only for passcodes of 4 or 6 digits. After a restart iOS's keypad is there until the first unlock.
-const VERSION = "1.0";
-const LOCK = "SBUIPasscodeLockViewWithKeypad", SIMPLE = "SBUIPasscodeLockViewSimpleFixedDigitKeypad", PAD = "SBUIPasscodeLockNumberPad";
+const VERSION = "1.0.1";
+const LOCK = "SBUIPasscodeLockViewWithKeypad", SIMPLE = "SBUIPasscodeLockViewSimpleFixedDigitKeypad", PAD = "SBUIPasscodeLockNumberPad", WORDS = "SBUIPasscodeLockViewWithKeyboard";
 const COLORS = { White: [1, 1, 1], Blue: [0.25, 0.6, 1], Green: [0.3, 0.85, 0.45], Orange: [1, 0.6, 0.2], Pink: [1, 0.4, 0.65], Purple: [0.7, 0.45, 1] }, RED = [1, 0.27, 0.23];
 const DOT = 14, BIG = 24, LINE = 5, HOLD = 0.7, TAG = 260128;
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
 const french = String((ask(cls("NSLocale"), "preferredLanguages") || [])[0] || "").startsWith("fr");
 const TITLE = french ? "Dessine ton schéma" : "Draw your pattern", BACK = french ? "Schéma" : "Pattern";
-let on = true, broken = false, told = false, shown = [], Hand = null, feel = null;
+let on = true, broken = false, told = false, other = false, shown = [], Hand = null, feel = null;
 // shown: { lock, pad, inner, over, swap, keys, dots, near, lines, live, points, at, inside, turn, digits }
 
 const paint = (rgb, a = 1) => cls("UIColor").call("colorWithRed:green:blue:alpha:", ...rgb, a), color = () => COLORS[pref("color")] || COLORS.White;
@@ -97,12 +97,14 @@ function leave(e) {
   title(e);
 }
 function swap(button) { const e = shown.find(x => x.swap.isEqual_(button)); if (!e) return; clear(e); e.lock._entryField().reset(); e.digits = !e.digits; face(e); }
-function arrive(lock) { if (!on || broken || !isSimple(lock)) return; const e = of(lock); if (e) places(e); else enter(lock); }
+function unfit() { if (on && !other) { other = true; log("your passcode is not one of exactly 4 or 6 digits, so the pattern cannot be used: iOS's own screen stays"); } }
+function arrive(lock) { if (!on || broken) return; if (!isSimple(lock)) return unfit(); const e = of(lock); if (e) places(e); else enter(lock); }
 
 if (typeof newClass !== "function") log("not possible here: script tweaks have to stay without jinsb (on by default in jinsb 2.6, see the gear on its Log tab)");
 else if (!cls(SIMPLE) || !cls(PAD)) log("this iOS has another passcode screen");
 else {
   hook(LOCK, "layoutSubviews", (self, orig) => { orig(); safely("the pattern", arrive, self); });
+  if (cls(WORDS)) hook(WORDS, "layoutSubviews", (self, orig) => { orig(); unfit(); });      // a passcode with letters
   hook(LOCK, "resetForFailedPasscode", (self, orig) => { orig(); const e = of(self); if (e && !e.digits) safely("the end", wrong, e); });
   hook(PAD, "setVisible:animated:", (self, orig, visible, animated) => { orig(visible, animated); const e = shown.find(x => x.pad.isEqual_(self)); if (e) safely("hiding", () => { e.over.setAlpha_(visible ? 1 : 0); e.swap.setAlpha_(visible ? 1 : 0); }); });
   hook("SBUIPasscodeLockViewBase", "_defaultStatusText", (self, orig) => { const plain = orig(), e = of(self); if (e) e.plain = String(plain); return on && !broken && isSimple(self) && !(e && e.digits) ? TITLE : plain; });
@@ -110,5 +112,5 @@ else {
   onPrefs(() => { broken = false; for (const e of [...shown]) safely("the settings", leave, e); all(); });
   onSwitch(v => { on = v; broken = false; feel = null; if (v) all(); else for (const e of [...shown]) safely("the end", leave, e); });
   every(5, () => { for (const e of [...shown]) if (!e.lock.window()) { safely("the end", leave, e); e.lock.setNeedsLayout(); } });      // gone from the screen: if iOS shows it again, it asks for its layout first
-  after(0, all); log("ready");
+  after(0, all); log("ready, version " + VERSION + ": shows on the passcode screen");
 }
