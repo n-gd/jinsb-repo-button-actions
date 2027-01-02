@@ -1,0 +1,18 @@
+{
+  "id": "com.ngd.patternlock",
+  "name": "Pattern Lock",
+  "version": "1.0",
+  "author": "n-gd",
+  "section": "Tweaks",
+  "description": "Draw a pattern in place of typing your passcode.",
+  "prefs": [
+    { "key": "trace", "title": "Show while drawing", "kind": "choice", "default": "Line and points", "options": ["Line and points", "Points only", "Hidden"] },
+    { "key": "color", "title": "Color", "kind": "choice", "default": "White", "options": ["White", "Blue", "Green", "Orange", "Pink", "Purple"] },
+    { "key": "haptic", "title": "Vibrate on each point", "kind": "switch", "default": true },
+    { "key": "zero", "title": "Add a point for 0", "kind": "switch", "default": false },
+    { "key": "again", "title": "Use a point more than once", "kind": "switch", "default": true },
+    { "key": "hold", "title": "Hold a point to count it twice", "kind": "switch", "default": false },
+    { "key": "circles", "title": "Show the circles of the digits", "kind": "switch", "default": false },
+    { "kind": "note", "title": "The points are the keys 1 to 9 of the keypad without their digits: 1 2 3 on top, 7 8 9 below. Draw your passcode in its order. For 1 4 7 8 9 6, draw an L and go up. Your passcode stays the same and is not stored. It needs 4 or 6 digits. For a code with a 0 or the same digit twice in a row, turn on the settings for that. 123 on the passcode screen brings the keypad back. A pattern with too few or too many points is not an attempt, a wrong one is. After a restart the first unlock is on the keypad." }
+  ]
+}
