@@ -31,7 +31,5 @@ niveau peut avoir environ 5 minutes de retard. Quand le PC est éteint ou en vei
 
 ### L'icône
 
-Le réglage **Icon** propose les dessins qu'iOS a pour ce widget, et aucun n'est un ordinateur. Pour un MacBook, il faut la mini-app **PC Icons** : installe-la
-comme jinsb, avec l'outil qui signe tes apps, puis n'y touche plus. Elle ne fait rien et n'a pas besoin d'être ouverte. Sans elle, le PC a l'icône d'un clavier.
-
-Pour la fabriquer, sous Linux avec clang, lld et Pillow : `python3 app/build.py PC-Icons.ipa`.
+Le widget n'a pas de dessin d'ordinateur. **MacBook**, **Laptop**, **PC tower** et **Desktop** sont donc dessinés par le tweak, seulement sur le widget
+moyen (les quatre ronds en ligne). Avec une autre taille, choisis une des autres icônes : celles-là viennent d'iOS.
