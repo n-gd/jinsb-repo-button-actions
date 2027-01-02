@@ -1,0 +1,28 @@
+{
+  "id": "com.ngd.lyricsprobe",
+  "name": "Lyrics",
+  "version": "1.0",
+  "author": "n-gd",
+  "section": "Tweaks",
+  "description": "The synced lyrics of the Apple Music song playing, on a page of their own in a widget stack.",
+  "prefs": [
+    { "kind": "section", "title": "Widget stack" },
+    { "key": "size", "title": "Stack to use (the first one of this size)", "kind": "choice", "default": "Medium", "options": ["Medium", "Large", "Small"] },
+    { "key": "front", "title": "Turn the stack to the lyrics", "kind": "choice", "default": "When they arrive", "options": ["When they arrive", "At each song", "Never"] },
+    { "key": "pause", "title": "When paused, stay for", "kind": "choice", "default": "30 s", "options": ["10 s", "30 s", "1 min", "5 min", "Always"] },
+    { "key": "tap", "title": "Tap on the lyrics", "kind": "choice", "default": "Open Music", "options": ["Open Music", "Jump to the line", "Play / Pause", "Nothing"] },
+    { "kind": "section", "title": "Look" },
+    { "key": "back", "title": "Background", "kind": "choice", "default": "Cover colour", "options": ["Cover colour", "Blurred cover", "Black"] },
+    { "key": "text", "title": "Text size", "kind": "slider", "default": 20, "min": 12, "max": 32, "step": 1 },
+    { "key": "align", "title": "Text on the", "kind": "choice", "default": "Left", "options": ["Left", "Center", "Right"] },
+    { "key": "around", "title": "Lines before and after", "kind": "choice", "default": "2", "options": ["0", "1", "2"] },
+    { "key": "words", "title": "Word by word", "kind": "switch", "default": true },
+    { "key": "duet", "title": "Duets: second voice on the other side", "kind": "switch", "default": true },
+    { "key": "shift", "title": "Lyrics early (ms), negative = late", "kind": "slider", "default": 0, "min": -2000, "max": 2000, "step": 50 },
+    { "kind": "section", "title": "Apple Music account" },
+    { "key": "user", "title": "User token (media-user-token)", "kind": "text", "default": "" },
+    { "key": "dev", "title": "Developer token (Bearer)", "kind": "text", "default": "" },
+    { "key": "store", "title": "Country (fr, us, ...)", "kind": "text", "default": "fr" },
+    { "kind": "note", "title": "You need an Apple Music subscription. On a computer, sign in at music.apple.com, open the developer tools (F12), Network, play a song and click a request to amp-api.music.apple.com. In its request headers, copy the value of the media-user-token cookie into User token, and what follows Authorization: Bearer into Developer token. The user token is private: whoever has it can use your Apple Music. Both run out after some months, and the page then tells you. The lyrics page is added as iOS adds its Siri suggestions, so it is never saved in your Home Screen." }
+  ]
+}
