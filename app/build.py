@@ -2,7 +2,7 @@
 """Builds PC Icons, an unsigned .ipa, on Linux with clang and lld, without Apple's SDK.   build.py <out.ipa>
 
 The Batteries widget of iOS asks which type of device "Bluetooth product 76:N" is and draws the symbol of that type. An
-installed app may declare such types. The numbers here are the ones in tweaks/PCBattery/tweak.js.
+installed app may declare such types. tweaks/PCBattery/tweak.js uses the MacBook's number.
 (The idea comes from AirBridge, github.com/ShazanZaidii/AirBridge, which does this on the Mac.)
 """
 import pathlib, plistlib, subprocess, sys, tempfile, zipfile

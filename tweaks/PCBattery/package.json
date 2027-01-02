@@ -1,15 +1,15 @@
 {
   "id": "com.ngd.pcbattery",
   "name": "PC Battery",
-  "version": "1.1",
+  "version": "1.2",
   "author": "n-gd",
   "section": "Tweaks",
   "description": "Shows the battery of your Windows PC in the Batteries widget.",
   "prefs": [
     { "key": "url", "title": "Address given by the PC", "kind": "text", "default": "" },
     { "key": "name", "title": "Name", "kind": "text", "default": "PC" },
-    { "key": "icon", "title": "Icon", "kind": "choice", "default": "MacBook", "options": ["MacBook", "Laptop", "PC tower", "Desktop", "Keyboard", "Mouse", "Game controller", "Speaker"] },
+    { "key": "icon", "title": "Icon", "kind": "choice", "default": "Keyboard", "options": ["Keyboard", "Mouse", "Trackpad", "Game controller", "Speaker", "Headphones", "Apple TV", "HomePod", "Phone", "Bluetooth", "MacBook (needs PC Icons)"] },
     { "key": "keep", "title": "Keep the last level when the PC is off", "kind": "switch", "default": false },
-    { "kind": "note", "title": "The PC writes its level to a Gist on GitHub, so it works anywhere, also without your Wi-Fi. Run server/battery from this tweak's repository on the PC once: it gives you the address. The level can be about 5 minutes late. When the PC is off or asleep it leaves the widget within an hour. The icons of computers need the small app PC Icons from this tweak's repository: it only has to be installed. Without it the PC is shown as a keyboard." }
+    { "kind": "note", "title": "The PC writes its level to a Gist on GitHub, so it works anywhere, also without your Wi-Fi. Run server/battery from this tweak's repository on the PC once: it gives you the address. The level can be about 5 minutes late. When the PC is off or asleep it leaves the widget within an hour. These are the icons iOS has there, and none is a computer. MacBook needs the small app PC Icons from this tweak's repository, without it a keyboard is shown." }
   ]
 }
