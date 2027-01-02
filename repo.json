@@ -116,12 +116,12 @@
   {
    "id": "com.ngd.stickers",
    "name": "Stickers",
-   "version": "1.2",
+   "version": "1.3",
    "author": "n-gd",
    "description": "The stickers of the Stickerboard keyboard in a panel over any app: send them with a tap, sort them into folders, put them in order.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.stickers-1.2.json",
-   "sha256": "08f75e41b9e261b1fa1bafb615ead49ecca2e9365988f17cefdb45f71dad5ea7",
+   "file": "packages/com.ngd.stickers-1.3.json",
+   "sha256": "e977a842d65f36dc5904b11fe930877dd62748aa94ae5067e3517944a6386474",
    "icon": "icons/com.ngd.stickers.png"
   },
   {
