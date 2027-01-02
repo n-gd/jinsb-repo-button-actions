@@ -5,7 +5,7 @@
 // is that of the names. So order is a number in front of a name here ("0001~ cat.png", "01~ Cats"). Its button "Import"
 // replaces that whole folder by what lies in the app's Documents: every change is made there too.
 // The swipe on the keyboard, the panel over every app and the pasting are done the way ClipLog of jinsb does them.
-const VERSION = "1.1", TOGGLE = "com.ngd.stickers.toggle", APP = "com.crossbowffs.stickerboard", INSIDE = "/Library/Application Support/com.crossbowffs.stickerboard";
+const VERSION = "1.2", TOGGLE = "com.ngd.stickers.toggle", APP = "com.crossbowffs.stickerboard", INSIDE = "/Library/Application Support/com.crossbowffs.stickerboard";
 const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i, TYPES = [["com.compuserve.gif", "gif"], ["public.png", "png"], ["public.jpeg", "jpg"], ["public.heic", "heic"], ["org.webmproject.webp", "webp"], ["public.tiff", "tiff"]];
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
 const said = new Set(), once = text => { if (!said.has(text)) { said.add(text); log(text); } };
@@ -111,7 +111,7 @@ const ending = path => (/\.([^.]+)$/.exec(path) || [])[1].toLowerCase(), bytes =
 
 // ---------------- sending ----------------
 // Command-V, as ClipLog does it: SpringBoard makes the key events, and the field that has the keyboard pastes.
-let client = 0n;
+let client = 0n, copied = -1;              // copied: the number of the pasteboard with a sticker of ours on it
 function pasteKeys() {
   const tools = typeof __jinsb === "object" && __jinsb && __jinsb.tools, C = tools && tools.C; if (typeof C !== "function") { once("this jinsb does not let a script press keys: paste by hand"); return false; }
   const nothing = C("CFAllocatorGetDefault"); client = client || C("IOHIDEventSystemClientCreate", nothing); if (!client) { once("iOS gives no way to press keys: paste by hand"); return false; }
@@ -121,7 +121,7 @@ function pasteKeys() {
 }
 function send(path) {
   const kind = ending(path), most = { "Large": 512, "Medium": 320, "Small": 160 }[pref("size")], asIs = kind === "gif" || !most && /^(png|jpe?g)$/.test(kind), data = asIs ? bytes(path) : png(open(path), most || 2048)[0]; if (!data) throw new Error("the file cannot be read");
-  cls("UIPasteboard").generalPasteboard().call("setData:forPasteboardType:", data, kind === "gif" ? "com.compuserve.gif" : asIs && kind !== "png" ? "public.jpeg" : "public.png");
+  cls("UIPasteboard").generalPasteboard().call("setData:forPasteboardType:", data, kind === "gif" ? "com.compuserve.gif" : asIs && kind !== "png" ? "public.jpeg" : "public.png"); copied = Number(cls("UIPasteboard").generalPasteboard().changeCount());
   if (pref("haptic") !== false) safely("the tap", () => cls("UIImpactFeedbackGenerator").alloc().initWithStyle_(0).impactOccurred());
   const closes = pref("closes") !== false; if (closes) close(); else tell(T.copied); if (pref("paste") !== false) after(closes ? 0.15 : 0.02, () => safely("pasting", pasteKeys));
 }
@@ -148,8 +148,11 @@ function addCopied() {
   const look = () => { if (!op.isFinished()) return left-- > 0 ? after(0.1, () => safely("adding", look)) : tell(T.failed); if (waiting === op) waiting = null; const data = op.result(); if (!data) return tell(T.noCopy); if (!prepare()) return tell(T.failed);
     const dir = pack.trash ? "" : pack.dir, rel = free(dir, "sticker-" + new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-") + "." + kind[1]), good = roots().map(r => { folder(r + "/" + dir); return !!data.call("writeToFile:atomically:", r + "/" + rel, true); })[0]; log("a copied picture was", good ? "added" : "not added"); refresh(dir); tell(good ? T.added : T.failed); }; look();
 }
+// iOS also asks whether an app may paste what the Home Screen copied: that is answered as long as a sticker from here is on the
+// pasteboard. As soon as anything else is copied, iOS asks as always.
 safely("the question of iOS", () => hook("SBAlertItemsController", "activateAlertItem:", (self, orig, item) => {
-  const ours = safely("the question of iOS", () => !!waiting && !waiting.isFinished() && !!item && item.isKindOfClass_(cls("SBUserNotificationAlert")) && String(item.valueForKey_("alertSource")) === "pasted"); if (!ours) return orig(); waiting = null; after(0, () => item.call("_sendResponseAndCleanUp:", 1));
+  const ours = safely("the question of iOS", () => { if (!item || !item.isKindOfClass_(cls("SBUserNotificationAlert")) || String(item.valueForKey_("alertSource")) !== "pasted") return false; if (waiting && !waiting.isFinished()) { waiting = null; return true; }
+    return on && pref("allow") !== false && copied >= 0 && Number(cls("UIPasteboard").generalPasteboard().changeCount()) === copied; }); if (!ours) return orig(); once("the question whether an app may paste was answered"); after(0, () => item.call("_sendResponseAndCleanUp:", 1));
 }));
 
 // ---------------- the panel ----------------

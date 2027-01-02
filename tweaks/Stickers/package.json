@@ -1,7 +1,7 @@
 {
   "id": "com.ngd.stickers",
   "name": "Stickers",
-  "version": "1.1",
+  "version": "1.2",
   "author": "n-gd",
   "section": "Tweaks",
   "description": "The stickers of the Stickerboard keyboard in a panel over any app: send them with a tap, sort them into folders, put them in order.",
@@ -12,6 +12,7 @@
     { "kind": "note", "title": "ClipLog uses the swipe up too: if you have it, choose another way here. In Boutons the action is called Stickers." },
     { "kind": "section", "title": "Send" },
     { "key": "paste", "title": "Paste by itself", "kind": "switch", "default": true },
+    { "key": "allow", "title": "Allow pasting stickers without asking", "kind": "switch", "default": true },
     { "key": "closes", "title": "Close after a sticker", "kind": "switch", "default": true },
     { "key": "size", "title": "Size that is sent (GIFs stay as they are)", "kind": "choice", "default": "Original", "options": ["Original", "Large", "Medium", "Small"] },
     { "key": "haptic", "title": "Short vibration", "kind": "switch", "default": true },
