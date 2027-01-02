@@ -280,7 +280,7 @@ function closeAll(keep) {                     // from the Home Screen: iOS would
   ACTIONS["Home Screen"](); after(0.5, () => closeApps(keep));
 }
 const switcherController = () => onScene("switcherController");
-const switcherOpen = () => { const c = switcherController(); return has(c, "isMainSwitcherVisible") && !!c.isMainSwitcherVisible(); };
+const switcherOpen = () => { if (bar.up) return true; const c = switcherController(); return has(c, "isMainSwitcherVisible") && !!c.isMainSwitcherVisible(); };
 function middleCard() {                       // { card, id } of the app switcher, or null
   if (!switcherOpen()) return null;
   let best = null; const middle = cls("UIScreen").mainScreen().bounds()[2] / 2;
@@ -485,7 +485,7 @@ const ACTIONS = {
 };
 
 // ---- hooks ----
-const VERSION = "1.6";
+const VERSION = "1.7";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 
@@ -819,8 +819,8 @@ listen("SpringBoard", "frontDisplayDidChange:", (self, orig, display) => {
 });
 
 // ---- buttons in the app switcher ----
-// They lie in the switcher's own view, over the cards, and take only the touches on themselves. iOS says when the switcher
-// has come to rest (then they appear) and when it starts to go somewhere else (then they leave).
+// They lie in the switcher's own view, over the cards, and take only the touches on themselves. They come and go as soon as
+// iOS has decided where a swipe ends, along with the cards. When all has come to rest it is checked once more.
 const SPOTS = ["switcher1", "switcher2", "switcher3", "switcher4"], BAR = 260214, MANY = 96;
 const SYMBOLS = {
   "Do Nothing": "circle", "Sequence 1": "1.square.fill", "Sequence 2": "2.square.fill", "Sequence 3": "3.square.fill",
@@ -834,7 +834,7 @@ const SYMBOLS = {
   "Lock": "lock.fill", "Rotation Lock": "lock.rotation", "Dark Mode": "circle.lefthalf.filled", "Keep Screen On": "cup.and.saucer.fill", "Brightness Up": "sun.max.fill", "Brightness Down": "sun.min.fill",
   "Wi-Fi": "wifi", "Bluetooth": "antenna.radiowaves.left.and.right", "Airplane Mode": "airplane", "Low Power Mode": "battery.25", "Power Off": "power",
 };
-const bar = { view: null, look: "", hand: null, icons: [] };
+const bar = { view: null, up: false, look: "", hand: null, icons: [] };
 const quietly = (what, f) => { try { return f(); } catch (e) { log(what + ":", String(e && e.message || e)); return null; } };
 const white = () => cls("UIColor").whiteColor();
 function symbol(name, size) { const image = name && cls("UIImage").call("systemImageNamed:", name); return image ? image.call("imageWithConfiguration:", cls("UIImageSymbolConfiguration").call("configurationWithPointSize:weight:", size * 0.38, 6)) : null; }
@@ -855,29 +855,35 @@ function glassButton(spot, name, size) {
   f.setUserInteractionEnabled_(false); b.addSubview_(f); b.setTag_(SPOTS.indexOf(spot) + 1); b.setAccessibilityLabel_(name); b.call("addTarget:action:forControlEvents:", bar.hand, "pressed:", 64); bar.icons.push([b, f]);
   return b;
 }
-function hideBar() { const v = bar.view; bar.view = null; bar.look = ""; bar.icons = []; if (v) v.removeFromSuperview(); }
-function showBar(controller) {
-  const screen = send(controller, "contentViewController"), above = screen && screen.view(); if (!above) return;
+function hideBar() { if (bar.up) { bar.up = false; bar.view.removeFromSuperview(); } }       // kept for the next time
+function showBar(screen) {
+  const above = screen && screen.view(); if (!above) return;
   const [, , w, h] = above.bounds(), used = SPOTS.filter(actionFor), size = setting("switcherSize", 56, 40, 80) * 1000;
   if (!used.length || w > h) return hideBar();                         // on its side the cards leave no room
   const look = JSON.stringify([w, h, size, pref("switcherHeight"), used.map(s => [s, actionFor(s), pref(s + "Icon")]), APPS.map(a => pref(a))]);
-  if (bar.view && bar.look === look && bar.view.superview()) return above.bringSubviewToFront_(bar.view);
-  hideBar(); const left = above.viewWithTag_(BAR); if (left) left.removeFromSuperview();
+  if (bar.up && bar.look === look) return above.bringSubviewToFront_(bar.view);
+  hideBar(); if (bar.view && bar.look === look) return appear(above);
+  const left = above.viewWithTag_(BAR); if (left) left.removeFromSuperview();
   bar.hand = bar.hand || newClass("GDSwitcherHand", "NSObject", { "pressed:": ["v@:@", (self, orig, b) => { quietly("the button", () => { fire(SPOTS[b.tag() - 1]); }); }] }).alloc().init();
   const step = used.length > 1 ? Math.max(size + 4, Math.min(MANY, (w - 48 - size) / (used.length - 1))) : 0, wide = step * (used.length - 1) + size;
   const y = Math.min(h - size - 12, Math.max(0, h * 0.905 - size / 2 - setting("switcherHeight", 0, -40, 60) * 1000));
-  const v = make("UIView", "initWithFrame:", [(w - wide) / 2, y, wide, size]); v.setTag_(BAR);
+  const v = bar.view = make("UIView", "initWithFrame:", [(w - wide) / 2, y, wide, size]); v.setTag_(BAR); bar.look = look; bar.icons = [];
   used.forEach((spot, i) => { const b = glassButton(spot, actionFor(spot), size); b.setFrame_([i * step, 0, size, size]); v.addSubview_(b); });
-  v.setAlpha_(0); above.addSubview_(v); for (const [b, f] of bar.icons) b.bringSubviewToFront_(f);
-  bar.view = v; bar.look = look; if (!bar.told) { bar.told = true; log("app switcher:", used.length, "buttons in place"); }
-  if (quietly("fading", () => { cls("UIView").call("animateWithDuration:animations:", 0.18, callback(() => { v.setAlpha_(1); })); return true; }) !== true) v.setAlpha_(1);
+  appear(above); if (!bar.told) { bar.told = true; log("app switcher:", used.length, "buttons in place"); }
 }
+function appear(above) {
+  const v = bar.view; v.setAlpha_(0); above.addSubview_(v); bar.up = true; for (const [b, f] of bar.icons) b.bringSubviewToFront_(f);
+  if (quietly("fading", () => { cls("UIView").call("animateWithDuration:animations:", 0.15, callback(() => { v.setAlpha_(1); })); return true; }) !== true) v.setAlpha_(1);
+}
+listen("SBFluidSwitcherViewController", "performTransitionWithContext:animated:completion:", (self, orig, context) => {
+  orig(); quietly("the way", () => { if (Number(context.layoutState().unlockedEnvironmentMode()) === 2) showBar(self); else hideBar(); });
+});
 const MOVES = "layoutStateTransitionCoordinator:transitionDid";
 listen("SBSwitcherController", MOVES + "BeginWithTransitionContext:", (self, orig, c, context) => {
-  orig(); if (bar.view) quietly("the switcher leaves", () => { if (Number(context.toLayoutState().unlockedEnvironmentMode()) !== 2) hideBar(); });
+  orig(); if (bar.up) quietly("the switcher leaves", () => { if (Number(context.toLayoutState().unlockedEnvironmentMode()) !== 2) hideBar(); });
 });
 listen("SBSwitcherController", MOVES + "EndWithTransitionContext:", (self, orig) => {
-  orig(); quietly("the switcher", () => { if (self.isMainSwitcherVisible()) showBar(self); else hideBar(); });
+  orig(); quietly("the switcher", () => { if (self.isMainSwitcherVisible()) showBar(send(self, "contentViewController")); else hideBar(); });
 });
 
 onSwitch(on => {

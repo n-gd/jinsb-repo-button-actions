@@ -336,7 +336,8 @@ function switcher(prefs, { apps = ["a.a", "b.b", "q.q"], middle = 1, size = [320
   const context = mode => ({ toLayoutState: () => ({ unlockedEnvironmentMode: () => mode }) });
   w.enter = () => { w.hooks[BEGIN](control, () => {}, null, context(2)); open = true; w.hooks[END](control, () => {}, null, context(2)); };
   w.leave = mode => { w.hooks[BEGIN](control, () => {}, null, context(mode)); open = mode === 2; w.hooks[END](control, () => {}, null, context(mode)); };
-  Object.assign(w, { did: sent, bars: () => above.raw.subs, buttons: () => above.raw.subs.length ? above.raw.subs[0].raw.subs.map(b => b.raw) : [], tap(i) { w.buttons()[i].press(); w.wait(2); } });
+  const perform = mode => w.hooks["SBFluidSwitcherViewController performTransitionWithContext:animated:completion:"](content, () => {}, { layoutState: () => ({ unlockedEnvironmentMode: () => mode }) }, true, null);
+  Object.assign(w, { made, decide: perform, did: sent, bars: () => above.raw.subs, buttons: () => above.raw.subs.length ? above.raw.subs[0].raw.subs.map(b => b.raw) : [], tap(i) { w.buttons()[i].press(); w.wait(2); } });
   return w;
 }
 const places = w => { const [x, , wide] = w.bars()[0].raw.set.frame; return w.buttons().map(b => b.set.frame[0] + x + b.set.frame[2] / 2); };
@@ -349,6 +350,9 @@ test("app switcher: Quit App swipes the card in the middle away", () => { for (c
 test("app switcher: closing others keeps the card in the middle and the music", () => { const w = switcher({ switcher1: "Close Other Apps" }); w.front("a.a"); w.enter(); w.tap(0); assert.deepEqual(w.did, [["close", "a.a"]]); });
 test("app switcher: closing all goes home first", () => { let w = switcher({ switcher1: "Close All Apps", switcher2: "Close All but Music" }); w.enter(); w.tap(0); assert.deepEqual(w.did, [["home"], ["close", "a.a"], ["close", "b.b"], ["close", "q.q"]]); assert.equal(w.bars().length, 0); w.did.length = 0; w.enter(); w.tap(1); assert.deepEqual(w.did, [["home"], ["close", "a.a"], ["close", "b.b"]]); });
 test("app switcher: Relaunch App ends the card in the middle, then opens it", () => { const w = switcher({ switcher1: "Relaunch App" }); w.front("a.a"); w.enter(); w.tap(0); assert.deepEqual(w.did, [["end", "b.b"], ["open", "b.b"]]); });
+test("app switcher: the buttons come and go with iOS's decision, and already mean the card in the middle; built once", () => {
+  const w = switcher({ switcher1: "App Settings" }); w.front("a.a"); w.decide(2); assert.equal(w.bars().length, 1); w.tap(0); assert.deepEqual(w.did, [["url", "app-prefs:b.b"]]); w.enter(); assert.equal(w.bars().length, 1);
+  w.decide(3); assert.equal(w.bars().length, 0); w.leave(3); assert.equal(w.bars().length, 0); const built = () => w.made.filter(v => v.kind === "button").length, n = built(); w.decide(2); w.enter(); assert.equal(w.bars().length, 1); assert.equal(built(), n); assert.equal(w.bars()[0].raw.set.alpha, 1); });
 test("app switcher: settings, notifications and App Store are those of the card in the middle, not of the app in front", () => {
   const all = { switcher1: "App Settings", switcher2: "App Notifications", switcher3: "App Store Page" }, apps = ["a.a", "b.b", "q.q", "com.apple.Preferences"]; let w = switcher(all, { apps }); w.front("a.a"); w.enter(); for (const i of [0, 1, 2]) w.tap(i);
   assert.deepEqual(w.did, [["url", "app-prefs:b.b"], ["url", "app-prefs:b.b&target=com.apple.settings.notifications"], ["url", "itms-apps://apps.apple.com/app/id42"]]);
