@@ -22,7 +22,7 @@ Des tweaks pour [jinsb](https://github.com/34306/jinsb), sur iOS 27. Dans jinsb,
 | **Pattern Lock** | Un schéma à dessiner à la place du code de l'iPhone |
 | **PC Battery** | Ajoute la batterie de ton PC Windows au widget Batteries ([guide](server/battery/README.md)) |
 | **Quiet Screenshots** | Les apps ne réagissent plus à tes captures d'écran |
-| **Vibration Tile** | Un bouton du centre de contrôle pour couper ou remettre les vibrations |
+| **Vibration and Location** | Des boutons du centre de contrôle pour couper ou remettre les vibrations et la localisation, à l'endroit que tu choisis |
 
 **Boutons** reconnaît un, deux ou trois appuis, l'appui maintenu et les boutons pressés ensemble. Un bouton sans action reste géré par iOS, et l'appel d'urgence ne change pas.
 
@@ -36,7 +36,7 @@ Des tweaks pour [jinsb](https://github.com/34306/jinsb), sur iOS 27. Dans jinsb,
 
 **DittoLink** envoie tes copies sur ton réseau sans chiffrement, sauf ce qu'un gestionnaire de mots de passe marque comme confidentiel. Une pastille sur l'heure, un point, un symbole ou le contour de la Dynamic Island montre l'envoi en cours, l'arrivée ou l'échec. Hors de chez toi, il peut passer par Tailscale ([guide](server/ditto/README.md)).
 
-**Pattern Lock** ne change pas ton code : les points sont les touches 1 à 9, sans leurs chiffres, et rien n'est enregistré. Un point seulement traversé, comme le 5 entre deux coins, est retiré s'il est en trop. Pour le même chiffre deux fois de suite, sors du point et reviens. Il faut un code de 4 ou 6 chiffres. Tu peux choisir des faux points : ils s'affichent et réagissent comme les autres, mais ne comptent pas. **123** remet le clavier, et le premier déverrouillage après un redémarrage se fait au clavier. Le schéma n'apparaît pas sur les captures d'écran, et tu peux cacher ses points.
+**Pattern Lock** ne change pas ton code : les points sont les touches 1 à 9, sans leurs chiffres, et rien n'est enregistré. Un point seulement traversé, comme le 5 entre deux coins, est retiré s'il est en trop. Pour le même chiffre deux fois de suite, sors du point et reviens. Il faut un code de 4 ou 6 chiffres. Tu peux choisir des faux points : ils s'affichent et réagissent comme les autres, mais ne comptent pas. **123** remet le clavier, et le premier déverrouillage après un redémarrage se fait au clavier. Le schéma n'apparaît pas sur les captures d'écran, et tu peux cacher ses points, ou ne les montrer qu'un instant.
 
 **Intruder Photo** prend la photo juste après un code faux, un bon code ou Face ID, selon tes réglages. Il peut tenir compte de l'heure et du lieu, et envoyer aussi la photo au PC avec DittoLink. Sinon, elle reste dans Photos. Le point vert d'iOS s'allume pendant la prise.
 
@@ -62,7 +62,7 @@ Tweaks for [jinsb](https://github.com/34306/jinsb) on iOS 27. In jinsb, open Sou
 | **Pattern Lock** | A pattern to draw in place of the iPhone's passcode |
 | **PC Battery** | Adds the battery of your Windows PC to the Batteries widget ([guide, in French](server/battery/README.md)) |
 | **Quiet Screenshots** | Apps no longer react to your screenshots |
-| **Vibration Tile** | A Control Center button that turns vibrations on and off |
+| **Vibration and Location** | Control Center buttons for vibrations and Location Services, where you want them. The round button at the top is an idea of [Location Toggle](https://github.com/JayyBG/jinsb-cooltweaks) by jxyytf |
 
 **Boutons** tells one, two and three presses, a hold and buttons pressed together apart. A button without an action stays with iOS, and Emergency SOS is unchanged.
 
@@ -76,7 +76,7 @@ Tweaks for [jinsb](https://github.com/34306/jinsb) on iOS 27. In jinsb, open Sou
 
 **DittoLink** sends your copies over your network without encryption, except what a password manager marks as concealed. A pill over the clock, a dot, a symbol or the outline of the Dynamic Island shows that something is being sent, has arrived or failed. Away from home it can go through Tailscale.
 
-**Pattern Lock** leaves your passcode as it is: the points are the keys 1 to 9 without their digits, and nothing is stored. A point that is only crossed, like the 5 between two corners, is left out if it is one too many. For the same digit twice in a row, leave the point and come back. It needs a passcode of 4 or 6 digits. You can choose fake points: they look and react like the others, but do not count. **123** brings the keypad back, and the first unlock after a restart is on the keypad. The pattern is left out of screenshots, and its points can be hidden.
+**Pattern Lock** leaves your passcode as it is: the points are the keys 1 to 9 without their digits, and nothing is stored. A point that is only crossed, like the 5 between two corners, is left out if it is one too many. For the same digit twice in a row, leave the point and come back. It needs a passcode of 4 or 6 digits. You can choose fake points: they look and react like the others, but do not count. **123** brings the keypad back, and the first unlock after a restart is on the keypad. The pattern is left out of screenshots, and its points can be hidden, or shown only for a moment.
 
 **Intruder Photo** takes the photo just after a wrong code, a right one or Face ID, as you choose. It can go by the time and the place, and also send the photo to the PC with DittoLink. Otherwise it stays in Photos. iOS shows its green dot meanwhile.
 

@@ -1,12 +1,21 @@
 {
   "id": "com.ngd.vibrationtile",
-  "name": "Vibration Tile",
-  "version": "1.0",
+  "name": "Vibration and Location",
+  "version": "2.0",
   "author": "n-gd",
   "section": "Tweaks",
-  "description": "A Control Center button that turns vibrations on and off.",
+  "description": "Control Center buttons that turn vibrations and Location Services on and off. You choose where each one is.",
   "prefs": [
-    { "key": "tile", "title": "Button to use", "kind": "choice", "default": "Dark Mode", "options": ["Dark Mode", "Rotation Lock", "Silent Mode", "None"] },
-    { "kind": "note", "title": "Add this button to Control Center: it becomes Vibration, and is lit while vibrations are on. Dark Mode is the best choice, as holding the brightness slider still has it. Off also silences the vibration of emergency alerts. None gives the button back." }
+    { "kind": "section", "title": "Vibration" },
+    { "key": "vibration", "title": "Where", "kind": "choice", "default": "Next to the plus", "options": ["Next to the plus", "Next to the power button", "Dark Mode tile", "Rotation Lock tile", "Silent Mode tile", "Off"] },
+    { "key": "vibrationx", "title": "Move right or left", "kind": "slider", "default": 0, "min": -150, "max": 150, "step": 1 },
+    { "key": "vibrationy", "title": "Move down or up", "kind": "slider", "default": 0, "min": -40, "max": 60, "step": 1 },
+    { "kind": "section", "title": "Location" },
+    { "key": "location", "title": "Where", "kind": "choice", "default": "Next to the power button", "options": ["Next to the plus", "Next to the power button", "Dark Mode tile", "Rotation Lock tile", "Silent Mode tile", "Off"] },
+    { "key": "locationx", "title": "Move right or left", "kind": "slider", "default": 0, "min": -150, "max": 150, "step": 1 },
+    { "key": "locationy", "title": "Move down or up", "kind": "slider", "default": 0, "min": -40, "max": 60, "step": 1 },
+    { "key": "locked", "title": "Also while the iPhone is locked", "kind": "switch", "default": false },
+    { "kind": "note", "title": "Moving is for the round buttons at the top. A tile is one of iOS's own buttons in Control Center that becomes this one: add it there first. Dark Mode is the best choice, as holding the brightness slider still has it." },
+    { "kind": "note", "title": "Without vibrations, emergency alerts do not vibrate either. Without location, no app knows where you are, and Find My does not find this iPhone. Both stay as you last set them if you remove the tweak." }
   ]
 }
