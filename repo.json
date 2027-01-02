@@ -50,12 +50,12 @@
   {
    "id": "com.ngd.lyricsprobe",
    "name": "Lyrics",
-   "version": "1.4",
+   "version": "1.5",
    "author": "n-gd",
    "description": "The synced lyrics of the Apple Music song playing, in a widget stack, on the Lock Screen and in StandBy.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.lyricsprobe-1.4.json",
-   "sha256": "69eab7d0ed3b6439db61ede4b02bba9dedba0ff7552f0e98afae604c6a1f1e6c",
+   "file": "packages/com.ngd.lyricsprobe-1.5.json",
+   "sha256": "5dff22bb30f759f7c43249c0fbbbe1886b4c7112774de547523a625004faa1ca",
    "icon": "icons/com.ngd.lyricsprobe.png"
   },
   {
