@@ -94,12 +94,12 @@
   {
    "id": "com.ngd.patternlock",
    "name": "Pattern Lock",
-   "version": "1.5",
+   "version": "1.6",
    "author": "n-gd",
    "description": "Draw a pattern in place of typing your passcode.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.patternlock-1.5.json",
-   "sha256": "b5ef33f1462469872df86a289434de81ba8e49fc6f8fd36efff02b5ac6211060",
+   "file": "packages/com.ngd.patternlock-1.6.json",
+   "sha256": "89f3d3624e968e6a2dca9f5e672a531d401f37108d252aa83aba3542d5c2f1e4",
    "icon": "icons/com.ngd.patternlock.png"
   },
   {
