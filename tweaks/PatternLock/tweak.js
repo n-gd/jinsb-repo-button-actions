@@ -6,7 +6,7 @@
 // passcode has digits is not handed over: it does not count as an attempt. If it has too many, those that the finger only
 // crossed on its way are left out.
 // Only for passcodes of 4 or 6 digits. After a restart iOS's keypad is there until the first unlock.
-const VERSION = "1.4";
+const VERSION = "1.5";
 const LOCK = "SBUIPasscodeLockViewWithKeypad", SIMPLE = "SBUIPasscodeLockViewSimpleFixedDigitKeypad", PAD = "SBUIPasscodeLockNumberPad", WORDS = "SBUIPasscodeLockViewWithKeyboard";
 const COLORS = { White: [1, 1, 1], Blue: [0.25, 0.6, 1], Green: [0.3, 0.85, 0.45], Orange: [1, 0.6, 0.2], Pink: [1, 0.4, 0.65], Purple: [0.7, 0.45, 1] }, RED = [1, 0.27, 0.23];
 const SHORT = "Short trail", NEAR = 0.3, LEFT = 0.35;      // in distances between two keys: how near a point is reached, and left
@@ -67,9 +67,14 @@ function crossed(e, k) {
   const [ax, ay, bx, by] = [m[k].from[0] - m[k - 1].to[0], m[k].from[1] - m[k - 1].to[1], m[k + 1].from[0] - m[k].to[0], m[k + 1].from[1] - m[k].to[1]];
   return (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1) > 0.8;
 }
+// Was the finger clearly slower on it than on the way there and away again? Then it is meant, however straight the line is.
+function slowed(e, k) {
+  const m = e.marks, [a, b, c] = [m[k - 1], m[k], m[k + 1]], far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), way = far(a.to, b.from) + far(b.to, c.from), time = b.since - a.since - a.stay + c.since - b.since - b.stay;
+  return b.stay > 120 && way > 0 && b.stay > 1.8 * far(b.from, b.to) * time / way;
+}
 function meant(e, count) {
-  const extra = e.points.length - count; if (extra <= 0) return extra ? null : e.points;
-  const list = e.points.map((_, k) => k).filter(k => crossed(e, k)).sort((a, b) => e.marks[a].stay - e.marks[b].stay); if (list.length < extra) return null;
+  const extra = e.points.length - count; if (extra <= 0) return extra ? null : e.points; if (pref("crossed") === false) return null;
+  const list = e.points.map((_, k) => k).filter(k => crossed(e, k) && !slowed(e, k)).sort((a, b) => e.marks[a].stay - e.marks[b].stay); if (list.length < extra) return null;
   if (list.length > extra && !(e.marks[list[extra - 1]].stay < e.marks[list[extra]].stay * 0.6)) return null;
   const out = list.slice(0, extra); return e.points.filter((_, k) => !out.includes(k));
 }

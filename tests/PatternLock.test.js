@@ -39,6 +39,9 @@ const real = Date.now(); Date.now = () => real;      // a whole stroke takes no 
     for (const code of ["1962", "9134", "9136", "1919"]) { const p = four(); ride(p, [...code]); assert.deepEqual(p.entered, [code]); } let p;
     p = phone({ digits: 6, code: "-" }); p.layout(); ride(p, ["9", "1", "3", "6", "8"], ["2"]); assert.deepEqual(p.entered, ["912368"]); ride(p, ["9", "1", "3", "6", "8"]); assert.equal(p.entered.length, 1);      // the 2 slowly, the 5 quickly; both alike: no attempt
     p = four(); ride(p, ["1", out("1")(p), "1", "9", "6"]); assert.deepEqual(p.entered, ["1196"]); p = four(); ride(p, ["1", "4", out("4")(p), "4", "8"]); assert.deepEqual(p.entered, ["1448"]);      // out and back: twice
+    // 1 2 3 in a line and then one too many: the 2 is the only one that was crossed straight on. Slower on it: it is meant, and nothing is guessed
+    p = four(); ride(p, ["1", "3", "6", "8", "4"]); const plain = [...p.entered]; p = four(); ride(p, ["1", "3", "6", "8", "4"], ["2"]); assert.deepEqual(p.entered, []); assert.equal(p.buzz, 1); assert.deepEqual(plain, []); p = four(); ride(p, ["1", "3", "6", "8"]); assert.deepEqual(p.entered, ["1368"]); p = four(); ride(p, ["1", "3", "6", "8"], ["2"]); assert.deepEqual(p.entered, [], "the 2 was meant");
+    p = four({ prefs: { fakes: "6" } }); ride(p, ["1", "3", "6", "8"]); assert.deepEqual(p.entered, ["1238"]); p = four({ prefs: { crossed: false } }); ride(p, ["1", "3", "6", "8"]); assert.deepEqual(p.entered, []); assert.equal(p.buzz, 1);
     p = four(); ride(p, ["1", "5", "6", "8", "4"]); assert.deepEqual(p.entered, []); assert.equal(p.buzz, 1);      // one too many, but the finger turned on each
   } finally { Date.now = now; } }
 { // the short trail: one point lit, no line stays, and after a wrong one all points are red

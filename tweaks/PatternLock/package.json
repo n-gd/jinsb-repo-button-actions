@@ -1,7 +1,7 @@
 {
   "id": "com.ngd.patternlock",
   "name": "Pattern Lock",
-  "version": "1.4",
+  "version": "1.5",
   "author": "n-gd",
   "section": "Tweaks",
   "description": "Draw a pattern in place of typing your passcode.",
@@ -15,12 +15,13 @@
     { "key": "zero", "title": "Add a point for 0", "kind": "switch", "default": false },
     { "key": "again", "title": "Use a point more than once", "kind": "switch", "default": true },
     { "key": "hold", "title": "Hold a point to count it again", "kind": "switch", "default": false },
+    { "key": "crossed", "title": "Leave out a point that is only crossed", "kind": "switch", "default": true },
     { "key": "circles", "title": "Show the circles of the digits", "kind": "switch", "default": false },
     { "kind": "section", "title": "Fake points" },
     { "key": "fakes", "title": "Points that do not count (for example 25)", "kind": "text", "default": "" },
     { "key": "react", "title": "They light up and vibrate like the others", "kind": "switch", "default": true },
     { "kind": "note", "title": "Write their digits: 1 2 3 on top, 4 5 6 in the middle, 7 8 9 below. They look like the others, but what you draw over them is left out. Never choose a digit of your passcode: the pattern could not unlock any more (123 brings the keypad back)." },
     { "kind": "section", "title": "How it works" },
-    { "kind": "note", "title": "The points are the keys 1 to 9 of the keypad without their digits: 1 2 3 on top, 7 8 9 below. Draw your passcode in its order. For 1 4 7 8 9 6, draw an L and go up. Your passcode stays the same and is not stored. It needs 4 or 6 digits. For a code with a 0, turn on its point. For the same digit twice in a row, leave the point and come back to it. If you cross a point that is not in your passcode, go straight over it without slowing down: it is left out. 123 on the passcode screen brings the keypad back. A pattern with too few or too many points is not an attempt, a wrong one is. After a restart the first unlock is on the keypad." }
+    { "kind": "note", "title": "The points are the keys 1 to 9 of the keypad without their digits: 1 2 3 on top, 7 8 9 below. Draw your passcode in its order. For 1 4 7 8 9 6, draw an L and go up. Your passcode stays the same and is not stored. It needs 4 or 6 digits. For a code with a 0, turn on its point. For the same digit twice in a row, leave the point and come back to it. If you cross a point that is not in your passcode, go straight over it without slowing down: it is left out. Slow down on a point that is meant, and it always counts. 123 on the passcode screen brings the keypad back. A pattern with too few or too many points is not an attempt, a wrong one is. After a restart the first unlock is on the keypad." }
   ]
 }
