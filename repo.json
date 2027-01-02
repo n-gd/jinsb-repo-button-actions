@@ -39,12 +39,12 @@
   {
    "id": "com.ngd.lyricsprobe",
    "name": "Lyrics Probe",
-   "version": "0.1",
+   "version": "0.2",
    "author": "n-gd",
    "description": "A test: shows the line being sung in Apple Music on top of a widget stack, and logs what iOS allows. Remove it after the test.",
    "section": "Tests",
-   "file": "packages/com.ngd.lyricsprobe-0.1.json",
-   "sha256": "ba7645c32c3d21163ea3030f902ccffc3193919214b9ff444725010622408c16",
+   "file": "packages/com.ngd.lyricsprobe-0.2.json",
+   "sha256": "ff795694d9edde12c3190a6e1d087a7d5ab89be9ae2c602915c61cdac899976f",
    "icon": "icons/com.ngd.lyricsprobe.png"
   },
   {
