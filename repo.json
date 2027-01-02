@@ -6,12 +6,12 @@
   {
    "id": "com.ngd.boutons",
    "name": "Boutons",
-   "version": "1.7",
+   "version": "1.8",
    "author": "n-gd, Jond_ie",
    "description": "Choose what the Action, side and volume buttons and Camera Control do, and add up to 4 buttons to the app switcher.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.boutons-1.7.json",
-   "sha256": "d1a9c37038400c75b2f122cfb0f3c4ee775d630488ed1aea028af54946d9d5a5",
+   "file": "packages/com.ngd.boutons-1.8.json",
+   "sha256": "b411f808df64833adcfc665efec72b6101f6f1569c877b17e1d34c5754e2ce83",
    "icon": "icons/com.ngd.boutons.png"
   },
   {
@@ -112,6 +112,17 @@
    "file": "packages/com.ngd.quietscreenshots-1.0.json",
    "sha256": "1bfc3181ae4c7bc672642b2a45d1d804f14fe4c54586e9fab9d0381d8a35319b",
    "icon": "icons/com.ngd.quietscreenshots.png"
+  },
+  {
+   "id": "com.ngd.stickers",
+   "name": "Stickers",
+   "version": "1.0",
+   "author": "n-gd",
+   "description": "The stickers of the Stickerboard keyboard in a panel over any app: send them with a tap, sort them into folders, put them in order.",
+   "section": "Tweaks",
+   "file": "packages/com.ngd.stickers-1.0.json",
+   "sha256": "328f96abb92c37625f41ff3f96e9d504f119f87980ed5e11fdcbb6e5131cbd78",
+   "icon": "icons/com.ngd.stickers.png"
   },
   {
    "id": "com.ngd.vibrationtile",
