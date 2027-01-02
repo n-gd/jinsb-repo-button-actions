@@ -123,7 +123,7 @@ class Server:
 class Panel:
     BACK, LINE, TEXT, SOFT = "#202020", "#3a3a3a", "#ffffff", "#b4b4b4"
 
-    def __init__(self, root, server):
+    def __init__(self, root, server, actions):
         self.server, self.hidden_at, self.scale = server, 0, root.winfo_fpixels("1i") / 96
         self.window = tk.Toplevel(root, bg=self.LINE)
         self.window.withdraw()
@@ -132,27 +132,40 @@ class Panel:
         self.window.bind("<Escape>", lambda _: self.hide())
         self.window.bind("<FocusOut>", lambda _: self.hide())
         px = lambda n: round(n * self.scale)
-        body = tk.Frame(self.window, bg=self.BACK, padx=px(18), pady=px(14))
+        body = tk.Frame(self.window, bg=self.BACK, padx=px(12), pady=px(9))
         body.pack(padx=1, pady=1)
-        body.columnconfigure(0, weight=1, minsize=px(180))
+        body.columnconfigure(0, weight=1, minsize=px(150))
 
-        def label(row, column, text="", size=10, color=self.TEXT, bold=False, pady=3, sticky="w", span=1):
+        def label(row, column, text="", size=9, color=self.TEXT, bold=False, pady=1, sticky="w", span=1):
             widget = tk.Label(body, text=text, bg=self.BACK, fg=color, font=("Segoe UI", size, "bold" if bold else "normal"))
-            widget.grid(row=row, column=column, columnspan=span, sticky=sticky, pady=px(pady), padx=(px(18) if column else 0, 0))
+            widget.grid(row=row, column=column, columnspan=span, sticky=sticky, pady=px(pady), padx=(px(14) if column else 0, 0))
             return widget
 
-        self.title = label(0, 0, size=13, bold=True, pady=0, span=3)
-        self.last = label(1, 0, color=self.SOFT, pady=2, span=3)
-        tk.Frame(body, bg=self.LINE, height=1).grid(row=2, column=0, columnspan=3, sticky="ew", pady=px(8))
-        label(3, 1, "Aujourd'hui", 9, self.SOFT, sticky="e")
-        label(3, 2, "7 jours", 9, self.SOFT, sticky="e")
+        self.title = label(0, 0, size=12, bold=True, pady=0, span=3)
+        self.last = label(1, 0, color=self.SOFT, pady=1, span=3)
+        tk.Frame(body, bg=self.LINE, height=1).grid(row=2, column=0, columnspan=3, sticky="ew", pady=px(6))
+        label(3, 1, "Aujourd'hui", 8, self.SOFT, sticky="e")
+        label(3, 2, "7 jours", 8, self.SOFT, sticky="e")
         self.cells = {}
         for row, (key, name) in enumerate(ROWS, 4):
             label(row, 0, name)
             self.cells[key] = [label(row, column, sticky="e", bold=True) for column in (1, 2)]
         end = 4 + len(ROWS)
-        tk.Frame(body, bg=self.LINE, height=1).grid(row=end, column=0, columnspan=3, sticky="ew", pady=px(8))
-        label(end + 1, 0, ADDRESS, 9, self.SOFT, pady=0, span=3)
+        tk.Frame(body, bg=self.LINE, height=1).grid(row=end, column=0, columnspan=3, sticky="ew", pady=px(6))
+        label(end + 1, 0, ADDRESS, 8, self.SOFT, pady=0, span=3)
+        bar = tk.Frame(body, bg=self.BACK)
+        bar.grid(row=end + 2, column=0, columnspan=3, sticky="ew", pady=(px(8), 0))
+
+        def button(text, action, n):
+            widget = tk.Button(bar, text=text, command=action, bg=self.LINE, fg=self.TEXT, activebackground="#4a4a4a",
+                               activeforeground=self.TEXT, relief="flat", bd=0, font=("Segoe UI", 8), cursor="hand2",
+                               padx=px(6), pady=px(4))
+            widget.grid(row=0, column=n, sticky="ew", padx=(0 if n == 0 else px(4), 0))
+            bar.columnconfigure(n, weight=1)
+            return widget
+
+        for n, (text, key) in enumerate((("Journal", "log"), ("Fichiers", "drops"), ("Redémarrer", "restart"), ("Quitter", "quit"))):
+            button(text, actions[key], n)
 
     def refresh(self):
         stats, state = self.server.stats if self.server.state == "on" else None, self.server.state
@@ -208,7 +221,9 @@ class Tray:
         self.root = tk.Tk()
         self.root.withdraw()
         self.server = Server()
-        self.panel = Panel(self.root, self.server)
+        actions = {"log": lambda: os.startfile(LOG_FILE) if LOG_FILE.exists() else None,
+                   "drops": open_drops, "restart": self.server.restart, "quit": self.quit}
+        self.panel = Panel(self.root, self.server, actions)
         self.icons = {state: draw_icon(color) for state, color in COLORS.items()}
         self.clicks, self.shown = queue.SimpleQueue(), None
         # pystray vit dans son propre fil : ce qu'on y choisit est fait dans celui de la fenêtre.
