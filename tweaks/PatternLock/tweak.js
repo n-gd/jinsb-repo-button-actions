@@ -3,20 +3,22 @@
 // The passcode stays the one of iOS. The points are its keys 1 to 9 without their digits: when the finger leaves the screen the
 // keys of the points are pressed in that order, on iOS's own keypad, which is still there but hidden. So nothing is
 // stored, and nothing about what was drawn may ever go into the log. A drawing with another number of points than the
-// passcode has digits is not handed over: it does not count as an attempt.
+// passcode has digits is not handed over: it does not count as an attempt. If it has too many, those that the finger only
+// crossed on its way are left out.
 // Only for passcodes of 4 or 6 digits. After a restart iOS's keypad is there until the first unlock.
-const VERSION = "1.1";
+const VERSION = "1.2";
 const LOCK = "SBUIPasscodeLockViewWithKeypad", SIMPLE = "SBUIPasscodeLockViewSimpleFixedDigitKeypad", PAD = "SBUIPasscodeLockNumberPad", WORDS = "SBUIPasscodeLockViewWithKeyboard";
 const COLORS = { White: [1, 1, 1], Blue: [0.25, 0.6, 1], Green: [0.3, 0.85, 0.45], Orange: [1, 0.6, 0.2], Pink: [1, 0.4, 0.65], Purple: [0.7, 0.45, 1] }, RED = [1, 0.27, 0.23];
+const SHORT = "Short trail", NEAR = 0.3, LEFT = 0.35;      // in distances between two keys: how near a point is reached, and left
 const DOT = 14, BIG = 24, LINE = 5, HOLD = 0.7, TAG = 260128;
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
 const french = String((ask(cls("NSLocale"), "preferredLanguages") || [])[0] || "").startsWith("fr");
 const TITLE = french ? "Dessine ton schéma" : "Draw your pattern", BACK = french ? "Schéma" : "Pattern";
 let on = true, broken = false, told = false, other = false, misses = 0, shown = [], Hand = null, feel = null;
-// shown: { lock, pad, inner, over, swap, keys, dots, near, lines, live, points, at, inside, turn, digits }
+// shown: { lock, pad, inner, over, swap, keys, dots, near, lines, live, points, marks, at, when, inside, turn, digits }
 
 const paint = (rgb, a = 1) => cls("UIColor").call("colorWithRed:green:blue:alpha:", ...rgb, a), color = () => COLORS[pref("color")] || COLORS.White;
-const trace = () => pref("trace") || "Line and points", isSimple = o => !!cls(SIMPLE) && o.isKindOfClass_(cls(SIMPLE)), of = lock => shown.find(e => e.lock.isEqual_(lock));
+const trace = () => pref("trace") || SHORT, isSimple = o => !!cls(SIMPLE) && o.isKindOfClass_(cls(SIMPLE)), of = lock => shown.find(e => e.lock.isEqual_(lock));
 // Whatever goes wrong here, iOS's keypad comes back
 function safely(what, fn, ...a) { try { return fn(...a); } catch (e) { broken = true; log(what + " does not work, the keypad is back:", String(e && e.message || e)); for (const x of [...shown]) try { leave(x); } catch (y) { } } }
 
@@ -29,32 +31,47 @@ function stretch(v, [x, y], [X, Y]) {           // a line between two places
 }
 function line(e, rgb) { const v = round(LINE, rgb || color()); v.setAlpha_(0.8); e.over.call("insertSubview:atIndex:", v, 0); return v; }
 function clear(e) {
-  e.turn++; for (const v of [...e.lines, e.live]) if (v) v.removeFromSuperview(); e.lines = []; e.live = null; e.points = []; e.at = null; e.inside = -1;
+  e.turn++; for (const v of [...e.lines, e.live]) if (v) v.removeFromSuperview(); e.lines = []; e.live = null; e.points = []; e.marks = []; e.at = null; e.inside = -1;
   e.dots.forEach((d, i) => look(e, i, false));
 }
 function wrong(e) {                             // red for a moment
-  const turn = ++e.turn; if (trace() !== "Hidden") { for (const v of e.lines) v.setBackgroundColor_(paint(RED)); for (const i of new Set(e.points)) look(e, i, true, RED); }
-  e.points = []; if (e.live) { e.live.removeFromSuperview(); e.live = null; } after(0.6, () => { if (e.turn === turn && shown.includes(e)) safely("clearing", clear, e); });
+  const turn = ++e.turn; if (trace() !== "Hidden") { for (const v of e.lines) v.setBackgroundColor_(paint(RED)); for (const i of trace() === SHORT ? e.dots.keys() : new Set(e.points)) look(e, i, true, RED); }      // a short trail does not show afterwards what was drawn
+  e.points = []; e.marks = []; if (e.live) { e.live.removeFromSuperview(); e.live = null; } after(0.6, () => { if (e.turn === turn && shown.includes(e)) safely("clearing", clear, e); });
 }
-function add(e, i) {
-  const before = e.points[e.points.length - 1]; e.points.push(i);
+function add(e, i, at = e.dots[i].place, when = Date.now()) {
+  const before = e.points[e.points.length - 1]; e.points.push(i); e.marks.push({ from: at, to: at, since: when, stay: Infinity });
   if (pref("haptic")) { feel = feel || cls("UISelectionFeedbackGenerator").alloc().init(); feel.selectionChanged(); }
+  if (trace() === SHORT && before !== undefined && before !== i) look(e, before, false);
   if (trace() !== "Hidden") look(e, i, true);
   if (trace() === "Line and points" && before !== undefined && before !== i) { const v = line(e); stretch(v, e.dots[before].place, e.dots[i].place); e.lines.push(v); }
   if (pref("hold")) { const turn = ++e.turn; after(HOLD, () => { if (e.turn === turn && e.inside === i) safely("holding", add, e, i); }); }
 }
-function reach(e, x, y) {                       // on a point? It is left a little further out than it is entered
-  if (e.inside >= 0) { const [a, b] = e.dots[e.inside].place; if (Math.hypot(x - a, y - b) < e.near * 1.25) return; e.inside = -1; if (pref("hold")) e.turn++; }
-  const i = e.dots.findIndex(d => Math.hypot(x - d.place[0], y - d.place[1]) < e.near); if (i < 0) return;
-  e.inside = i; if (pref("again") || !e.points.includes(i)) add(e, i);
+function reach(e, x, y, when) {                       // on a point? It is left a little further out than it is entered
+  if (e.inside >= 0) { const [a, b] = e.dots[e.inside].place; if (Math.hypot(x - a, y - b) < e.near * LEFT) return; e.inside = -1; const m = e.marks[e.marks.length - 1]; if (m) { m.to = [x, y]; m.stay = when - m.since; } if (pref("hold")) e.turn++; }
+  const i = e.dots.findIndex(d => Math.hypot(x - d.place[0], y - d.place[1]) < e.near * NEAR); if (i < 0) return;
+  e.inside = i; if (pref("again") || !e.points.includes(i)) add(e, i, [x, y], when);
 }
 function follow(e, x, y) {                      // a fast finger jumps: all places in between count
-  const [a, b] = e.at || [x, y], steps = Math.max(1, Math.ceil(Math.hypot(x - a, y - b) / 6)); for (let n = 1; n <= steps; n++) reach(e, a + (x - a) * n / steps, b + (y - b) * n / steps);
-  e.at = [x, y]; if (trace() !== "Line and points" || !e.points.length) return; if (!e.live) e.live = line(e); stretch(e.live, e.dots[e.points[e.points.length - 1]].place, e.at);
+  const now = Date.now(), was = e.at ? e.when : now, [a, b] = e.at || [x, y], steps = Math.max(1, Math.ceil(Math.hypot(x - a, y - b) / 6)); for (let n = 1; n <= steps; n++) reach(e, a + (x - a) * n / steps, b + (y - b) * n / steps, was + (now - was) * n / steps);
+  e.at = [x, y]; e.when = now; if (!["Line and points", SHORT].includes(trace()) || !e.points.length) return; if (!e.live) e.live = line(e); stretch(e.live, e.dots[e.points[e.points.length - 1]].place, e.at);
+}
+// The points that are meant. From one corner to the other the finger has to cross the middle: with too many points those go
+// that it crossed straight on. If more were crossed than are too many, the quickest go, but only if they were clearly quicker.
+// Otherwise null: a guess could cost an attempt.
+function crossed(e, k) {
+  const p = e.points, m = e.marks; if (!k || k >= p.length - 1 || p[k - 1] === p[k] || p[k + 1] === p[k]) return false;
+  const [ax, ay, bx, by] = [m[k].from[0] - m[k - 1].to[0], m[k].from[1] - m[k - 1].to[1], m[k + 1].from[0] - m[k].to[0], m[k + 1].from[1] - m[k].to[1]];
+  return (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1) > 0.8;
+}
+function meant(e, count) {
+  const extra = e.points.length - count; if (extra <= 0) return extra ? null : e.points;
+  const list = e.points.map((_, k) => k).filter(k => crossed(e, k)).sort((a, b) => e.marks[a].stay - e.marks[b].stay); if (list.length < extra) return null;
+  if (list.length > extra && !(e.marks[list[extra - 1]].stay < e.marks[list[extra]].stay * 0.6)) return null;
+  const out = list.slice(0, extra); return e.points.filter((_, k) => !out.includes(k));
 }
 function finish(e) {
-  const points = e.points, field = e.lock._entryField(); e.turn++; e.inside = -1; if (!points.length) return clear(e);
-  if (points.length !== Number(field.maxNumbersAllowed())) { cls("UINotificationFeedbackGenerator").alloc().init().notificationOccurred_(2); return wrong(e); }
+  const field = e.lock._entryField(); e.turn++; e.inside = -1; if (!e.points.length) return clear(e); const points = meant(e, Number(field.maxNumbersAllowed()));
+  if (!points) { cls("UINotificationFeedbackGenerator").alloc().init().notificationOccurred_(2); return wrong(e); }
   const sounds = e.lock.playsKeypadSounds(); e.lock.setPlaysKeypadSounds_(false); if (e.live) { e.live.removeFromSuperview(); e.live = null; }
   try {
     field.reset(); const turn = e.turn; after(3, () => { if (e.turn === turn && shown.includes(e)) safely("clearing", clear, e); });
@@ -72,7 +89,7 @@ function places(e) {                            // the points lie where the keys
   if ([...wanted].some(c => !found[c])) throw new Error("keys are missing");
   const at = key => key.superview().call("convertPoint:toView:", key.center(), e.over), list = [...wanted].map(c => ({ key: found[c], place: at(found[c]) }));
   const key = JSON.stringify(list.map(d => d.place)); if (e.places === key) return; e.places = key; for (const d of e.dots) d.view.removeFromSuperview();
-  e.dots = list; let near = 1e9; list.forEach((a, i) => list.slice(i + 1).forEach(b => { near = Math.min(near, Math.hypot(a.place[0] - b.place[0], a.place[1] - b.place[1])); })); e.near = near * 0.33;
+  e.dots = list; let near = 1e9; list.forEach((a, i) => list.slice(i + 1).forEach(b => { near = Math.min(near, Math.hypot(a.place[0] - b.place[0], a.place[1] - b.place[1])); })); e.near = near;
   for (const d of e.dots) { d.view = round(DOT, COLORS.White); d.view.setCenter_(d.place); e.over.addSubview_(d.view); } clear(e);
 }
 function face(e) {                              // the pattern, or the digits

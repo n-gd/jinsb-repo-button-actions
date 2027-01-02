@@ -51,11 +51,12 @@ function read(selector, argument, use) {
 // ---- the indicator ----
 // A window over everything SpringBoard shows, also over full screen video. It is there only while something is sent:
 // blue and pulsing, then blue with a check mark, or red with a triangle. Green and orange belong to camera and microphone.
-const STEP = 0.1, SHORTEST = 3, DONE = 7, FAILED = 20, ASK = 60;      // in steps: a text is sent too fast to be seen otherwise
+const STEP = 0.1, SHORTEST = 3, DONE = 7, FAILED = 20, ASK = 60, SIGNS = { done: ["checkmark", "systemGreenColor"], failed: ["exclamationmark.triangle.fill", "systemRedColor"], stopped: ["xmark", "systemGrayColor"] };      // in steps: a text is sent too fast to be seen otherwise
 const STYLES = ["Behind the clock", "Dot", "Symbol", "Dynamic Island"];
 const ISLAND = "SBSystemApertureContainerView", CLOCK = "STUIStatusBarStringView";
 const color = name => cls("UIColor")[name](), round = n => Math.round(n * 2) / 2;
 let ui = null, state = null, result = null, active = 0, steps = 0, arrow = "arrow.up", ticking = false, clock = null, told = "";
+const shade = () => state === "done" || !SIGNS[state] ? "systemBlueColor" : SIGNS[state][1];      // outside the island a check mark is blue, green belongs to the camera
 const style = () => STYLES.includes(String(pref("light"))) ? String(pref("light")) : null;
 // Nothing that goes wrong here may keep something from being sent.
 function safely(fn) { try { return fn(); } catch (e) { log("indicator:", String(e)); state = null; closeIsle(); if (ui) try { ui.window.setHidden_(true); ui.touch.setHidden_(true); } catch (again) { } } }
@@ -129,7 +130,7 @@ function islands(width) {
 }
 function outline(button, radius) {
   const c = cls("UIButtonConfiguration").plainButtonConfiguration(), b = c.background();
-  c.setCornerStyle_(-1); b.setCornerRadius_(radius); b.setBackgroundColor_(color("clearColor")); b.setStrokeColor_(color(state === "failed" ? "systemRedColor" : "systemBlueColor")); b.setStrokeWidth_(3); button.setConfiguration_(c);
+  c.setCornerStyle_(-1); b.setCornerRadius_(radius); b.setBackgroundColor_(color("clearColor")); b.setStrokeColor_(color(shade())); b.setStrokeWidth_(3); button.setConfiguration_(c);
 }
 
 // A button needs an object that it can tell. An operation is one, and it remembers that it was started.
@@ -171,7 +172,7 @@ function openIsle() {
 }
 function isleShow(s) {
   if (s.shows === state + arrow) return; s.shows = state + arrow;
-  const name = state === "done" ? "checkmark" : state === "failed" ? "exclamationmark.triangle.fill" : arrow, tint = color(state === "done" ? "systemGreenColor" : state === "failed" ? "systemRedColor" : "systemBlueColor");
+  const [name, shade] = SIGNS[state] || [arrow, "systemBlueColor"], tint = color(shade);
   for (const v of s.marks) { v.setImage_(symbolOf(name, 15)); v.setTintColor_(tint); fade(1, 0.1, v); }
 }
 function inIsle() {
@@ -191,8 +192,8 @@ function place() {
   if (how === "Dynamic Island" && (turned || !hasIsland())) how = "Behind the clock";
   if (!clock || steps % 5 === 0) clock = turned ? { frame: [width / 2 - 21, 6, 42, 20], seen: false } : findClock(width);
   if (clock.edge === undefined) clock.edge = !turned && hasIsland() ? Math.min(...islands(width).map(p => p.frame[0]).filter(left => left > clock.frame[0] + clock.frame[2] - 2), Infinity) - 3 : Infinity;      // nothing goes past it
-  const [x, y, w, h] = clock.frame, middle = y + h / 2, tint = color(state === "failed" ? "systemRedColor" : "systemBlueColor");
-  const picture = state === "done" ? "checkmark" : state === "failed" ? "exclamationmark.triangle.fill" : how === "Behind the clock" || how === "Symbol" ? arrow : null;
+  const [x, y, w, h] = clock.frame, middle = y + h / 2, tint = color(shade());
+  const picture = SIGNS[state] ? SIGNS[state][0] : how === "Behind the clock" || how === "Symbol" ? arrow : null;
   const parts = how === "Dynamic Island" ? islands(width) : [];
 
   const look = [how, state, arrow].join();
@@ -225,7 +226,7 @@ function tick() {
       if (ui.told.isFinished()) { leave(); if (run) after(0, run); }
       else if (steps >= ASK) { log("not touched, not sent"); leave(); } else place();
     } else if (state === "sending" && result !== null && steps >= (isle ? 2 : 1) * SHORTEST) { const ok = result; result = null; enter(ok ? "done" : "failed"); }
-    else if (state !== "sending" && steps >= (state === "done" ? isle ? 2 * DONE : DONE : FAILED)) {
+    else if (state !== "sending" && steps >= (state === "failed" ? FAILED : isle ? 2 * DONE : DONE)) {
       if (active > 0) enter("sending"); else leave();
     } else { if (state === "sending" && steps % 3 === 0) for (const v of isle ? isle.marks : [told === STYLES[0] ? ui.symbol : ui.root]) fade(steps % 6 ? 0.35 : 1, 0.28, v); place(); }
   });
@@ -245,7 +246,7 @@ const light = {
   begin(way = "arrow.up") { arrow = way; active++; if (state !== "sending") showLight("sending"); },
   end(ok) { active = Math.max(0, active - 1); if (state === "sending") result = result === false ? false : ok; else if (!ok) showLight("failed"); },
   fail() { showLight("failed"); },
-  cancel() { active = Math.max(0, active - 1); if (!active) { result = null; if (state === "sending") safely(leave); } },
+  cancel() { active = Math.max(0, active - 1); if (!active) { result = null; if (state === "sending") showLight("stopped"); } },
   ask(run) { arrow = "arrow.up"; showLight("ask"); if (state === "ask") question = run; },
 };
 

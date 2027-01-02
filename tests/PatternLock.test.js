@@ -31,8 +31,19 @@ function phone({ prefs = {}, digits = 6, simple = true, code = "147896", lang = 
 { // points that a straight, fast stroke passes count: 1 to 7 is 1 4 7. Knight's moves and diagonals touch nothing else
   const p = phone({ code: "-" }); p.layout(); p.draw("1793"); assert.deepEqual(p.entered, []); p.draw("179"); assert.deepEqual(p.entered, []); const q = phone({ digits: 4, code: "-" }); q.layout(); for (const path of ["1627", "1843", "5948"]) { q.entered.length = 0; q.draw(path); assert.deepEqual(q.entered, [path]); }
   q.entered.length = 0; q.draw("196"); assert.deepEqual(q.entered, ["1596"]); }
+{ // A point that was only crossed goes if it is one too many. Time passes here: a stroke takes 60 ms from point to point
+  const now = Date.now; let t = 1e12; Date.now = () => t; try {
+    const ride = (p, stops, slow = []) => { let [x, y] = p.spot(stops[0]); p.touch(1, [x, y]); for (const s of stops.slice(1)) { const [X, Y] = Array.isArray(s) ? s : p.spot(s); for (let i = 1; i <= 20; i++) { const at = [x + (X - x) * i / 20, y + (Y - y) * i / 20]; t += slow.some(c => Math.hypot(at[0] - p.spot(c)[0], at[1] - p.spot(c)[1]) < 30) ? 40 : 6; p.touch(2, at); } [x, y] = [X, Y]; } p.touch(3, [x, y]); };
+    const four = (o = {}) => { const p = phone({ digits: 4, code: "-", ...o }); p.layout(); return p; }, out = d => p => { const [x, y] = p.spot(d); return [x - 40, y]; };
+    for (const code of ["1962", "9134", "9136", "1919"]) { const p = four(); ride(p, [...code]); assert.deepEqual(p.entered, [code]); } let p;
+    p = phone({ digits: 6, code: "-" }); p.layout(); ride(p, ["9", "1", "3", "6", "8"], ["2"]); assert.deepEqual(p.entered, ["912368"]); ride(p, ["9", "1", "3", "6", "8"]); assert.equal(p.entered.length, 1);      // the 2 slowly, the 5 quickly; both alike: no attempt
+    p = four(); ride(p, ["1", out("1")(p), "1", "9", "6"]); assert.deepEqual(p.entered, ["1196"]); p = four(); ride(p, ["1", "4", out("4")(p), "4", "8"]); assert.deepEqual(p.entered, ["1448"]);      // out and back: twice
+    p = four(); ride(p, ["1", "5", "6", "8", "4"]); assert.deepEqual(p.entered, []); assert.equal(p.buzz, 1);      // one too many, but the finger turned on each
+  } finally { Date.now = now; } }
+{ // the short trail: one point lit, no line stays, and after a wrong one all points are red
+  const p = phone(), lit = () => p.over().state.subviews.filter(v => v.state.size && v.state.size[2] === 24).length, lines = () => p.over().state.subviews.filter(v => v.state.transform).length; p.layout(); p.draw("1478", { lift: false }); assert.equal(lit(), 1); assert.equal(lines(), 1); p.touch(4, [0, 0]); p.draw("147852"); assert.equal(lit(), 9); assert.equal(lines(), 0); p.w.run(); assert.equal(lit(), 0); }
 { // too few or too many points: no attempt. Wrong: one attempt, red, then clean again
-  const p = phone(); p.layout(); p.draw("14"); p.draw("1478963"); assert.deepEqual(p.entered, []); assert.equal(p.buzz, 2); p.draw("147852"); assert.equal(p.failed, 1); const lines = () => p.over().state.subviews.filter(v => v.state.transform); assert(lines().length); assert.deepEqual(lines()[0].state.backgroundColor.slice(0, 3), [1, 0.27, 0.23]); p.w.run(); assert.equal(lines().length, 0); assert.equal(p.over().state.subviews.length, 9);
+  const p = phone({ prefs: { trace: "Line and points" } }); p.layout(); p.draw("14"); p.draw("1478963"); assert.deepEqual(p.entered, []); assert.equal(p.buzz, 2); p.draw("147852"); assert.equal(p.failed, 1); const lines = () => p.over().state.subviews.filter(v => v.state.transform); assert(lines().length); assert.deepEqual(lines()[0].state.backgroundColor.slice(0, 3), [1, 0.27, 0.23]); p.w.run(); assert.equal(lines().length, 0); assert.equal(p.over().state.subviews.length, 9);
   p.draw("147", { lift: false }); p.touch(4, [0, 0]); assert.equal(lines().length, 0); p.draw("147896"); assert.deepEqual(p.entered, ["147852", "147896"]); }
 { // a point again, a 0, the same digit twice by holding
   const p = phone({ digits: 4, code: "1412" }); p.layout(); p.draw("1412"); assert.deepEqual(p.entered, ["1412"]); p.w.set("again", false); p.draw("1412"); assert.equal(p.entered.length, 1);

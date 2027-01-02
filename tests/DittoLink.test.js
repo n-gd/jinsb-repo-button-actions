@@ -19,7 +19,7 @@ function screen(p) {
     UIView: { ...plain("UIView"), "beginAnimations:context:": () => {}, "setAnimationDuration:": () => {}, commitAnimations: () => {} }, UIImageView: plain("UIImageView"),
     UIButton: { "buttonWithType:": () => { const b = view("UIButton", { "addTarget:action:forControlEvents:": (o, sel, n) => { assert.equal(sel, "start"); assert.equal(n, 64); p.touched = () => o.start(); } }); p.button.push(b); return b; } },
     UIButtonConfiguration: { plainButtonConfiguration: () => { const b = obj("background"); return obj("configuration", { background: () => b }); } },
-    UIColor: { "colorWithWhite:alpha:": (...c) => c, clearColor: () => "clear", whiteColor: () => "white", systemBlueColor: () => "blue", systemRedColor: () => "red", systemGreenColor: () => "green" }, UIImage: { "systemImageNamed:": n => n, "systemImageNamed:withConfiguration:": n => n }, UIFont: { "systemFontOfSize:weight:": n => "system " + n },
+    UIColor: { "colorWithWhite:alpha:": (...c) => c, clearColor: () => "clear", whiteColor: () => "white", systemBlueColor: () => "blue", systemRedColor: () => "red", systemGrayColor: () => "gray", systemGreenColor: () => "green" }, UIImage: { "systemImageNamed:": n => n, "systemImageNamed:withConfiguration:": n => n }, UIFont: { "systemFontOfSize:weight:": n => "system " + n },
   };
   return ui;
 }
@@ -299,9 +299,10 @@ function desk({ prefs = {}, lang = "fr-FR", locked = false, ...rest } = {}) {
 { // Send to PC again during a long sending stops it, and the indicator goes without red. Not in the first second, and not what has arrived
   const now = Date.now; let clock = 1e12; Date.now = () => clock; try {
     const p = phone(), file = () => p.put(["com.adobe.pdf"], { "dataForPasteboardType:": data() }), press = p.w.posts["com.ngd.dittolink.send"], some = n => { for (let i = 0; i < n && p.w.timers.length; i++) p.w.timers.shift()(); };
-    p.slow = true; file(); press(); some(60); assert.equal(p.sent.length, 1); assert(shown(p)); clock += 5000; press(); assert.equal(p.stopped, 1); p.w.run(); assert(p.logged("stopped, the file was not sent")); assert.equal(shown(p), null); assert(!p.logged("not sent:")); assert.equal(p.sent.length, 1); assert.deepEqual(p.taps, [0]);
+    p.slow = true; file(); press(); some(60); assert.equal(p.sent.length, 1); assert(shown(p)); clock += 5000; press(); assert.equal(p.stopped, 1); const seen = play(p).filter(Boolean); assert.deepEqual(seen.at(-1).symbol.image, "xmark"); assert(!JSON.stringify(seen).includes("exclamationmark")); assert(p.logged("stopped, the file was not sent")); assert.equal(shown(p), null); assert(!p.logged("not sent:")); assert.equal(p.sent.length, 1); assert.deepEqual(p.taps, [0]);
     p.slow = false; file(); press(); p.w.run(); assert.equal(p.sent.length, 2); clock += 5000; file(); press(); p.w.run(); assert.equal(p.sent.length, 3); assert.equal(p.stopped, 1);
     p.slow = true; file(); press(); some(60); file(); press(); some(60); assert.equal(p.sent.length, 5); assert.equal(p.stopped, 1); p.w.timers.length = 0; p.w.turn(false); p.slow = false; p.w.timers.length = 0; p.w.turn(true); clock += 5000; file(); press(); p.w.run(); assert.equal(p.sent.length, 6);
     const q = phone({ prefs: AWAY }); q.wifi = "Cafe"; q.pc = false; q.put([TEXT], { string: "x" }); q.w.posts["com.ngd.dittolink.send"](); for (let i = 0; i < 90; i++) q.w.timers.shift()(); clock += 5000; q.w.posts["com.ngd.dittolink.send"](); q.w.run(); assert(q.logged("stopped, the text was not sent")); assert.equal(q.vpn, false); assert.equal(q.sent.length, 0);
+    const r = real(); r.slow = true; r.put([TEXT], { string: "x" }); r.w.posts["com.ngd.dittolink.send"](); for (let i = 0; i < 60; i++) r.w.timers.shift()(); clock += 5000; r.w.posts["com.ngd.dittolink.send"](); r.w.run(); assert.deepEqual(r.isles.map(i => i.seen), [["arrow.up", "xmark"]]); assert(!r.isles[0].open);      // the cross also in the real activity
   } finally { Date.now = now; } }
 console.log("DittoLink passed");
