@@ -16,7 +16,7 @@ Des tweaks pour [jinsb](https://github.com/34306/jinsb), sur iOS 27. Dans jinsb,
 | **Clock Center** | Centre l'heure et la date (2nd) avec la Dynamic Island |
 | **DittoLink** | Envoie ce que tu copies vers [Ditto](https://github.com/sabrogden/Ditto) sur ton PC Windows, et montre ce que tu y as copié ([guide](server/ditto/README.md)) |
 | **Intruder Photo** | Prend en photo la personne qui déverrouille l'iPhone ou essaie |
-| **Lyrics** | Les paroles synchronisées d'Apple Music, sur leur propre page dans une pile de widgets |
+| **Lyrics** | Les paroles synchronisées d'Apple Music, dans une pile de widgets, sur l'écran verrouillé et En veille |
 | **No Favorite Button** | Enlève l'étoile du lecteur, sur l'écran verrouillé et dans le centre de contrôle |
 | **Pattern Lock** | Un schéma à dessiner à la place du code de l'iPhone |
 | **PC Battery** | Ajoute la batterie de ton PC Windows au widget Batteries ([guide](server/battery/README.md)) |
@@ -53,7 +53,7 @@ Tweaks for [jinsb](https://github.com/34306/jinsb) on iOS 27. In jinsb, open Sou
 | **Clock Center** | Centers the clock and its date (2nd) with the Dynamic Island |
 | **DittoLink** | Sends what you copy to [Ditto](https://github.com/sabrogden/Ditto) on your Windows PC, and lists what you copied there ([guide, in French](server/ditto/README.md)) |
 | **Intruder Photo** | Takes a photo of whoever unlocks the iPhone or tries to |
-| **Lyrics** | The synced lyrics of Apple Music, on a page of their own in a widget stack |
+| **Lyrics** | The synced lyrics of Apple Music, in a widget stack, on the Lock Screen and in StandBy |
 | **No Favorite Button** | Removes the star from the player on the Lock Screen and in Control Center |
 | **Pattern Lock** | A pattern to draw in place of the iPhone's passcode |
 | **PC Battery** | Adds the battery of your Windows PC to the Batteries widget ([guide, in French](server/battery/README.md)) |

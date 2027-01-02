@@ -1,10 +1,11 @@
-// Lyrics for jinsb, iOS 27: the timed lyrics of the song Music plays, on a page of their own in a widget stack.
+// Lyrics for jinsb, iOS 27: the timed lyrics of the song Music plays, on a page of their own in a widget stack, on
+// the Lock Screen and in StandBy. There they are views of their own, in what SpringBoard shows itself.
 // The page: iOS adds its Siri suggestions to a stack as one more data source of the stack's icon, marked as a suggestion.
 // This does the same. iOS leaves suggestions out when it saves the Home Screen, so the stack itself never changes.
 // iOS only takes a page with a real widget, so it gets one of a seldom used app; the lyrics are drawn over it.
 // The lyrics: SpringBoard may not ask MusicKit, so amp-api.music.apple.com is asked the way the web player does it, with the
 // user's own token and the web player's. Neither of them, nor any line of a song, is ever written to the log.
-const VERSION = "1.1", PAGE = "com.ngd.lyrics.page", MUSIC = "com.apple.Music", STACK = "SBHWidgetStackScrollView", HOLDER = "SBHWidgetContainerViewController";
+const VERSION = "1.2", PAGE = "com.ngd.lyrics.page", MUSIC = "com.apple.Music", STACK = "SBHWidgetStackScrollView", HOLDER = "SBHWidgetContainerViewController";
 const SIZES = { Medium: "SBHIconGridSizeClassMedium", Large: "SBHIconGridSizeClassLarge", Small: "SBHIconGridSizeClassSmall" }, MOST = 10;
 const STAY = { "10 s": 10, "30 s": 30, "1 min": 60, "5 min": 300, "Always": Infinity };
 const BREAK = 5, INTRO = 3, PATIENCE = 8, MARGIN = 16, GAP = 11;      // seconds without a voice before the dots, ..., points
@@ -111,7 +112,7 @@ const rgb = hex => /^[\da-f]{6}$/i.test(hex || "") ? [0, 2, 4].map(i => parseInt
 function colours(s, base, h, first) {          // Apple Music names the colours of each cover itself
   get(base, h, (code, data) => {
     const art = (first(code, data) || {}).artwork; if (!art) return once("no colours for this song, code " + (code || "none"));
-    s.words.back = rgb(art.bgColor); s.words.art = String(art.url || "").replace("{w}", 300).replace("{h}", 300).replace("{c}", "bb").replace("{f}", "jpg"); if (song === s) dress();
+    s.words.back = rgb(art.bgColor); s.words.art = String(art.url || "").replace("{w}", 300).replace("{h}", 300).replace("{c}", "bb").replace("{f}", "jpg"); if (song === s) for (const p of [page, extra.night, extra.lock]) dress(p);
   });
 }
 
@@ -174,11 +175,12 @@ function check() {
   else if (spot && Number(ask(gently("the stack", () => ours(spot.icon)), "suggestionSource")) !== 1) drop();      // (kept by the user with "Add to stack": it would be saved)
   let want = !!s && !s.closed && s.state === "ready" && !(s.until < clock());
   if (want && !playing) want = !!spot && clock() - still < (STAY[pref("pause")] || 30);
-  const wait = !!s && !!spot && playing && (s.state === "loading" && clock() - s.began < PATIENCE || !s.adam && clock() - s.began < 2);      // between two songs the page stays
+  const wait = !!s && !!(spot || extra.night || extra.lock) && playing && (s.state === "loading" && clock() - s.began < PATIENCE || !s.adam && clock() - s.began < 2);      // between two songs the page stays
   if (busy) { /* later */ } else if (want && !spot) { if (gently("adding the page", () => { add(); return true; }) === null) s.closed = true; }
   else if (!want && !wait && spot) drop();
   else if (want && spot.song !== s && spot.song && pref("front") === "At each song") gently("to the front", () => spot.icon.setActiveDataSource_(ours(spot.icon)));
-  if (spot) { if (want) spot.song = s; gently("the page", () => { place(); if (!playing || !want) draw(); }); }      // (while it plays, the quick timer draws)
+  const sings = !!s && s.state === "ready" && !(s.until < clock()); gently("the other screens", () => elsewhere(wait || sings && (playing || !!(extra.night || extra.lock) && clock() - still < (STAY[pref("pause")] || 30)), s));
+  if (spot) { if (want) spot.song = s; gently("the page", () => { place(); if (!playing || !want) draw(page); }); }      // (while it plays, the quick timer draws)
 }
 
 // ---------------- what is on the page ----------------
@@ -191,30 +193,30 @@ function place() {                             // iOS makes and drops the view o
 }
 function attach(c) {
   const holder = c.view(), [, , w, h] = holder.bounds().map(Number); if (!w || !h) return;
-  if (!page || page.w !== w || page.h !== h) { strip(); page = build(w, h); dress(); }
+  if (!page || page.w !== w || page.h !== h) { strip(); page = build(w, h); dress(page); }
   const round = Number(ask(holder, "_continuousCornerRadius")) || 22; if (has(page.view, "_setContinuousCornerRadius:")) page.view.call("_setContinuousCornerRadius:", round); else page.view.layer().setCornerRadius_(round);
-  holder.addSubview_(page.view); page.seen = null; draw();
+  holder.addSubview_(page.view); page.seen = null; draw(page);
 }
-function build(w, h) {
+function build(w, h, own = {}) {
   const box = (kind, out = 0) => cls(kind || "UIView").alloc().initWithFrame_([-out, -out, w + 2 * out, h + 2 * out]), view = box(), art = box("UIImageView", 40), veil = box(), stage = box(), fade = box("UIImageView"), reel = box();
   view.setClipsToBounds_(true); art.setContentMode_(2); art.setClipsToBounds_(true); for (const v of [art, veil, stage]) view.addSubview_(v); stage.addSubview_(reel);
   gently("the faded edges", () => { fade.setImage_(cls("UIImage").imageWithData_(cls("NSData").alloc().call("initWithBase64EncodedString:options:", FADE, 0))); stage.setMaskView_(fade); });
   Hand = Hand || newClass("GDLyricsHand", "NSObject", { "touched:": ["v@:@", (self, orig, g) => { gently("a touch", () => touched(g)); }] }).alloc().init();
   view.addGestureRecognizer_(cls("UITapGestureRecognizer").alloc().call("initWithTarget:action:", Hand, "touched:")); whenGone(view, "removeFromSuperview", 0);
-  return { view, art, veil, stage, fade, reel, w, h, rows: new Map(), of: null, seen: null, top: null };
+  return { margin: MARGIN, size: fontSize, back: () => pref("back"), ...own, view, art, veil, stage, fade, reel, w, h, rows: new Map(), of: null, seen: null, top: null };
 }
-function strip() { const p = page; page = null; if (p) gently("clearing the page", () => p.view.removeFromSuperview()); }
+function strip() { const p = page; page = null; if (p) { p.gone = true; gently("clearing the page", () => p.view.removeFromSuperview()); } }
 // The background: the cover so blurred that only its colours are left, each where it is on the cover, and darker, for white
 // text. Until it is there, or without one, the main colour of the cover.
-function dress() {
-  const p = page; if (!p) return; const words = song && song.words || {}, style = pref("back"), black = style === "Black", base = words.back || [0.2, 0.17, 0.26], light = base[0] * 0.3 + base[1] * 0.59 + base[2] * 0.11, blurred = style === "Blurred cover";
-  p.view.setBackgroundColor_(shade(black ? [0, 0, 0] : base, 1)); p.veil.setBackgroundColor_(shade([0, 0, 0], black ? 0 : 0.2 + 0.4 * light)); p.art.setHidden_(black || !words.art); empty(p);
+function dress(p) {
+  if (!p) return; const words = song && song.words || {}, style = p.back(), bare = style === "None", black = bare || style === "Black", base = words.back || [0.2, 0.17, 0.26], light = base[0] * 0.3 + base[1] * 0.59 + base[2] * 0.11, blurred = style === "Blurred cover";
+  p.view.setBackgroundColor_(shade(black ? [0, 0, 0] : base, bare ? 0 : 1)); p.veil.setBackgroundColor_(shade([0, 0, 0], black ? 0 : 0.2 + 0.4 * light)); p.art.setHidden_(black || !words.art); empty(p);
   const picture = words.art + blurred; if (!black && words.art && p.pictured !== picture) {
-    p.pictured = picture; p.art.setImage_(null); get(words.art, {}, (code, data) => { if (code !== 200 || !page || page.pictured !== picture) return;
-      const image = cls("UIImage").imageWithData_(data), few = blurred ? 40 : 10; page.art.setImage_(gently("a small cover", () => image.call("imageByPreparingThumbnailOfSize:", [few, few])) || image);
-      gently("the blur", () => { const filter = (type, key, v) => { const f = cls("CAFilter").filterWithType_(type); f.call("setValue:forKey:", v, key); return f; }, l = page.art.layer(); l.setFilters_([filter("gaussianBlur", "inputRadius", blurred ? 8 : 28), filter("colorSaturate", "inputAmount", 1.5)]); l.setShouldRasterize_(true); }); });
+    p.pictured = picture; p.art.setImage_(null); get(words.art, {}, (code, data) => { if (code !== 200 || p.gone || p.pictured !== picture) return;
+      const image = cls("UIImage").imageWithData_(data), few = blurred ? 40 : 10; p.art.setImage_(gently("a small cover", () => image.call("imageByPreparingThumbnailOfSize:", [few, few])) || image);
+      gently("the blur", () => { const filter = (type, key, v) => { const f = cls("CAFilter").filterWithType_(type); f.call("setValue:forKey:", v, key); return f; }, l = p.art.layer(); l.setFilters_([filter("gaussianBlur", "inputRadius", blurred ? 8 : 28), filter("colorSaturate", "inputAmount", 1.5)]); l.setShouldRasterize_(true); }); });
   }
-  draw();
+  draw(p);
 }
 function empty(p) { for (const r of p.rows.values()) r.label.removeFromSuperview(); p.rows.clear(); p.of = null; p.seen = null; p.top = null; }
 const fontSize = () => Number(pref("text")) || 20;
@@ -227,8 +229,8 @@ function spell(line) {                         // -> { text, cut: where the voic
     const step = (to - from) / letters.length; letters.forEach((c, i) => { signs.push({ at: text.length, size: c.length, from: from + i * step, to: letters.length > 1 ? from + Math.min(letters.length, i + 2) * step : from, behind }); text += c; }); } };
   add(line.words, 0); if (line.behind.length) { text += "\n"; cut = text.length; add(line.behind, 1); } return { text, cut, signs };
 }
-function compose(r, side) {
-  const { text, cut, signs } = r.spelt = spell(r.line), size = fontSize(), style = before => { const s = cls("NSMutableParagraphStyle").alloc().init(); s.setAlignment_(side); s.setParagraphSpacingBefore_(before); return s; };
+function compose(r, side, size) {
+  const { text, cut, signs } = r.spelt = spell(r.line), style = before => { const s = cls("NSMutableParagraphStyle").alloc().init(); s.setAlignment_(side); s.setParagraphSpacingBefore_(before); return s; };
   const t = r.text = cls("NSMutableAttributedString").alloc().call("initWithString:attributes:", text, { NSFont: heavy(r.line.dots ? size * 0.7 : size, 0.56), NSColor: ink(0, 0), NSParagraphStyle: style(0) });
   if (cut >= 0) { const back = [cut, text.length - cut]; t.call("addAttribute:value:range:", "NSFont", heavy(Math.round(size * 0.72), 0.3), back); t.call("addAttribute:value:range:", "NSParagraphStyle", style(Math.round(size * 0.4)), back); t.call("addAttribute:value:range:", "NSColor", ink(1, 0), back); }      // a little lower than the main voice
   r.levels = signs.map(() => 0); r.label.setAttributedText_(t);
@@ -244,18 +246,18 @@ function align(l, voices) {                    // a duet: the second voice on th
   const own = SIDES[pref("align")] ?? 0; if (voices < 2 || pref("duet") === false) return own; return l.side === 2 ? 1 : l.side === 1 ? own === 2 ? 0 : 2 : own === 1 ? 0 : own;
 }
 function row(p, words, i, at) {
-  let r = p.rows.get(i); if (r) return r; const line = words.lines[i], label = cls("UILabel").alloc().initWithFrame_([0, 0, 10, 10]), width = p.w - 2 * MARGIN, side = align(line, words.voices);
-  r = { line, label, y: 0, h: 0, alpha: -1, scale: 1 }; label.setNumberOfLines_(0); label.setTextAlignment_(side); compose(r, side); light(r, at); r.h = Math.ceil(Number(label.sizeThatFits_([width, 10000])[1]));
+  let r = p.rows.get(i); if (r) return r; const line = words.lines[i], label = cls("UILabel").alloc().initWithFrame_([0, 0, 10, 10]), width = p.w - 2 * p.margin, side = align(line, words.voices);
+  r = { line, label, y: 0, h: 0, alpha: -1, scale: 1 }; label.setNumberOfLines_(0); label.setTextAlignment_(side); compose(r, side, p.size()); light(r, at); r.h = Math.ceil(Number(label.sizeThatFits_([width, 10000])[1]));
   const above = p.rows.get(i - 1), below = p.rows.get(i + 1); r.y = above ? above.y + above.h + GAP : below ? below.y - GAP - r.h : 0;
-  label.layer().setAnchorPoint_([side / 2, 0.5]); label.setFrame_([MARGIN, r.y, width, r.h]); p.reel.addSubview_(label); p.rows.set(i, r); return r;
+  label.layer().setAnchorPoint_([side / 2, 0.5]); if (p.back() === "None") { label.setShadowColor_(shade([0, 0, 0], 0.45)); label.setShadowOffset_([0, 1]); } label.setFrame_([p.margin, r.y, width, r.h]); p.reel.addSubview_(label); p.rows.set(i, r); return r;
 }
 let curve = null;
 function glide(layer, key, from, to, add) {    // from where it was to where it is now
   curve = curve || gently("the curve", () => cls("CAMediaTimingFunction").call("functionWithControlPoints::::", 0.3, 0.8, 0.3, 1)) || cls("CAMediaTimingFunction").functionWithName_("easeOut");
   const a = cls("CABasicAnimation").animationWithKeyPath_(key); a.setFromValue_(from); a.setToValue_(to); if (add) a.setAdditive_(true); a.setDuration_(0.55); a.setTimingFunction_(curve); layer.call("addAnimation:forKey:", a, "GD" + key);
 }
-function draw() {
-  const p = page, s = song; if (!on || !p || !spot) return;
+function draw(p) {
+  const s = song; if (!on || !p) return;
   if (!s || s.state !== "ready" || !s.words) { if (p.of) empty(p); return; }
   const { lines } = s.words, at = position(), now = sung(lines, at); if (p.of !== s.words) { empty(p); p.of = s.words; }
   const focus = now.length ? now : [0], over = now.length === 1 && lines[now[0]].dots && at >= lines[now[0]].to, seen = focus.join() + (now.length ? "" : "?") + playing + over;
@@ -275,10 +277,48 @@ function draw() {
   for (const r of p.rows.values()) light(r, at);
 }
 function touched(g) {
+  if (extra.night && Number(ask(ask(g, "view"), "tag")) === NIGHT) { if (song) song.away = true; leave("night"); return; }
   const what = pref("tap"), media = () => ask(cls("SBMediaController"), "sharedInstance"), command = (n, o) => media().call("_sendMediaCommand:options:", n, o);
   if (what === "Nothing") return; if (what === "Play / Pause") { command(2, {}); return after(0.3, check); }
   if (what === "Jump to the line") { const y = Number(g.locationInView_(page.reel)[1]), r = [...page.rows.values()].find(r => r.alpha > 0 && y >= r.y - GAP / 2 && y < r.y + r.h + GAP / 2); if (r && r.line.to < 1e9) { command(24, { kMRMediaRemoteOptionPlaybackPosition: r.line.from }); after(0.3, check); } return; }
   cls("UIApplication").sharedApplication().call("launchApplicationWithIdentifier:suspended:", MUSIC, false);
+}
+
+// ---------------- StandBy and the Lock Screen ----------------
+// StandBy is a view controller of SpringBoard over everything: the lyrics go on top, and a tap shows what is below. On the
+// Lock Screen they lie behind the notifications and never take a touch.
+// An always-on screen shows pictures made in advance, so lyrics would stand still; iOS has a switch against that, for as
+// long as someone asks for it.
+const NIGHT = 270111, extra = { night: null, lock: null }; let ambient = null, asks = null, woke = 0;
+const shared = name => ask(cls(name), "sharedInstance"), lit = () => { const b = shared("SBBacklightController"); return !has(b, "screenIsOn") || !!b.screenIsOn(); };
+function leave(name) { const p = extra[name]; extra[name] = null; if (p) { p.gone = true; gently("leaving", () => p.view.removeFromSuperview()); } }
+function bring(name, holder, frame, own, put) {
+  let p = extra[name]; const where = frame.join();
+  if (p && (p.where !== where || !p.view.superview())) { leave(name); p = null; }
+  if (!p) { p = build(frame[2], frame[3], own); p.where = where; p.view.setFrame_(frame); put(holder, p.view); extra[name] = p; p.song = song; dress(p); once("the lyrics are " + (name === "night" ? "in StandBy" : "on the Lock Screen") + ", " + frame.map(Math.round).join(" ")); }
+  else if (p.song !== song || p.worn !== (song && song.words)) { p.song = song; dress(p); } p.worn = song && song.words;
+}
+function elsewhere(show, s) {
+  const room = pref("night") || "Full screen", night = show && ambient && room !== "Off" && !(s && s.away) ? ask(ambient, "contentView") || ask(ambient, "view") : null;
+  if (night) { const [, , w, h] = night.bounds().map(Number), half = room !== "Full screen", wide = half ? Math.round(w / 2) : w;
+    bring("night", night, [room === "Right half" ? w - wide : 0, 0, wide, h], { margin: half ? 24 : 64, size: () => Number(pref("nightText")) || 34, back: () => pref("nightBack") || "Cover colour" }, (a, v) => { v.setTag_(NIGHT); a.addSubview_(v); }); } else leave("night");
+  const locks = shared("SBLockScreenManager"), sheet = show && !ambient && pref("lock") !== false && ask(locks, "isLockScreenVisible") ? ask(ask(ask(locks, "coverSheetViewController"), "mainPageContentViewController"), "view") : null;
+  if (sheet) { const [, , w, h] = sheet.bounds().map(Number), tall = Number(pref("lockTall")) || 170, round = 24;
+    bring("lock", sheet, [12, Math.round(h * (Number(pref("lockAt")) || 50) / 100 - tall / 2), w - 24, tall], { size: () => Number(pref("lockText")) || 22, back: () => pref("lockBack") || "None" }, (a, v) => { v.setUserInteractionEnabled_(false); v.layer().setCornerRadius_(round); a.call("insertSubview:atIndex:", v, 0); }); } else leave("lock");
+  const here = [extra.night, extra.lock].filter(Boolean), bright = !here.length || lit(), slow = pref("aod") !== false;
+  if (here.length && !bright) once("the screen sleeps, its state is " + String(ask(shared("SBBacklightController"), "backlightState")));
+  for (const p of here) if (!playing || !bright && slow) draw(p);      // (else the quick timer draws)
+  still1Hz(slow && playing && here.length > 0);
+  const power = () => { const u = shared("SBUIController"); return has(u, "isOnAC") ? !!u.isOnAC() : false; }, stays = pref("lockOn") || "When charging";
+  if (playing && bright && clock() - woke >= 3 && (extra.night && pref("nightOn") !== false || extra.lock && (stays === "Always" || stays === "When charging" && power()))) { woke = clock(); gently("keeping the screen on", () => shared("SBIdleTimerGlobalCoordinator").call("resetIdleTimerForReason:", "Lyrics")); }
+}
+function still1Hz(want) {
+  if (want && !asks) asks = gently("the always-on screen", () => cls("BLSAssertion").call("acquireWithExplanation:observer:attributes:", "Lyrics", null, [cls("BLSDisableFlipbookAttribute").disableFlipbook()])) || "refused";
+  else if (!want && asks) { const a = asks; asks = null; if (a !== "refused") gently("the always-on screen", () => a.invalidate()); }
+}
+function watchNight() {
+  hook("SBAmbientTransientOverlayViewController", "viewDidAppear:", (self, orig, animated) => { orig(animated); ambient = self; if (on) gently("StandBy", check); });
+  hook("SBAmbientTransientOverlayViewController", "viewDidDisappear:", (self, orig, animated) => { orig(animated); ambient = null; leave("night"); });
 }
 
 // ---------------- what iOS does with the page ----------------
@@ -297,10 +337,11 @@ const title = () => String(pref("name") || "").trim() || (french ? "Paroles" : "
 log("Lyrics", VERSION, "is here"); tokens(); sweep(); gently("keeping the page", keepPage);
 gently("the name", () => hook("SBHWidget", "icon:displayNameForLocation:", (self, orig) => on && isPage(self) ? title() : orig()));
 gently("the hook", () => hook(HOLDER, "viewWillAppear:", (self, orig, animated) => { orig(animated); if (on && spot) gently("the page", () => { if (isOurs(self)) attach(self); }); }));
-after(1, check); every(1, check); every(0.06, () => { if (on && page && spot && playing) gently("drawing", draw); });
+gently("StandBy", watchNight);
+after(1, check); every(1, check); every(0.06, () => { if (!on || !playing) return; if (page && spot) gently("drawing", () => draw(page)); if (extra.night || extra.lock) gently("drawing", () => { if (lit()) { draw(extra.night); draw(extra.lock); } }); });
 const accountNow = () => [pref("user"), pref("dev"), pref("store")].join("\n"); let account = accountNow(), size = pref("size"), named = title();
 onPrefs(() => {                                // what is changed shows at once
   if (account !== accountNow()) { account = accountNow(); tokens(); warned = false; known.clear(); song = null; }
-  if (size !== pref("size") || named !== title()) { size = pref("size"); named = title(); drop(); } if (song) song.closed = false; if (page) gently("the page", dress); check();
+  if (size !== pref("size") || named !== title()) { size = pref("size"); named = title(); drop(); } if (song) song.closed = false; if (page) gently("the page", () => dress(page)); leave("night"); leave("lock"); check();
 });
-onSwitch(v => { on = v; if (v) check(); else { drop(); song = null; playing = false; } });
+onSwitch(v => { on = v; if (v) check(); else { drop(); leave("night"); leave("lock"); still1Hz(false); song = null; playing = false; } });

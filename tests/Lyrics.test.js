@@ -42,6 +42,12 @@ function phone({ ttml = { 123: SONG }, prefs = {}, code = 200, dots = 3 } = {}) 
     NSMutableAttributedString: { alloc: text }, NSMutableParagraphStyle: { alloc: () => { const s = obj("style", { init: () => s }); return s; } }, CAFilter: { "filterWithType:": t => obj("filter", { "setValue:forKey:": () => {} }, { t }) },
     NSData: { alloc: () => obj("d", { "initWithBase64EncodedString:options:": s => s }) },
     CABasicAnimation: { "animationWithKeyPath:": k => obj("anim", {}, { k }) }, CAMediaTimingFunction: { "functionWithControlPoints::::": () => "curve" } };
+  p.on = true; p.ac = true; p.resets = 0; p.held = 0; p.locked = false; p.sheet = view("sheet", { "insertSubview:atIndex:": (v, i) => { assert.equal(i, 0); p.sheet.call("addSubview:", v); } }, { frame: [0, 0, 320, 693] }); p.content = view("content", {}, { frame: [0, 0, 693, 320] }); const one = (k, known) => ({ sharedInstance: () => obj(k, known) });
+  Object.assign(classes, { SBBacklightController: one("light", { screenIsOn: () => p.on, backlightState: () => 3 }), SBUIController: one("ui", { isOnAC: () => p.ac }), SBIdleTimerGlobalCoordinator: one("idle", { "resetIdleTimerForReason:": () => { p.resets++; } }),
+    SBLockScreenManager: one("locks", { isLockScreenVisible: () => p.locked, coverSheetViewController: () => obj("cs", {}, { mainPageContentViewController: obj("main", { view: () => p.sheet }) }) }),
+    BLSDisableFlipbookAttribute: { disableFlipbook: () => "live" }, BLSAssertion: { "acquireWithExplanation:observer:attributes:": (e, o, a) => { assert.deepEqual(a, ["live"]); p.held++; return obj("assertion", { invalidate: () => { p.held--; } }); } } });
+  p.standby = up => w.hooks["SBAmbientTransientOverlayViewController viewDid" + (up ? "Appear:" : "Disappear:")](obj("ambient", { contentView: () => p.content }), () => {}, true);
+  p.words = v => v.state.subviews[2].state.subviews[0].state.subviews.filter(l => l.state.alpha === 1).map(l => l.state.attributedText.state.s);
   const w = load(ID, { classes, views: { SBHWidgetStackScrollView: [scroll] }, prefs: { user: SECRET, dev: MINE, ...prefs } }); p.w = w;
   p.step = (at, more = 1) => { clock += more; if (at !== undefined) p.at = at; w.run(); for (const f of w.repeats) f(); w.run(); for (const f of w.repeats) f(); };
   p.has = () => p.stack.all.some(x => x.state.uniqueIdentifier === PAGE);
@@ -93,5 +99,19 @@ function phone({ ttml = { 123: SONG }, prefs = {}, code = 200, dots = 3 } = {}) 
   const touch = () => p.tap.state.target.call("touched:", p.tap); touch(); assert.deepEqual(p.launched, ["com.apple.Music"]);
   p.w.set("tap", "Jump to the line"); p.step(10.1); const next = p.labels().find(l => /Other/.test(l.text)); p.y = next.y + 3; touch(); assert.deepEqual(p.commands, [[24, { kMRMediaRemoteOptionPlaybackPosition: 12 }]]);
   p.w.set("size", "Small"); p.step(10.1); assert(!p.has()); assert.equal(p.icons[0].all.length, 2); p.w.set("size", "Large"); p.step(10.1); assert.equal(p.icons[0].all.length, 1); assert(p.w.logs.some(l => /no widget of the size Large/.test(l)));
+}
+{ // StandBy: over everything, big, the screen stays on; a tap shows StandBy until the next song
+  const p = phone({ ttml: { 123: SONG, 7: SONG } }), all = () => p.content.state.subviews; assert.equal(all().length, 0); assert.equal(p.held, 0); p.standby(true); p.w.run(); p.step(10.5); assert.equal(all().length, 1, p.w.logs.join("\n")); assert.deepEqual(all()[0].state.frame, [0, 0, 693, 320]); assert.deepEqual(p.words(all()[0]), ["One & two"]); assert(p.resets > 0); assert.equal(p.held, 1);
+  const size = all()[0].state.subviews[2].state.subviews[0].state.subviews.find(l => l.state.alpha === 1).state.attributedText.state.each[0].NSFont; assert.equal(size, 34);
+  p.step(61); assert.deepEqual(p.words(all()[0]), ["Three"]); p.w.set("night", "Right half"); assert.deepEqual(all()[0].state.frame, [346, 0, 347, 320]); p.w.set("night", "Off"); assert.equal(all().length, 0); p.w.set("night", "Full screen"); assert.equal(all().length, 1);
+  const target = p.tap.state.target; target.call("touched:", obj("tap", {}, { view: all()[0] })); assert.equal(all().length, 0); p.step(12); assert.equal(all().length, 0); assert.deepEqual(p.launched, []); p.song = 7; p.step(10.5); p.step(10.5); assert.equal(all().length, 1);
+  p.playing = false; p.step(10.5); assert.equal(all().length, 1); assert.equal(p.held, 0); const n = p.resets; p.step(10.5, 20); assert.equal(p.resets, n, "paused: the screen may sleep"); p.step(10.5, 20); assert.equal(all().length, 0); p.playing = true; p.step(10.5); assert.equal(all().length, 1); p.standby(false); assert.equal(all().length, 0); p.step(10.5); assert.equal(p.held, 0);
+  p.standby(true); p.step(10.5); p.w.turn(false); assert.equal(all().length, 0); assert.equal(p.held, 0);
+}
+{ // the Lock Screen: behind the notifications, no touches, without a widget too; kept on only when charging; an always-on screen moves once a second
+  const p = phone({ prefs: { size: "Large" } }), all = () => p.sheet.state.subviews; assert(!p.has()); p.locked = true; p.step(10.5); assert.equal(all().length, 1, p.w.logs.join("\n")); assert.deepEqual(all()[0].state.frame, [12, 262, 296, 170]); assert.equal(all()[0].state.userInteractionEnabled, false); assert.equal(all()[0].state.backgroundColor[3], 0); assert.deepEqual(p.words(all()[0]), ["One & two"]); assert(p.resets > 0);
+  p.ac = false; const n = p.resets; p.step(10.5, 4); p.step(10.5, 4); assert.equal(p.resets, n); p.w.set("lockOn", "Always"); p.step(10.5, 4); assert(p.resets > n);
+  p.on = false; const m = p.resets; p.step(61, 4); assert.equal(p.resets, m, "a sleeping screen is not woken"); assert.deepEqual(p.words(all()[0]), ["Three"]); p.w.set("aod", false); p.step(11, 4); assert.equal(p.held, 0); p.on = true;
+  p.w.set("lock", false); assert.equal(all().length, 0); p.w.set("lock", true); assert.equal(all().length, 1); p.locked = false; p.step(12); assert.equal(all().length, 0); assert(!p.w.logs.some(l => /failed/.test(l)), p.w.logs.join("\n"));
 }
 console.log("Lyrics ok");
