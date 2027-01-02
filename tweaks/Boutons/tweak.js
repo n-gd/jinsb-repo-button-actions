@@ -300,9 +300,15 @@ function quitApp() {
   else send(coordinator(), "_deleteAppLayoutsMatchingBundleIdentifier:", m.id);
 }
 function relaunchApp() { const id = appInUse(); if (!id) return; terminate(id); after(0.8, () => openApp(id)); }
-// Settings has a page for each app since iOS 18, and one for its notifications. Settings itself has none: it just opens.
+// The addresses are those UIKit makes when an app opens its own settings. iOS refuses a private address, without a word,
+// unless it is marked as one. Settings itself has no page: it just opens.
+function openPrivate(text) {
+  const workspace = send(cls("LSApplicationWorkspace"), "defaultWorkspace"), C = cls("_LSOpenConfiguration"), OPEN = "openURL:configuration:completionHandler:";
+  if (!C || !has(workspace, OPEN)) return openURL(text);
+  const how = C.new(); send(how, "setSensitive:", true); workspace.call(OPEN, cls("NSURL").call("URLWithString:", text), how, null);
+}
 const SETTINGS = "com.apple.Preferences";
-function aboutApp(address) { const id = appInUse(); if (!id) return log("no app in use"); if (id === SETTINGS) return openApp(id); const url = address(id); if (url) openURL(url); }
+function aboutApp(address) { const id = appInUse(); if (!id) return log("no app in use"); if (id === SETTINGS) return openApp(id); log("for", id); const url = address(id); if (url) openPrivate(url); }
 function storePage(id) {
   const number = Number(send(send(cls("LSApplicationProxy"), "applicationProxyForIdentifier:", id), "itemID") || 0);
   if (!number) log("not from the App Store:", id);
@@ -383,8 +389,8 @@ const ACTIONS = {
   "Close All but Music": () => closeAll([playingApp()]),
   "Close All Apps": () => closeAll([]),
   // # App in use
-  "App Settings": () => aboutApp(id => "settings-navigation://com.apple.Settings.Apps/" + id),
-  "App Notifications": () => aboutApp(id => "prefs:root=NOTIFICATIONS_ID&path=" + id),
+  "App Settings": () => aboutApp(id => "app-prefs:" + id),
+  "App Notifications": () => aboutApp(id => "app-prefs:" + id + "&target=com.apple.settings.notifications"),
   "App Store Page": () => aboutApp(storePage),
   "Quit App": quitApp,
   "Relaunch App": relaunchApp,
@@ -479,7 +485,7 @@ const ACTIONS = {
 };
 
 // ---- hooks ----
-const VERSION = "1.5";
+const VERSION = "1.6";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 
