@@ -17,12 +17,12 @@
   {
    "id": "com.ngd.dittolink",
    "name": "DittoLink",
-   "version": "1.9.0",
+   "version": "1.9.1",
    "author": "n-gd",
    "description": "Sends what you copy to Ditto on your Windows PC, and lists what you copied there.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.dittolink-1.9.0.json",
-   "sha256": "913de0f108ab2dd2c26d74e9a4eb74616dc406f00a87df7a7dfd65ffe495d902",
+   "file": "packages/com.ngd.dittolink-1.9.1.json",
+   "sha256": "0f56ec8a66694856556290a8156b57cbd203ac1e96b00055f3770e39cd93d903",
    "icon": "icons/com.ngd.dittolink.png"
   },
   {
@@ -50,12 +50,12 @@
   {
    "id": "com.ngd.patternlock",
    "name": "Pattern Lock",
-   "version": "1.1",
+   "version": "1.2",
    "author": "n-gd",
    "description": "Draw a pattern in place of typing your passcode.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.patternlock-1.1.json",
-   "sha256": "966e8a70e702051a18aa6e483effa9140baf2487b643968e1285ba8ca26823a4",
+   "file": "packages/com.ngd.patternlock-1.2.json",
+   "sha256": "3bba462ffad9e08d3fbfbb4bb4a950fd9038630faf2ecf8434c055be5237b781",
    "icon": "icons/com.ngd.patternlock.png"
   },
   {
