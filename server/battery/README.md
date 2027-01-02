@@ -28,3 +28,10 @@ Il envoie quand le niveau ou la charge change, au plus une fois par minute pour 
 Installe **PC Battery**, colle l'adresse dans **Address given by the PC**, puis touche Inject. GitHub garde les pages quelques minutes : le
 niveau peut avoir environ 5 minutes de retard. Quand le PC est éteint ou en veille, il quitte le widget en moins d'une heure, sauf avec
 **Keep the last level when the PC is off**.
+
+### L'icône
+
+Le widget n'a pas d'ordinateur à lui. La mini-app **PC Icons** lui donne un MacBook, un portable, une tour ou un ordinateur de bureau : installe-la
+comme jinsb, avec l'outil qui signe tes apps, puis n'y touche plus. Elle ne fait rien et n'a pas besoin d'être ouverte. Sans elle, le PC a l'icône d'un clavier.
+
+Pour la fabriquer, sous Linux avec clang, lld et Pillow : `python3 app/build.py PC-Icons.ipa`.
