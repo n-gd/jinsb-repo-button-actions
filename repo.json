@@ -17,23 +17,23 @@
   {
    "id": "com.ngd.dittolink",
    "name": "DittoLink",
-   "version": "1.9.1",
+   "version": "1.10.0",
    "author": "n-gd",
    "description": "Sends what you copy to Ditto on your Windows PC, and lists what you copied there.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.dittolink-1.9.1.json",
-   "sha256": "0f56ec8a66694856556290a8156b57cbd203ac1e96b00055f3770e39cd93d903",
+   "file": "packages/com.ngd.dittolink-1.10.0.json",
+   "sha256": "942853b2f1c6148b870b96a0223a4be1824bb75716ed21b1271e5453d6d79ef4",
    "icon": "icons/com.ngd.dittolink.png"
   },
   {
    "id": "com.ngd.intruderphoto",
    "name": "Intruder Photo",
-   "version": "1.0",
+   "version": "2.0",
    "author": "n-gd",
-   "description": "Takes a photo of whoever enters your passcode.",
+   "description": "Takes a photo of whoever unlocks your iPhone or tries to.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.intruderphoto-1.0.json",
-   "sha256": "35b3ce683afc7680efcd928d6f80b0800cbc9b28dea3761097289ecc20e0af16",
+   "file": "packages/com.ngd.intruderphoto-2.0.json",
+   "sha256": "0ca50eafc0e75c6741de92608110cc3e9a97ae01794ef0f3b905f4e75d3732e1",
    "icon": "icons/com.ngd.intruderphoto.png"
   },
   {
