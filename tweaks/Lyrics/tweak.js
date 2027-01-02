@@ -5,7 +5,7 @@
 // iOS only takes a page with a real widget, so it gets one of a seldom used app; the lyrics are drawn over it.
 // The lyrics: SpringBoard may not ask MusicKit, so amp-api.music.apple.com is asked the way the web player does it, with the
 // user's own token and the web player's. Neither of them, nor any line of a song, is ever written to the log.
-const VERSION = "1.2", PAGE = "com.ngd.lyrics.page", MUSIC = "com.apple.Music", STACK = "SBHWidgetStackScrollView", HOLDER = "SBHWidgetContainerViewController";
+const VERSION = "1.3", PAGE = "com.ngd.lyrics.page", MUSIC = "com.apple.Music", STACK = "SBHWidgetStackScrollView", HOLDER = "SBHWidgetContainerViewController";
 const SIZES = { Medium: "SBHIconGridSizeClassMedium", Large: "SBHIconGridSizeClassLarge", Small: "SBHIconGridSizeClassSmall" }, MOST = 10;
 const STAY = { "10 s": 10, "30 s": 30, "1 min": 60, "5 min": 300, "Always": Infinity };
 const BREAK = 5, INTRO = 3, PATIENCE = 8, MARGIN = 16, GAP = 11;      // seconds without a voice before the dots, ..., points
@@ -303,8 +303,8 @@ function elsewhere(show, s) {
   if (night) { const [, , w, h] = night.bounds().map(Number), half = room !== "Full screen", wide = half ? Math.round(w / 2) : w;
     bring("night", night, [room === "Right half" ? w - wide : 0, 0, wide, h], { margin: half ? 24 : 64, size: () => Number(pref("nightText")) || 34, back: () => pref("nightBack") || "Cover colour" }, (a, v) => { v.setTag_(NIGHT); a.addSubview_(v); }); } else leave("night");
   const locks = shared("SBLockScreenManager"), sheet = show && !ambient && pref("lock") !== false && ask(locks, "isLockScreenVisible") ? ask(ask(ask(locks, "coverSheetViewController"), "mainPageContentViewController"), "view") : null;
-  if (sheet) { const [, , w, h] = sheet.bounds().map(Number), tall = Number(pref("lockTall")) || 170, round = 24;
-    bring("lock", sheet, [12, Math.round(h * (Number(pref("lockAt")) || 50) / 100 - tall / 2), w - 24, tall], { size: () => Number(pref("lockText")) || 22, back: () => pref("lockBack") || "None" }, (a, v) => { v.setUserInteractionEnabled_(false); v.layer().setCornerRadius_(round); a.call("insertSubview:atIndex:", v, 0); }); } else leave("lock");
+  if (sheet) { const [, , w, h] = sheet.bounds().map(Number), tall = Number(pref("lockTall")) || 200, round = 24;
+    bring("lock", sheet, [12, Math.round(h * (Number(pref("lockAt")) || 44) / 100 - tall / 2), w - 24, tall], { size: () => Number(pref("lockText")) || 22, back: () => pref("lockBack") || "None" }, (a, v) => { v.setUserInteractionEnabled_(false); v.layer().setCornerRadius_(round); a.call("insertSubview:atIndex:", v, 0); }); } else leave("lock");
   const here = [extra.night, extra.lock].filter(Boolean), bright = !here.length || lit(), slow = pref("aod") !== false;
   if (here.length && !bright) once("the screen sleeps, its state is " + String(ask(shared("SBBacklightController"), "backlightState")));
   for (const p of here) if (!playing || !bright && slow) draw(p);      // (else the quick timer draws)
