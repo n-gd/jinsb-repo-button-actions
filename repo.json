@@ -50,12 +50,12 @@
   {
    "id": "com.ngd.navigo",
    "name": "Navigo",
-   "version": "0.1",
+   "version": "0.2",
    "author": "n-gd",
    "description": "A test: reads the last three trips of a Navigo card, without a window on the screen.",
    "section": "Tests",
-   "file": "packages/com.ngd.navigo-0.1.json",
-   "sha256": "ef4dd36cb3c121dc74758f0ec7e05d7d28acc81769f7b485afdd5860fd386d8a",
+   "file": "packages/com.ngd.navigo-0.2.json",
+   "sha256": "8dd2533d509d1d6763fd58aa4841edec36c0f7045a9f671e3035fcc6734120fe",
    "icon": "icons/com.ngd.navigo.png"
   },
   {
