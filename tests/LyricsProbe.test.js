@@ -1,37 +1,51 @@
 const assert = require("assert"), { obj, view, load } = require("./fake.js");
 const WORDS = '<tt itunes:timing="Word"><body><div><p begin="1.5" end="4.0"><span begin="1.5" end="2">One</span> <span begin="2" end="4">&amp; two</span></p><p begin="1:02.5" end="1:04">Three</p></div></body></tt>';
-function phone({ scheme = "file", text = WORDS, playing = true } = {}) {
-  const state = { at: 0 };
-  const url = obj("url", {}, { scheme, absoluteString: scheme + ":///x.ttml" });
-  const data = obj("metadata", { calculatedPlaybackPosition: () => state.at }, { hasLyricsAvailable: true, lyricsAvailable: true, hasLyricsURL: !!text, lyricsURL: url, duration: 100, playbackRate: 1 });
-  const item = obj("item", {}, { identifier: "a", metadata: data });
+const SECRET = "MUTOKEN_do_not_leak_0123456789abcdef";
+const JWT = "eyJ" + "A".repeat(40) + "." + "B".repeat(40) + "." + "C".repeat(40);
+function net(map) {                                   // a fake network: first matching URL substring wins
+  let delegate = null;
   const classes = {
-    MRNowPlayingRequest: { localNowPlayingItem: () => playing ? item : null, localNowPlayingPlayerPath: () => obj("path", {}, { client: obj("c", {}, { bundleIdentifier: "com.apple.Music" }) }) },
-    NSData: { "dataWithContentsOfURL:": () => text ? obj("d", {}, { bytes: text }) : null },
-    NSString: { alloc: () => obj("s", { "initWithData:encoding:": d => d.state.bytes }) },
-    NSBundle: { "bundleWithPath:": () => obj("b", { load: () => true }) },
-    UIScreen: { mainScreen: () => view("UIScreen", {}, { frame: [0, 0, 320, 693] }) },
-    UILabel: { alloc: () => view("UILabel") }, UIFont: { "boldSystemFontOfSize:": n => n },
-    _MRLyricsEventProtobuf: {}, _MRLyricsItemProtobuf: {} };
-  const icon = obj("icon", {}, { widgets: [1, 2, 3], gridSizeClass: "medium" }), top = view("top");
-  const stack = view("stack", { "convertRect:toView:": () => [14, 90, 292, 141], window: () => 1 }, { frame: [0, 0, 292, 141], delegate: obj("host", {}, { widgetIcon: icon }) });
-  top.call("addSubview:", stack);
-  const w = load("com.ngd.lyricsprobe", { classes, views: { SBHWidgetStackScrollView: [stack] } }); w.run();
-  const text2 = at => { state.at = at; w.repeats[1](); const p = top.state.subviews[1]; return p ? p.state.subviews[0].state.text : null; };
-  return { w, state, top, text: text2 };
+    NSURL: { "URLWithString:": s => obj("url", { absoluteString: () => s }, { u: String(s) }) },
+    NSMutableURLRequest: { "requestWithURL:": u => obj("req", { "setValue:forHTTPHeaderField:": () => {} }, { u: String(u.state.u), timeoutInterval: 0 }) },
+    NSMutableData: { data: () => { const parts = []; return obj("md", { "appendData:": d => parts.push(String(d.state.s)), length: () => parts.join("").length }, { parts }); } },
+    NSString: { alloc: () => obj("s", { "initWithData:encoding:": d => d.state.parts ? d.state.parts.join("") : String(d.state.s || "") }),
+      "stringWithString:": x => obj("s", { "writeToFile:atomically:encoding:error:": () => true }, { s: String(x) }), "stringWithContentsOfFile:encoding:error:": () => null },
+    NSFileManager: { defaultManager: () => obj("fm", { "URLsForDirectory:inDomains:": () => [obj("u", { path: () => "/tmp/lp" })] }) },
+    NSURLSessionConfiguration: { ephemeralSessionConfiguration: () => obj("cfg") }, NSOperationQueue: { mainQueue: () => obj("q") },
+    NSURLSession: { "sessionWithConfiguration:delegate:delegateQueue:": (c, d) => { delegate = d; let id = 1;
+      const sess = obj("session", { "dataTaskWithRequest:": req => { const url = req.state.u, n = id++; let found = false;
+        const task = obj("task", { taskIdentifier: () => n, cancel: () => {}, response: () => found ? obj("resp", { statusCode: () => 200 }) : null, error: () => found ? null : obj("err"),
+          resume: () => { const key = Object.keys(map).find(k => url.includes(k)); found = key !== undefined;
+            if (found) delegate.call("URLSession:dataTask:didReceiveData:", sess, task, obj("chunk", {}, { s: map[key] }));
+            delegate.call("URLSession:task:didCompleteWithError:", sess, task, found ? null : obj("err")); } });
+        return task; } }); return sess; } },
+    MRNowPlayingRequest: { localNowPlayingItem: () => obj("item", {}, { identifier: "song1", metadata: obj("meta", { calculatedPlaybackPosition: () => 3 }, { hasLyricsAvailable: true, lyricsAvailable: true, iTunesStoreIdentifier: 123, duration: 100 }) }),
+      localNowPlayingPlayerPath: () => obj("p", {}, { client: obj("c", {}, { bundleIdentifier: "com.apple.Music" }) }) },
+    UIApplication: { sharedApplication: () => obj("app", { windows: () => [] }) }, UIScreen: { mainScreen: () => view("UIScreen", {}, { frame: [0, 0, 320, 693] }) },
+    UILabel: { alloc: () => view("UILabel") }, UIFont: { "boldSystemFontOfSize:": n => n }, _MRLyricsEventProtobuf: {}, _MRLyricsItemProtobuf: {} };
+  return classes;
 }
-{ // a readable file URL gives timed lyrics; the line follows the song; no lyric text in the log
-  const p = phone(); const all = p.w.logs.join("\n");
-  assert(/RESULT lyrics: YES from the file.*timing Word - 2 lines with a time, 1 with words/.test(all), all);
+{ // the cookie way: music.apple.com -> developer token -> amp-api -> timed lyrics; token never logged
+  const map = { "music.apple.com/us/browse": '<script src="/assets/index-x.js"></script>', "/assets/index-x.js": 'a="' + JWT + '";', "/songs/123/syllable-lyrics": JSON.stringify({ data: [{ attributes: { ttml: WORDS } }] }) };
+  const w = load("com.ngd.lyricsprobe", { classes: net(map), prefs: { user: SECRET } }); w.run();
+  const all = w.logs.join("\n");
+  assert(/settings: store fr - token set \(36 characters/.test(all), "token not loaded: " + all);
+  assert(/dev token: found, length \d+/.test(all), "no dev token: " + all);
+  assert(/RESULT cookie: YES with syllable-lyrics - HTTP 200 - \d+ chars, timing Word - 2 lines, 1 with words/.test(all), "cookie did not work: " + all);
+  assert(!all.includes(SECRET), "THE TOKEN LEAKED INTO THE LOG");
+  assert(!/One|Three|&\s*two/.test(all), "lyric text leaked: " + all);
   assert(/_MRLyricsEventProtobuf mergeFrom: hooked:/.test(all), all);
-  assert(!/One|Three|&\s*two/.test(all), all);
-  p.w.repeats[0](); assert.equal(p.text(0), "…"); assert.equal(p.text(3), "One & two"); assert.equal(p.text(63), "Three");
-  p.w.turn(false); assert.equal(p.text(63), null);
 }
-{ const p = phone({ scheme: "https" }); assert(p.w.logs.some(l => /lyricsURL: https .* not read/.test(l))); assert(p.top.state.subviews.length === 1); }
-{ const p = phone({ text: "" }); assert(p.w.logs.some(l => /has a URL: false/.test(l))); }
-{ // a lyric event decoded in SpringBoard is counted
-  const p = phone({ text: "" }); const h = p.w.hooks["_MRLyricsEventProtobuf mergeFrom:"];
-  const ev = obj("ev", {}, { startTime: 12.5 }); h(ev, () => {}, obj("from")); assert(p.w.logs.some(l => /lyric event heard in SpringBoard: 1 so far, this one's time 12.5/.test(l)));
+{ // no token: a clear hint, nothing crashes
+  const w = load("com.ngd.lyricsprobe", { classes: net({}) }); w.run();
+  assert(w.logs.some(l => /token empty/.test(l)), w.logs.join("\n"));
+  assert(w.logs.some(l => /put your media-user-token in the settings/.test(l)), w.logs.join("\n"));
+}
+{ // amp-api refuses (bad token): the error is reported, no crash, no leak
+  const map = { "music.apple.com/us/browse": '<script src="/assets/index-x.js"></script>', "/assets/index-x.js": 'a="' + JWT + '";', "/songs/123/syllable-lyrics": JSON.stringify({ errors: [{ status: "401", title: "Unauthorized" }] }), "/songs/123/lyrics": JSON.stringify({ errors: [{ status: "401" }] }) };
+  const w = load("com.ngd.lyricsprobe", { classes: net(map), prefs: { user: SECRET } }); w.run();
+  const all = w.logs.join("\n");
+  assert(/cookie syllable-lyrics HTTP 200 error.*401/.test(all), "error not reported: " + all);
+  assert(!all.includes(SECRET), "token leaked on error");
 }
 console.log("LyricsProbe ok");

@@ -1,8 +1,14 @@
 {
   "id": "com.ngd.lyricsprobe",
   "name": "Lyrics Probe",
-  "version": "0.2",
+  "version": "0.3",
   "author": "n-gd",
   "section": "Tests",
-  "description": "A test: shows the line being sung in Apple Music on top of a widget stack, and logs what iOS allows. Remove it after the test."
+  "description": "A test: can SpringBoard get Apple Music's timed lyrics with your account's token, and draw them on a widget stack? Logs counts only, never the lyrics. Remove it after the test.",
+  "prefs": [
+    { "key": "user", "title": "Apple Music user token (media-user-token)", "kind": "text", "default": "" },
+    { "key": "store", "title": "Country code (fr, us, ...)", "kind": "text", "default": "fr" },
+    { "key": "dev", "title": "Developer token (leave empty, it is found on its own)", "kind": "text", "default": "" },
+    { "kind": "note", "title": "Paste your media-user-token here once: the probe moves it to a file and clears this field, so it does not stay in the log. It then asks amp-api.music.apple.com for the timed lyrics of the song playing, with no MusicKit. Watch for the line RESULT cookie. The lyrics themselves are never written to the log. This is a test; remove the tweak after. To get the token: on a computer, sign in at music.apple.com, open the developer tools, Network tab, play a song, click any request to amp-api, and copy the value of the media-user-token header (a long string). Keep it private; you can revoke it by signing out of music.apple.com." }
+  ]
 }
