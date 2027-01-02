@@ -1,7 +1,7 @@
 {
   "id": "com.ngd.stickers",
   "name": "Stickers",
-  "version": "1.4",
+  "version": "1.5",
   "author": "n-gd",
   "section": "Tweaks",
   "description": "The stickers of the Stickerboard keyboard in a panel over any app: send them with a tap, sort them into folders, put them in order.",
@@ -22,6 +22,6 @@
     { "key": "columns", "title": "Stickers in a row", "kind": "slider", "default": 4, "min": 3, "max": 7, "step": 1 },
     { "key": "tall", "title": "Height (% of the screen)", "kind": "slider", "default": 55, "min": 35, "max": 85, "step": 1 },
     { "key": "tabs", "title": "Folders shown as", "kind": "choice", "default": "Pictures", "options": ["Pictures", "Names"] },
-    { "kind": "note", "title": "Hold a sticker, or tap the sliders after the folders, to sort: tap to select, then tap a folder to put them there, or hold and drag to change the order. The arrows move the whole folder. Before the first change everything is copied to a folder named Backup next to the stickers, and what you delete goes to a trash." }
+    { "kind": "note", "title": "Hold a sticker, or tap the sliders after the folders, to sort: tap to select, then tap a folder to put them there, or hold and drag to change the order. The arrows move the whole folder. Before the first change everything is copied to a folder named Backup next to the stickers, and what you delete goes to a trash. The apple adds the chosen ones to Apple's own stickers: iOS opens its drawer for a moment, leave it until it closes. GIFs stand still there." }
   ]
 }

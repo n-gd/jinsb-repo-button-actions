@@ -5,14 +5,14 @@
 // is that of the names. So order is a number in front of a name here ("0001~ cat.png", "01~ Cats"). Its button "Import"
 // replaces that whole folder by what lies in the app's Documents: every change is made there too.
 // The swipe on the keyboard, the panel over every app and the pasting are done the way ClipLog of jinsb does them.
-const VERSION = "1.4", TOGGLE = "com.ngd.stickers.toggle", APP = "com.crossbowffs.stickerboard", INSIDE = "/Library/Application Support/com.crossbowffs.stickerboard";
+const VERSION = "1.5", TOGGLE = "com.ngd.stickers.toggle", APP = "com.crossbowffs.stickerboard", INSIDE = "/Library/Application Support/com.crossbowffs.stickerboard";
 const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i, TYPES = [["com.compuserve.gif", "gif"], ["public.png", "png"], ["public.jpeg", "jpg"], ["public.heic", "heic"], ["org.webmproject.webp", "webp"], ["public.tiff", "tiff"]];
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
 const said = new Set(), once = text => { if (!said.has(text)) { said.add(text); log(text); } };
 const safely = (what, fn) => { try { return fn(); } catch (e) { log(what + " failed: " + String(e && e.message || e)); return null; } };
 const french = /^fr/i.test(String((safely("language", () => ask(cls("NSLocale"), "preferredLanguages")) || [])[0] || ""));
-const T = french ? { root: "Sans dossier", trash: "Corbeille", faves: "Favoris", pack: "Dossier", none: "Stickerboard n'a pas été trouvé", empty: "Aucun sticker ici", copied: "Copié", moved: "Rangé", noCopy: "Aucune image copiée", added: "Ajouté", failed: "Ça n'a pas marché : regarde le journal", hint: "Touche un dossier pour y ranger la sélection", edit: "Touche pour sélectionner, reste appuyé pour déplacer", sure: "Encore une fois pour supprimer pour de bon", apple: "Envoyé aux stickers Apple", noApple: "iOS a refusé : regarde le journal", first: "Sélectionne d'abord des stickers", name: "Nom du dossier", cancel: "Annuler", binned: "Mis à la corbeille" }
-  : { root: "No folder", trash: "Trash", faves: "Favourites", pack: "Folder", none: "Stickerboard was not found", empty: "No stickers here", copied: "Copied", moved: "Moved", noCopy: "No picture is copied", added: "Added", failed: "That did not work: see the log", hint: "Tap a folder to put the selection there", edit: "Tap to select, hold to move", sure: "Once more to delete for good", apple: "Sent to Apple's stickers", noApple: "iOS refused: see the log", first: "Select stickers first", name: "Name of the folder", cancel: "Cancel", binned: "Moved to the trash" };
+const T = french ? { root: "Sans dossier", trash: "Corbeille", faves: "Favoris", pack: "Dossier", none: "Stickerboard n'a pas été trouvé", empty: "Aucun sticker ici", copied: "Copié", moved: "Rangé", noCopy: "Aucune image copiée", added: "Ajouté", failed: "Ça n'a pas marché : regarde le journal", hint: "Touche un dossier pour y ranger la sélection", edit: "Touche pour sélectionner, reste appuyé pour déplacer", sure: "Encore une fois pour supprimer pour de bon", many: "30 à la fois au maximum", noApple: "iOS a refusé : regarde le journal", first: "Sélectionne d'abord des stickers", name: "Nom du dossier", cancel: "Annuler", binned: "Mis à la corbeille" }
+  : { root: "No folder", trash: "Trash", faves: "Favourites", pack: "Folder", none: "Stickerboard was not found", empty: "No stickers here", copied: "Copied", moved: "Moved", noCopy: "No picture is copied", added: "Added", failed: "That did not work: see the log", hint: "Tap a folder to put the selection there", edit: "Tap to select, hold to move", sure: "Once more to delete for good", many: "30 at a time at most", noApple: "iOS refused: see the log", first: "Select stickers first", name: "Name of the folder", cancel: "Cancel", binned: "Moved to the trash" };
 let on = true;
 const number = (key, normal) => Number(pref(key)) || normal, list = o => Array.isArray(o) ? o : o ? o.call("allObjects") || [] : [];
 
@@ -125,21 +125,30 @@ function send(path) {
   if (pref("haptic") !== false) safely("the tap", () => cls("UIImpactFeedbackGenerator").alloc().initWithStyle_(0).impactOccurred());
   const closes = pref("closes") !== false; if (closes) close(); else tell(T.copied); if (pref("paste") !== false) after(closes ? 0.15 : 0.02, () => safely("pasting", pasteKeys));
 }
-// Apple's own stickers (emoji keyboard): Messages hands over what it receives like this. They go to the recent ones, there
-// are no folders. Its service only answers programs with this permission: where SpringBoard has none the button is hidden.
-let allowed = null;
-function mayApple() {
-  if (allowed === null) allowed = safely("the permission for Apple's stickers", () => { const C = __jinsb.tools.C, nothing = C("CFAllocatorGetDefault"), task = C("SecTaskCreateFromSelf", nothing), key = __jinsb.tools.keep("com.apple.private.stickers"); if (!task || !key.p) return true;
-    const v = C("SecTaskCopyValueForEntitlement", task, key.p, 0n); for (const x of [v, task]) if (x) C("CFRelease", x); log("RESULT Apple's stickers: SpringBoard", v ? "has" : "does NOT have", "the permission"); return !!v; }) !== false; return allowed;
+// Apple's own stickers. Only a few programs of iOS may put one there, and SpringBoard is none of them. So this goes the way of
+// "Add Sticker" in Photos: iOS shows its drawer of stickers, which belongs to a program that may, and the drawer is handed the
+// pictures. It answers each one, but jinsb cannot pass on whether with an error.
+const PICKER = "_UIStickerPickerViewController", PART = "_UIStickerRepresentation"; let drawerOf = null, answered = null, Guest = null;      // drawerOf: { window, picker, todo, sent, answers, ready, over }
+function parts(path) {                         // what iOS makes of a picture: one of up to 900 points, and a small one for the keyboard
+  const image = open(path); if (!image) return null; let [data, size] = png(image, 618); if (Number(data.length()) > 500000) [data, size] = png(image, 400); const [small, little] = png(image, 100);
+  return [[data, size, "still"], [small, little, "keyboard"]].map(([d, s, role]) => cls(PART).alloc().call("initWithData:type:size:role:", d, "public.png", s, "com.apple.stickers.role." + role));
 }
 function toApple(paths) {
-  if (!cls("_STKMessagesObjCStoreFacade")) { const b = cls("NSBundle").bundleWithPath_("/System/Library/PrivateFrameworks/Stickers.framework"); if (b) b.load(); } const F = cls("_STKMessagesObjCStoreFacade"), R = cls("_STKStickerUIStickerRepresentation"), W = cls("_STKStickerAttributionInfo"); if (!F || !R) { log("Apple's stickers are not there"); return 0; }
-  const store = F.alloc().init(), role = "com.apple.stickers.role.", one = (data, type, size, what) => R.alloc().call("initWithData:type:size:role:", data, type, size, role + what), from = W && W.instancesRespondToSelector_("initWithAdamID:bundleIdentifier:name:") ? W.alloc().call("initWithAdamID:bundleIdentifier:name:", null, APP, "Stickerboard") : null; let good = 0;
-  for (const path of paths) safely("Apple's stickers", () => { const image = open(path), [still, size] = png(image, 618), [small, little] = png(image, 160), all = [one(still, "public.png", size, "still"), one(small, "public.png", little, "keyboard")]; if (ending(path) === "gif") all.push(one(bytes(path), "com.compuserve.gif", size, "animated"));
-    const name = bare(last(path)).replace(/\.[^.]+$/, ""), give = parts => !!store.call("donateStickerToRecentsWithIdentifier:representations:stickerEffectEnum:externalURI:name:accessibilityName:metadata:attributionInfo:error:", String(cls("NSUUID").UUID().UUIDString()), parts, 0, null, name, name, null, from, null);
-    if (give(all) || all.length > 2 && give(all.slice(0, 2))) good++; });
-  log("Apple's stickers took", good, "of", paths.length); return good;
+  if (drawerOf || !cls(PICKER) || !cls(PART)) { log("the sticker drawer of iOS is", drawerOf ? "busy" : "not there"); return false; }
+  const window = cls("UIWindow").alloc().initWithWindowScene_(scene()), under = cls("UIViewController").alloc().init(), picker = cls(PICKER).alloc().init(), d = drawerOf = { window, picker, todo: [...paths], all: paths.length, sent: 0, answers: 0, ready: false, over: false };
+  Guest = Guest || newClass("GDStickersGuest", "NSObject", { "stickerPickerViewControllerDidLoad": ["v@:", () => { safely("the sticker drawer", () => { const d = drawerOf; if (d && !d.ready) { d.ready = true; after(0.6, () => hand1(d)); } }); }], "stickerPickerViewControllerDidDismiss": ["v@:", () => { safely("the sticker drawer", () => endDrawer(drawerOf)); }] }).alloc().init();
+  answered = answered || callback(() => { if (drawerOf) drawerOf.answers++; });
+  try {
+    window.setWindowLevel_(1102); window.setBackgroundColor_(color("clearColor")); window.setRootViewController_(under); window.setHidden_(false); picker.setDelegate_(Guest); picker.setSourceView_(under.view()); picker.setSourceRect_([0, 0, 1, 1]); under.call("presentViewController:animated:completion:", picker, false, null);
+  } catch (e) { endDrawer(d); throw e; }
+  after(8, () => { if (!d.ready && !d.over) { log("the sticker drawer of iOS did not open"); endDrawer(d); } }); return true;
 }
+function hand1(d) {                            // the next one, once the drawer has answered the one before
+  if (d.over) return; const path = d.todo.shift(); if (!path) { log("the sticker drawer of iOS was given", d.sent, "of", d.all + ", it answered", d.answers); return after(1.2, () => endDrawer(d)); }
+  const given = safely("a sticker for the drawer", () => { const p = parts(path), root = d.window.rootViewController().view(); if (!p) return false; const view = make("UIImageView", [120, 120, 80, 80]); view.setImage_(open(path)); view.setContentMode_(1); d.picker.call("addStickerWithRepresentations:previewView:originatingView:completion:", p, view, root, answered); d.sent++; return true; });
+  const had = d.answers; let left = 20; const wait = () => { if (d.over) return; if (!given || d.answers > had || left-- <= 0) return after(0.3, () => hand1(d)); after(0.2, wait); }; wait();
+}
+function endDrawer(d) { if (!d || d.over) return; d.over = true; if (drawerOf === d) drawerOf = null; safely("closing the drawer", () => { if (d.picker.presentingViewController()) d.picker.dismissCard(); }); after(0.5, () => d.window.setHidden_(true)); }
 // What is copied is read on a queue: SpringBoard would stand still while another app has to hand it over, or iOS asks.
 let waiting = null; const reading = cls("NSOperationQueue").alloc().init(); reading.setMaxConcurrentOperationCount_(1);
 function addCopied() {
@@ -184,7 +193,7 @@ function build(f, s) {
   const n = Math.round(number("columns", 4)), flow = cls("UICollectionViewFlowLayout").alloc().init(), side = Math.floor((W - 16 - (n - 1) * 6) / n); flow.setItemSize_([side, side]); flow.setMinimumInteritemSpacing_(5); flow.setMinimumLineSpacing_(6); flow.setSectionInset_([4, 8, 24, 8]);
   const grid = cls("UICollectionView").alloc().call("initWithFrame:collectionViewLayout:", [0, 82, W, H - 82], flow); grid.setBackgroundColor_(color("clearColor")); grid.call("registerClass:forCellWithReuseIdentifier:", cls("UICollectionViewCell"), "s"); grid.setDataSource_(hand); grid.setDelegate_(hand); grid.setAlwaysBounceVertical_(true);
   const hold = cls("UILongPressGestureRecognizer").alloc().call("initWithTarget:action:", hand, "held:"), down = cls("UISwipeGestureRecognizer").alloc().call("initWithTarget:action:", hand, "down:"); hold.setMinimumPressDuration_(0.3); grid.addGestureRecognizer_(hold); down.setDirection_(8); panel.addGestureRecognizer_(down); panel.addSubview_(grid);
-  const bar = make("UIView", [0, H - 62, W, 62]), tools = [[3, "arrow.left"], [4, "arrow.right"], [5, "pencil"], [6, "star"], ...(mayApple() ? [[7, "apple.logo"]] : []), [8, "trash", "systemRedColor"], [9, "checkmark.circle.fill"]]; bar.setBackgroundColor_(color("secondarySystemBackgroundColor")); tools.forEach(([tag, name, tint], i) => bar.addSubview_(button(tag, name, [i * W / tools.length, 2, W / tools.length, 42], tint))); bar.setHidden_(true); panel.addSubview_(bar);
+  const bar = make("UIView", [0, H - 62, W, 62]), tools = [[3, "arrow.left"], [4, "arrow.right"], [5, "pencil"], [6, "star"], ...(cls(PICKER) && cls(PART) ? [[7, "apple.logo"]] : []), [8, "trash", "systemRedColor"], [9, "checkmark.circle.fill"]]; bar.setBackgroundColor_(color("secondarySystemBackgroundColor")); tools.forEach(([tag, name, tint], i) => bar.addSubview_(button(tag, name, [i * W / tools.length, 2, W / tools.length, 42], tint))); bar.setHidden_(true); panel.addSubview_(bar);
   window.addSubview_(panel); whenGone(window, "setHidden:", 1); return { window, panel, tabs, line, grid, bar, side, key: f.key + "/" + n, made: [], open: false, W, H };
 }
 function lay(f) { const side = f.o >= 3, a = { 2: [-1, 0, 0, -1, 0, 0], 3: [0, 1, -1, 0, 0, 0], 4: [0, -1, 1, 0, 0, 0] }[f.o] || [1, 0, 0, 1, 0, 0]; ui.panel.setTransform_([1, 0, 0, 1, 0, 0]); ui.panel.setBounds_([0, 0, f.W, f.H]); ui.panel.setCenter_(side ? [f.H / 2, f.W / 2] : [f.W / 2, f.H / 2]); ui.panel.setTransform_(a); }
@@ -223,7 +232,7 @@ function pressed(tag) {
   if (what === "rename") return p.dir && !p.trash ? rename(p) : undefined; if (!rels.length && what === "bin" && !p.trash && p.dir && !p.files.length) { for (const r of roots()) if (exists(r + "/" + p.dir) && !list(entries(r + "/" + p.dir)).length) remove(r + "/" + p.dir); return refresh(""); }
   if (!rels.length) return tell(T.first);
   if (what === "fave") { const f = packs.find(x => x.name === T.faves && !x.trash), dir = f ? f.dir : newPack(T.faves), good = !!dir && !p.trash && duplicate(dir, rels); chosen.clear(); refresh(p.dir); return tell(good ? T.added + " · " + T.faves : T.failed); }
-  if (what === "apple") { const n = toApple(rels.map(r => pathOf(p, r))); return tell(n ? n + " · " + T.apple : T.noApple); }
+  if (what === "apple") { if (rels.length > 30) return tell(T.many); if (!toApple(rels.map(r => pathOf(p, r)))) return tell(T.noApple); chosen.clear(); return close(); }
   if (what === "bin") { if (p.trash && !sure) { sure = true; return tell(T.sure); } const good = p.trash ? rels.map(r => remove(home.trash + "/" + r)).every(Boolean) : bin(rels); chosen.clear(); refresh(p.dir); return tell(good ? p.trash ? "OK" : T.binned : T.failed); }
 }
 // The name of a folder is asked in a window of its own: it needs the keyboard, which the app underneath has until then.
@@ -262,10 +271,10 @@ function watchKeyboard() {
 // ---------------- start ----------------
 log("Stickers", VERSION, "is here");
 function probe() {                             // may SpringBoard write there? Nothing else of the phone is touched
-  if (!locate()) return; const at = home.base + "/.gd-test", wrote = !!fm().call("createFileAtPath:contents:attributes:", at, cls("NSMutableData").data(), null); if (wrote) remove(at); reload(""); mayApple();
+  if (!locate()) return; const at = home.base + "/.gd-test", wrote = !!fm().call("createFileAtPath:contents:attributes:", at, cls("NSMutableData").data(), null); if (wrote) remove(at); reload("");
   log("RESULT folder: found,", packs.filter(p => !p.trash).length, "folders,", packs.reduce((n, p) => n + (p.trash ? 0 : p.files.length), 0), "stickers, writing:", wrote ? "YES" : "NO", ", Files folder:", home.files && exists(home.files) ? "YES" : "NO");
 }
 if (typeof newClass !== "function" || typeof onPost !== "function") log("not possible here: script tweaks have to stay without jinsb (on by default in jinsb 2.6, see the gear on its Log tab)");
 else { onPost(TOGGLE, () => safely("the panel", show)); after(2, () => { safely("the folder", probe); safely("the keyboard", watchKeyboard); }); }
 onPrefs(() => { safely("the keyboard", watchKeyboard); if (ui && ui.open) close(); });
-onSwitch(v => { on = v; if (!v) close(); safely("the keyboard", watchKeyboard); });
+onSwitch(v => { on = v; if (!v) { close(); endDrawer(drawerOf); } safely("the keyboard", watchKeyboard); });
