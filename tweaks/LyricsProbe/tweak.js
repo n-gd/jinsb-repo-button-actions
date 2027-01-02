@@ -6,7 +6,7 @@
 //      no MusicKit, so it sidesteps the wall. If it works, the widget is possible.
 // The network is done the way DittoLink does it (a session whose answers come back on the main queue), so nothing freezes.
 // Your token is kept in a file, not in a setting, so it does not stay in the log. No lyrics text is ever logged: counts only.
-const VERSION = "0.3", STACK = "SBHWidgetStackScrollView", EVENTS = ["_MRLyricsEventProtobuf", "_MRLyricsItemProtobuf"];
+const VERSION = "0.4", STACK = "SBHWidgetStackScrollView", EVENTS = ["_MRLyricsEventProtobuf", "_MRLyricsItemProtobuf"];
 const LOOK = 2, DRAW = 0.2;
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
@@ -51,6 +51,8 @@ function get(url, headers, secs, then) {                 // then(status, text); 
 // ---------------- B. the cookie way ----------------
 function devToken(then) {
   if (DEV) return then(DEV);
+  const typed = String(pref("dev") || "").trim();          // the Bearer from music.apple.com's DevTools, the sure one
+  if (typed) { DEV = typed; log("dev token: from settings, length", DEV.length); return then(DEV); }
   get("https://music.apple.com/us/browse", { "User-Agent": UA }, 6, (st, html) => {
     const files = html ? (html.match(/\/assets\/[^"']*\.js/g) || []) : []; const js = files.find(x => /index/.test(x)) || files[0];
     if (!js) { log("dev token: no JS bundle from music.apple.com (HTTP " + st + ")"); return then(null); }
