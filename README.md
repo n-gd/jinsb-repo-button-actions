@@ -12,6 +12,7 @@ Des tweaks pour [jinsb](https://github.com/34306/jinsb), sur iOS 27. Dans jinsb,
 
 | Tweak | Ce qu'il fait |
 |---|---|
+| **AOD Button** | Un quatrième bouton sous la luminosité du centre de contrôle, pour l'écran toujours activé |
 | **Boutons** | Choisis ce que font les boutons Action, latéral, volume et Commande de l'appareil photo, et ajoute jusqu'à 4 boutons au sélecteur d'apps |
 | **Clock Center** | Centre l'heure et la date (2nd) avec la Dynamic Island |
 | **DittoLink** | Envoie ce que tu copies vers [Ditto](https://github.com/sabrogden/Ditto) sur ton PC Windows, et montre ce que tu y as copié ([guide](server/ditto/README.md)) |
@@ -52,6 +53,7 @@ Tweaks for [jinsb](https://github.com/34306/jinsb) on iOS 27. In jinsb, open Sou
 
 | Tweak | What it does |
 |---|---|
+| **AOD Button** | A fourth button under the brightness slider of Control Center, for Always On Display |
 | **Boutons** | Choose what the Action, side and volume buttons and Camera Control do, and add up to 4 buttons to the app switcher |
 | **Clock Center** | Centers the clock and its date (2nd) with the Dynamic Island |
 | **DittoLink** | Sends what you copy to [Ditto](https://github.com/sabrogden/Ditto) on your Windows PC, and lists what you copied there ([guide, in French](server/ditto/README.md)) |

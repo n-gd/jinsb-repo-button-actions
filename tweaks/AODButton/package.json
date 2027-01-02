@@ -1,0 +1,15 @@
+{
+  "id": "com.ngd.aodbutton",
+  "name": "AOD Button",
+  "version": "1.0",
+  "author": "n-gd",
+  "section": "Tweaks",
+  "description": "A fourth button under the brightness slider of Control Center: Always On Display.",
+  "prefs": [
+    { "key": "size", "title": "Size of the buttons (%)", "kind": "slider", "default": 80, "min": 50, "max": 100, "step": 5 },
+    { "key": "button", "title": "Show the Always On button", "kind": "switch", "default": true },
+    { "key": "name", "title": "Name under it", "kind": "text", "default": "AOD" },
+    { "key": "hold", "title": "Hold it: wallpaper on or off", "kind": "switch", "default": true },
+    { "kind": "note", "title": "Hold the brightness slider in Control Center to see the buttons. This is the same setting as Always On Display in Settings, Display & Brightness, so it stays as you last set it if you remove the tweak. It needs an iPhone that has Always On Display." }
+  ]
+}
