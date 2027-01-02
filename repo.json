@@ -39,12 +39,12 @@
   {
    "id": "com.ngd.pcbattery",
    "name": "PC Battery",
-   "version": "1.1",
+   "version": "1.2",
    "author": "n-gd",
    "description": "Shows the battery of your Windows PC in the Batteries widget.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.pcbattery-1.1.json",
-   "sha256": "bd89753fa348ebbb88f326b443136245ed2e37ebf2c6e2f329c482c79a365b71",
+   "file": "packages/com.ngd.pcbattery-1.2.json",
+   "sha256": "697584f3d02f898254436d451c652e23bf1b1353af91ddda8b24a584375b0bfc",
    "icon": "icons/com.ngd.pcbattery.png"
   },
   {
