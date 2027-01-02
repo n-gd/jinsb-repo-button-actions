@@ -1,13 +1,17 @@
 {
   "id": "com.ngd.patternlock",
   "name": "Pattern Lock",
-  "version": "1.5",
+  "version": "1.6",
   "author": "n-gd",
   "section": "Tweaks",
   "description": "Draw a pattern in place of typing your passcode.",
   "prefs": [
     { "key": "trace", "title": "Show while drawing", "kind": "choice", "default": "Short trail", "options": ["Short trail", "Line and points", "Points only", "Hidden"] },
     { "key": "points", "title": "Show the points", "kind": "switch", "default": true },
+    { "key": "area", "title": "How near you have to come (%)", "kind": "slider", "default": 36, "min": 20, "max": 42, "step": 1 },
+    { "key": "size", "title": "Size of the points", "kind": "slider", "default": 14, "min": 4, "max": 40, "step": 1 },
+    { "key": "opacity", "title": "Opacity of the points (%)", "kind": "slider", "default": 85, "min": 5, "max": 100, "step": 5 },
+    { "key": "drawn", "title": "Opacity of what you draw (%)", "kind": "slider", "default": 100, "min": 10, "max": 100, "step": 5 },
     { "key": "words", "title": "Show \"Draw your pattern\"", "kind": "switch", "default": true },
     { "key": "unseen", "title": "Hide the pattern in screenshots and recordings", "kind": "switch", "default": true },
     { "key": "color", "title": "Color", "kind": "choice", "default": "White", "options": ["White", "Blue", "Green", "Orange", "Pink", "Purple"] },

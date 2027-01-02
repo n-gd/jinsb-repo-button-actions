@@ -6,11 +6,11 @@
 // passcode has digits is not handed over: it does not count as an attempt. If it has too many, those that the finger only
 // crossed on its way are left out.
 // Only for passcodes of 4 or 6 digits. After a restart iOS's keypad is there until the first unlock.
-const VERSION = "1.5";
+const VERSION = "1.6";
 const LOCK = "SBUIPasscodeLockViewWithKeypad", SIMPLE = "SBUIPasscodeLockViewSimpleFixedDigitKeypad", PAD = "SBUIPasscodeLockNumberPad", WORDS = "SBUIPasscodeLockViewWithKeyboard";
 const COLORS = { White: [1, 1, 1], Blue: [0.25, 0.6, 1], Green: [0.3, 0.85, 0.45], Orange: [1, 0.6, 0.2], Pink: [1, 0.4, 0.65], Purple: [0.7, 0.45, 1] }, RED = [1, 0.27, 0.23];
-const SHORT = "Short trail", NEAR = 0.3, LEFT = 0.35;      // in distances between two keys: how near a point is reached, and left
-const DOT = 14, BIG = 24, LINE = 5, HOLD = 0.7, TAG = 260128, UNSEEN = 18, WRONG = "com.ngd.patternlock.wrong";      // UNSEEN: what iOS itself sets on a layer that is to be left out of screenshots and recordings
+const SHORT = "Short trail", FIRST = 0.6;      // in distances between two keys: how near a point the finger may come down. Further on a setting says how near; from 0.44 on the way from 1 to 6 would touch the 2 and the 5
+const LINE = 5, HOLD = 0.7, TAG = 260128, UNSEEN = 18, WRONG = "com.ngd.patternlock.wrong";      // UNSEEN: what iOS itself sets on a layer that is to be left out of screenshots and recordings
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
 const french = String((ask(cls("NSLocale"), "preferredLanguages") || [])[0] || "").startsWith("fr");
 const TITLE = french ? "Dessine ton schéma" : "Draw your pattern", BACK = french ? "Schéma" : "Pattern";
@@ -20,17 +20,19 @@ let on = true, broken = false, told = false, other = false, misses = 0, shown = 
 const paint = (rgb, a = 1) => cls("UIColor").call("colorWithRed:green:blue:alpha:", ...rgb, a), color = () => COLORS[pref("color")] || COLORS.White;
 const bare = () => pref("points") === false, said = () => pref("words") !== false, pixel = n => Math.round(n * 3) / 3;
 const trace = () => pref("trace") || SHORT, isSimple = o => !!cls(SIMPLE) && o.isKindOfClass_(cls(SIMPLE)), of = lock => shown.find(e => e.lock.isEqual_(lock));
+const number = (key, normal) => { const v = pref(key); return v === null || v === undefined || v === "" || !isFinite(v) ? normal : Number(v); };
+const near = () => Math.min(0.42, Math.max(0.2, number("area", 36) / 100)), dot = () => number("size", 14), big = () => dot() + 10, faint = () => number("opacity", 85) / 100, strong = () => number("drawn", 100) / 100;
 // Whatever goes wrong here, iOS's keypad comes back
 function safely(what, fn, ...a) { try { return fn(...a); } catch (e) { broken = true; log(what + " does not work, the keypad is back:", String(e && e.message || e)); for (const x of [...shown]) try { leave(x); } catch (y) { } } }
 
 // ---------------- the points ----------------
 function round(size, rgb) { const v = cls("UIView").alloc().initWithFrame_([0, 0, size, size]); v.setUserInteractionEnabled_(false); v.setBackgroundColor_(paint(rgb)); v.layer().setCornerRadius_(size / 2); return v; }
-function look(e, i, lit, rgb) { const v = e.dots[i].view, size = lit ? BIG : DOT; v.setBounds_([0, 0, size, size]); v.layer().setCornerRadius_(size / 2); v.setBackgroundColor_(paint(rgb || (lit ? color() : COLORS.White), lit ? 1 : 0.85)); v.setAlpha_(lit || !bare() ? 1 : 0); }
+function look(e, i, lit, rgb) { const v = e.dots[i].view, size = lit ? big() : dot(); v.setBounds_([0, 0, size, size]); v.layer().setCornerRadius_(size / 2); v.setBackgroundColor_(paint(rgb || (lit ? color() : COLORS.White), lit ? strong() : faint())); v.setAlpha_(lit || !bare() ? 1 : 0); }
 function stretch(v, [x, y], [X, Y]) {           // a line between two places
   const long = Math.hypot(X - x, Y - y), c = long ? (X - x) / long : 1, s = long ? (Y - y) / long : 0;
   v.setBounds_([0, 0, long + LINE, LINE]); v.setCenter_([(x + X) / 2, (y + Y) / 2]); v.setTransform_([c, s, -s, c, 0, 0]);
 }
-function line(e, rgb) { const v = round(LINE, rgb || color()); v.setAlpha_(0.8); e.over.call("insertSubview:atIndex:", v, 0); return v; }
+function line(e, rgb) { const v = round(LINE, rgb || color()); v.setAlpha_(0.8 * strong()); e.over.call("insertSubview:atIndex:", v, 0); return v; }
 function clear(e) {
   e.turn++; for (const v of [...e.lines, e.live]) if (v) v.removeFromSuperview(); e.lines = []; e.live = null; e.points = []; e.marks = []; e.at = null; e.inside = -1;
   e.dots.forEach((d, i) => look(e, i, false));
@@ -51,8 +53,10 @@ function add(e, i, at = e.dots[i].place, when = Date.now()) {
 // they are says which digits the passcode does not have, so that is never logged either.
 const fake = i => String(pref("fakes") || "").includes("1234567890"[i]), real = e => { const keep = e.points.map((_, k) => k).filter(k => !fake(e.points[k])); return { points: keep.map(k => e.points[k]), marks: keep.map(k => e.marks[k]) }; };
 function reach(e, x, y, when) {                       // on a point? It is left a little further out than it is entered
-  if (e.inside >= 0) { const [a, b] = e.dots[e.inside].place; if (Math.hypot(x - a, y - b) < e.near * LEFT) return; e.inside = -1; const m = e.marks[e.marks.length - 1]; if (m) { m.to = [x, y]; m.stay = when - m.since; } if (pref("hold")) e.turn++; }
-  const i = e.dots.findIndex(d => Math.hypot(x - d.place[0], y - d.place[1]) < e.near * NEAR); if (i < 0 || fake(i) && pref("react") === false) return;
+  if (e.inside >= 0) { const [a, b] = e.dots[e.inside].place; if (Math.hypot(x - a, y - b) < e.near * e.room) return; e.inside = -1; const m = e.marks[e.marks.length - 1]; if (m) { m.to = [x, y]; m.stay = when - m.since; } if (pref("hold")) e.turn++; }
+  const far = d => Math.hypot(x - d.place[0], y - d.place[1]) / e.near; let i = e.dots.findIndex(d => far(d) < near()); e.room = near() + 0.05;
+  if (i < 0 && !e.at) { const all = e.dots.map(far), least = Math.min(...all); if (least < FIRST) { i = all.indexOf(least); e.room = least + 0.1; } }      // where the finger comes down the nearest one is meant: who sees no points misses a little
+  if (i < 0 || fake(i) && pref("react") === false) return;
   e.inside = i; if (pref("again") || !e.points.includes(i)) add(e, i, [x, y], when);
 }
 function follow(e, x, y) {                      // a fast finger jumps: all places in between count
@@ -99,7 +103,7 @@ function places(e) {                            // the points lie where the keys
   const at = key => key.superview().call("convertPoint:toView:", key.center(), e.over), list = [...wanted].map(c => ({ key: found[c], place: at(found[c]).map(pixel) }));
   const key = JSON.stringify(list.map(d => d.place)); if (e.places === key) return; e.places = key; for (const d of e.dots) d.view.removeFromSuperview();
   e.dots = list; let near = 1e9; list.forEach((a, i) => list.slice(i + 1).forEach(b => { near = Math.min(near, Math.hypot(a.place[0] - b.place[0], a.place[1] - b.place[1])); })); e.near = near;
-  for (const d of e.dots) { d.view = round(DOT, COLORS.White); d.view.setCenter_(d.place); e.over.addSubview_(d.view); } clear(e);
+  for (const d of e.dots) { d.view = round(dot(), COLORS.White); d.view.setCenter_(d.place); e.over.addSubview_(d.view); } clear(e);
 }
 function face(e) {                              // the pattern, or the digits
   e.over.setHidden_(e.digits); e.inner.setHidden_(!e.digits); e.lock._entryField().setAlpha_(e.digits || pref("circles") ? 1 : 0); e.swap.call("setTitle:forState:", e.digits ? BACK : "123", 0); title(e);
