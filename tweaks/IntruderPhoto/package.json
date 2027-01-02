@@ -1,7 +1,7 @@
 {
   "id": "com.ngd.intruderphoto",
   "name": "Intruder Photo",
-  "version": "2.0",
+  "version": "2.1",
   "author": "n-gd",
   "section": "Tweaks",
   "description": "Takes a photo of whoever unlocks your iPhone or tries to.",
@@ -21,6 +21,7 @@
     { "kind": "section", "title": "Photo" },
     { "key": "camera", "title": "Camera", "kind": "choice", "default": "Front", "options": ["Front", "Back", "Both"] },
     { "key": "count", "title": "Photos in a row", "kind": "choice", "default": "1", "options": ["1", "2", "3", "5"] },
+    { "key": "patient", "title": "Wait longer when iOS holds the camera", "kind": "switch", "default": true },
     { "key": "caption", "title": "Write what happened in the caption", "kind": "switch", "default": true },
     { "key": "position", "title": "Add the place to the photo", "kind": "switch", "default": false },
     { "kind": "section", "title": "Then" },

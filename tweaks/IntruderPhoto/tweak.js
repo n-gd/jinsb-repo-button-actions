@@ -4,10 +4,10 @@
 //
 // What happened is read from iOS's own result of each attempt. It comes with the kind of attempt; the passcode is never looked at.
 // The camera starts only after an attempt: Face ID needs it before.
-const VERSION = "2.0", ID = "com.ngd.intruderphoto";
+const VERSION = "2.1", ID = "com.ngd.intruderphoto";
 const CONTROL = "SBFUserAuthenticationController", FACES = "SBUIBiometricResource", PATTERN = "com.ngd.patternlock.wrong", OUTBOX = "com.ngd.dittolink.outbox";
 const CODE = 1, FACE = 2, REFUSED = 1, ACCEPTED = 2, NO_MATCH = [10, 11];      // iOS's numbers: kinds of attempts, results, Face ID that did not match (11: and is blocked now)
-const VIDEO = "vide", BACK = 1, FRONT = 2, LIGHT = 0.5, NEXT = 0.6, START = 5, SHOT = 6, FIND = 6, NEAR = 200, AGAIN = 3, BREAK = 0.7;      // seconds, metres around home, and new tries when iOS takes the camera away
+const VIDEO = "vide", BACK = 1, FRONT = 2, LIGHT = 0.5, NEXT = 0.6, START = 5, PATIENT = 20, SHOT = 6, FIND = 6, NEAR = 200, AGAIN = 3, BREAK = 0.7;      // seconds, metres around home, and new tries when iOS takes the camera away
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
 const set = (key, usual) => { const v = pref(key); return v === null || v === undefined ? usual : v; }, number = text => parseInt(text, 10) || 0;
 const french = String((ask(cls("NSLocale"), "preferredLanguages") || [])[0] || "").startsWith("fr");
@@ -67,8 +67,8 @@ function aside(session, what) {                 // starting and stopping take a 
 }
 function rest(j) { const s = j.session; j.session = j.output = null; if (s) try { if (on) aside(s, "stopRunning"); else s.stopRunning(); } catch (e) { log("the camera did not stop:", String(e)); } }
 function end(...words) { const j = job; job = null; if (words.length) log(...words); if (j) { rest(j); if (on && j.shots.length) finish(j); } }      // what was taken before it went wrong is kept
-function until(j, done, seconds, then, late) {
-  if (job !== j) return; if (attempt("camera", done)) return then(); if (job !== j) return; if (seconds <= 0) return late(); after(0.1, () => until(j, done, seconds - 0.1, then, late));
+function until(j, done, seconds, then, late, longer, cap) {
+  if (job !== j) return; if (attempt("camera", done)) return then(); if (job !== j) return; const max = longer && longer() ? cap : seconds; if (max <= 0) return late(); after(0.1, () => until(j, done, seconds - 0.1, then, late, longer, cap - 0.1));
 }
 function take(kind, tries, wanted) {
   const which = set("camera", "Front"), j = job = { kind, tries, wanted, plan: (which === "Both" ? [FRONT, BACK] : [which === "Back" ? BACK : FRONT]).map(side => ({ side, left: number(set("count", "1")) || 1 })), again: AGAIN, shots: [] }; latest = Date.now();
@@ -86,8 +86,10 @@ function look(j) {                              // the next camera
     const input = cls("AVCaptureDeviceInput").call("deviceInputWithDevice:error:", device, 0), session = cls("AVCaptureSession").alloc().init(), output = cls("AVCapturePhotoOutput").alloc().init();
     if (!input || !session.canAddInput_(input)) return end("iOS does not give the camera to SpringBoard, permission", allowed);
     session.addInput_(input); if (!session.canAddOutput_(output)) return end("no photo possible"); session.addOutput_(output);
+    if (ask(session, "isMultitaskingCameraAccessSupported")) gently("multitasking", () => session.setMultitaskingCameraAccessEnabled_(true));
     Object.assign(j, { session, output }); aside(session, "startRunning");
-    until(j, () => works(session), START, () => after(LIGHT, () => { if (j.session === session) shoot(j); }), () => retry(j, "the camera did not start, permission", allowed, session.isInterrupted() ? "(interrupted)" : ""));
+    const patient = set("patient", true);
+    until(j, () => works(session), START, () => after(LIGHT, () => { if (j.session === session) shoot(j); }), () => retry(j, "the camera did not start, permission", allowed, session.isInterrupted() ? "(interrupted, " + (ask(session, "isMultitaskingCameraAccessSupported") ? "multitasking ok)" : "no multitasking)") : ""), () => patient && works(session) === false && session.isInterrupted(), PATIENT);
   });
 }
 function shoot(j) {

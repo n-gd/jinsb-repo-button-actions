@@ -1,11 +1,11 @@
 const assert = require("assert"), { obj, view, load } = require("./fake.js");
 // Cameras, Photos, a position. p.saved: [data, metadata]; granted: whether SpringBoard gets the camera; answer: what it gives; p.at: where the phone is
 const PARIS = [48.8584, 2.2945], LYON = [45.76, 4.83];
-function phone({ prefs = {}, granted = true, answer = "photo", runs = true, lang = "en-US", kept = {}, fails = 0 } = {}) {
+function phone({ prefs = {}, granted = true, answer = "photo", runs = true, lang = "en-US", kept = {}, fails = 0, holdFor = 0, support = true } = {}) {
   const p = { started: 0, stopped: 0, saved: [], sides: [], said: [], files: [], wifi: "", at: null, kept }, same = (k, known = {}) => { const o = obj(k, { "isEqual:": x => x === o, ...known }); return o; };
   const output = () => { const o = same("output", { isShutterSoundSuppressionSupported: () => true, "connectionWithMediaType:": () => obj("line", { isActive: () => true, "isVideoRotationAngleSupported:": n => n === 90, "setVideoRotationAngle:": n => { p.angle = n; } }),
     "capturePhotoWithSettings:delegate:": (s, hand) => { assert.equal(s.state.shutterSoundSuppressionEnabled, true); p.asked = (p.asked || 0) + 1; if (answer === "never") return; const bad = answer === "error" || p.asked <= fails ? obj("error", { localizedDescription: () => "dark", code: () => -11803 }) : null; hand.call("captureOutput:didFinishProcessingPhoto:error:", o, obj("photo", { fileDataRepresentation: () => obj("data", { "writeToFile:atomically:": f => p.files.push(f) }, { side: p.sides.at(-1) }) }), bad); } }); return o; };
-  const session = () => { let on = false; return obj("session", { "canAddInput:": () => true, "addInput:": () => {}, "canAddOutput:": () => true, "addOutput:": () => {}, startRunning: () => { p.started++; on = runs; }, stopRunning: () => { p.stopped++; on = false; }, isRunning: () => on, isInterrupted: () => false }); };
+  const session = () => { let on = false; return obj("session", { "canAddInput:": () => true, "addInput:": () => {}, "canAddOutput:": () => true, "addOutput:": () => {}, startRunning: () => { p.started++; on = runs; p.waited = 0; }, stopRunning: () => { p.stopped++; on = false; }, isRunning: () => on, isInterrupted: () => { const held = p.waited < holdFor; if (held) p.waited += 0.1; return held; }, isMultitaskingCameraAccessSupported: () => support, "setMultitaskingCameraAccessEnabled:": v => { p.multi = v; } }); };
   const made = f => ({ alloc: () => obj("new", { init: f }) }), label = () => { const l = p.label = view("UILabel", { intrinsicContentSize: () => [100, 20] }); return l; };
   const scene = obj("scene", { "isKindOfClass:": () => true, session: () => obj("session", { role: () => "UIWindowSceneSessionRoleApplication" }) });
   p.w = load("com.ngd.intruderphoto", { prefs, classes: { SBFUserAuthenticationController: {}, SBUIBiometricResource: {}, NSLocale: { preferredLanguages: () => [lang] },
@@ -50,4 +50,8 @@ function phone({ prefs = {}, granted = true, answer = "photo", runs = true, lang
 { // the camera taken away: started again, and only what is missing is taken
   const p = phone({ fails: 2 }); p.wrong(); assert.equal(p.saved.length, 1); assert.deepEqual([p.started, p.stopped], [3, 3]); assert(p.logged("dark -11803")); const q = phone({ fails: 1, prefs: { camera: "Both", count: "2" } }); q.wrong(); assert.deepEqual(q.saved.map(s => s[0]), [2, 2, 1, 1]); assert.equal(q.started, 3); }
 { const p = phone({ runs: false }); p.tell(2, 1); p.w.timers.shift()(); assert.equal(p.started, 1); p.w.turn(false); assert.equal(p.stopped, 1); p.right(); assert.equal(p.started, 1); }      // switched off: the camera goes off at once
+{ // iOS holds the camera past the usual window; the patient wait sees it through, and multitasking access is asked for
+  const p = phone({ holdFor: 7 }); p.wrong(); assert.equal(p.saved.length, 1); assert.equal(p.multi, true); assert.equal(p.started, 1);
+  const q = phone({ holdFor: 7, prefs: { patient: false } }); q.wrong(); assert.equal(q.saved.length, 0); assert(q.logged("interrupted, multitasking ok"));
+  const u = phone({ holdFor: 7, support: false, prefs: { patient: false } }); u.wrong(); assert(u.logged("no multitasking")); assert.equal(u.multi, undefined); }
 console.log("IntruderPhoto passed");
