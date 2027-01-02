@@ -28,6 +28,7 @@ function phone({ prefs = {}, digits = 6, simple = true, code = "147896", lang = 
   const p = phone(); p.layout(); assert(p.inner.state.hidden); assert.equal(p.field.state.alpha, 0); assert.equal(p.text, "Dessine ton schéma"); assert(!p.over().state.hidden); const subs = p.pad.state.subviews; assert(subs.indexOf(p.over()) < subs.findIndex(v => v.kind === "cancel"));
   p.draw("147896"); assert.deepEqual(p.entered, ["147896"]); assert.equal(p.ticks, 6); assert.equal(p.buzz, 0); assert(p.sounds.every(s => s === false)); assert.equal(p.sound, true); p.layout(); assert.equal(subs.filter(v => v.state.tag === 260128).length, 1);
   p.draw("179"); assert.equal(p.entered.length, 1); assert.equal(p.buzz, 1); p.w.run(); assert(!p.w.logs.some(l => /147896|\d{2}/.test(l)), p.w.logs.join()); assert.equal(p.w.logs.length, 2); }
+const real = Date.now(); Date.now = () => real;      // a whole stroke takes no time here: a millisecond that passes by chance would decide which point was the quickest
 { // points that a straight, fast stroke passes count: 1 to 7 is 1 4 7. Knight's moves and diagonals touch nothing else
   const p = phone({ code: "-" }); p.layout(); p.draw("1793"); assert.deepEqual(p.entered, []); p.draw("179"); assert.deepEqual(p.entered, []); const q = phone({ digits: 4, code: "-" }); q.layout(); for (const path of ["1627", "1843", "5948"]) { q.entered.length = 0; q.draw(path); assert.deepEqual(q.entered, [path]); }
   q.entered.length = 0; q.draw("196"); assert.deepEqual(q.entered, ["1596"]); }

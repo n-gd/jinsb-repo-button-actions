@@ -1,7 +1,7 @@
 {
   "id": "com.ngd.navigo",
   "name": "Navigo",
-  "version": "0.2",
+  "version": "0.3",
   "author": "n-gd",
   "section": "Tests",
   "description": "A test: reads the last three trips of a Navigo card, without a window on the screen.",
