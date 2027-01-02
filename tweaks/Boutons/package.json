@@ -1,12 +1,12 @@
 {
   "id": "com.ngd.boutons",
   "name": "Boutons",
-  "version": "1.4",
+  "version": "1.5",
   "author": "n-gd, Jond_ie",
   "section": "Tweaks",
   "description": "Choose what the Action, side and volume buttons and Camera Control do, and add up to 4 buttons to the app switcher.",
   "prefs": [
-    {"kind": "section", "title": "🗂 App switcher", "help": "Up to 4 buttons under the cards."},
+    {"kind": "section", "title": "🗂 App switcher", "help": "Up to 4 buttons under the cards. App actions are for the card in the middle."},
     {"key": "switcher1", "title": "Button 1", "kind": "choice", "default": "None", "options": "ACTIONS"},
     {"key": "switcher1Icon", "title": "↳ icon (optional emoji)", "kind": "text", "default": ""},
     {"key": "switcher2", "title": "Button 2", "kind": "choice", "default": "None", "options": "ACTIONS"},

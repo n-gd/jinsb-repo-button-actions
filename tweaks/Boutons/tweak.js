@@ -300,6 +300,14 @@ function quitApp() {
   else send(coordinator(), "_deleteAppLayoutsMatchingBundleIdentifier:", m.id);
 }
 function relaunchApp() { const id = appInUse(); if (!id) return; terminate(id); after(0.8, () => openApp(id)); }
+// Settings has a page for each app since iOS 18, and one for its notifications. Settings itself has none: it just opens.
+const SETTINGS = "com.apple.Preferences";
+function aboutApp(address) { const id = appInUse(); if (!id) return log("no app in use"); if (id === SETTINGS) return openApp(id); const url = address(id); if (url) openURL(url); }
+function storePage(id) {
+  const number = Number(send(send(cls("LSApplicationProxy"), "applicationProxyForIdentifier:", id), "itemID") || 0);
+  if (!number) log("not from the App Store:", id);
+  return number ? "itms-apps://apps.apple.com/app/id" + number : null;
+}
 const kept = {};              // objects that must outlive the action that made them
 function keepAwake(on) {
   if (!on) { if (kept.awake) kept.awake.call("invalidate"); kept.awake = null; return; }
@@ -371,11 +379,15 @@ const ACTIONS = {
   "Open Link": () => openURL(String(pref("url") || "").trim()),
   "Last App": () => openApp(lastApp),
   "Music App": () => { const app = send(media(), "nowPlayingApplication"); if (app) openApp(app.bundleIdentifier()); },
-  "Quit App": quitApp,
-  "Relaunch App": relaunchApp,
   "Close Other Apps": () => closeApps([appInUse(), playingApp()]),
   "Close All but Music": () => closeAll([playingApp()]),
   "Close All Apps": () => closeAll([]),
+  // # App in use
+  "App Settings": () => aboutApp(id => "settings-navigation://com.apple.Settings.Apps/" + id),
+  "App Notifications": () => aboutApp(id => "prefs:root=NOTIFICATIONS_ID&path=" + id),
+  "App Store Page": () => aboutApp(storePage),
+  "Quit App": quitApp,
+  "Relaunch App": relaunchApp,
   // # Music
   "Play / Pause": () => send(shared("SBMediaController"), "togglePlayPauseForEventSource:", 0),
   "Next Track": nextTrack,
@@ -467,7 +479,7 @@ const ACTIONS = {
 };
 
 // ---- hooks ----
-const VERSION = "1.4";
+const VERSION = "1.5";
 let listening = 0; const refused = [];
 function listen(name, sel, fn) { if (hook(name, sel, fn)) listening++; else refused.push(name + " " + sel); }
 
@@ -807,7 +819,7 @@ const SPOTS = ["switcher1", "switcher2", "switcher3", "switcher4"], BAR = 260214
 const SYMBOLS = {
   "Do Nothing": "circle", "Sequence 1": "1.square.fill", "Sequence 2": "2.square.fill", "Sequence 3": "3.square.fill",
   "Shortcut 1": "1.circle.fill", "Shortcut 2": "2.circle.fill", "Shortcut 3": "3.circle.fill", "Send to PC": "desktopcomputer.and.arrow.down", "PC Clipboard": "doc.on.clipboard.fill", "Open Link": "link",
-  "Last App": "arrow.uturn.backward", "Music App": "music.note", "Quit App": "xmark", "Relaunch App": "arrow.clockwise", "Close Other Apps": "rectangle.on.rectangle.slash", "Close All but Music": "music.note.list", "Close All Apps": "trash.fill",
+  "Last App": "arrow.uturn.backward", "Music App": "music.note", "App Settings": "gearshape.fill", "App Notifications": "bell.badge.fill", "App Store Page": "bag.fill", "Quit App": "xmark", "Relaunch App": "arrow.clockwise", "Close Other Apps": "rectangle.on.rectangle.slash", "Close All but Music": "music.note.list", "Close All Apps": "trash.fill",
   "Play / Pause": "playpause.fill", "Next Track": "forward.end.fill", "Previous Track": "backward.end.fill", "Forward 15 s": "goforward.15", "Back 15 s": "gobackward.15", "Shuffle": "shuffle", "Repeat": "repeat",
   "Volume Up": "speaker.plus.fill", "Volume Down": "speaker.minus.fill", "AirPlay": "airplayaudio", "AirPods ANC / Transparency": "airpodspro", "AirPods Next Mode": "airpodspro", "AirPods ANC": "person.fill", "AirPods Transparency": "person.wave.2.fill", "AirPods Adaptive": "wand.and.stars", "AirPods ANC Off": "ear",
   "Flashlight": "flashlight.on.fill", "Photo 0.5x": "camera.macro", "Video 0.5x": "video.fill", "Camera": "camera.fill", "Camera Control": "button.programmable", "Screenshot": "camera.viewfinder",
