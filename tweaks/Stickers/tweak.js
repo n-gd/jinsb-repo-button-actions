@@ -5,7 +5,7 @@
 // is that of the names. So order is a number in front of a name here ("0001~ cat.png", "01~ Cats"). Its button "Import"
 // replaces that whole folder by what lies in the app's Documents: every change is made there too.
 // The swipe on the keyboard, the panel over every app and the pasting are done the way ClipLog of jinsb does them.
-const VERSION = "1.3", TOGGLE = "com.ngd.stickers.toggle", APP = "com.crossbowffs.stickerboard", INSIDE = "/Library/Application Support/com.crossbowffs.stickerboard";
+const VERSION = "1.4", TOGGLE = "com.ngd.stickers.toggle", APP = "com.crossbowffs.stickerboard", INSIDE = "/Library/Application Support/com.crossbowffs.stickerboard";
 const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i, TYPES = [["com.compuserve.gif", "gif"], ["public.png", "png"], ["public.jpeg", "jpg"], ["public.heic", "heic"], ["org.webmproject.webp", "webp"], ["public.tiff", "tiff"]];
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
 const said = new Set(), once = text => { if (!said.has(text)) { said.add(text); log(text); } };
@@ -129,8 +129,8 @@ function send(path) {
 // are no folders. Its service only answers programs with this permission: where SpringBoard has none the button is hidden.
 let allowed = null;
 function mayApple() {
-  if (allowed === null) allowed = safely("the permission for Apple's stickers", () => { const C = __jinsb.tools.C, nothing = C("CFAllocatorGetDefault"), task = C("SecTaskCreateFromSelf", nothing), key = C("CFStringCreateWithCString", nothing, __jinsb.tools.intern("com.apple.private.stickers"), 0x08000100n); if (!task || !key) return true;
-    const v = C("SecTaskCopyValueForEntitlement", task, key, 0n); for (const x of [v, key, task]) if (x) C("CFRelease", x); log("RESULT Apple's stickers: SpringBoard", v ? "has" : "does NOT have", "the permission"); return !!v; }) !== false; return allowed;
+  if (allowed === null) allowed = safely("the permission for Apple's stickers", () => { const C = __jinsb.tools.C, nothing = C("CFAllocatorGetDefault"), task = C("SecTaskCreateFromSelf", nothing), key = __jinsb.tools.keep("com.apple.private.stickers"); if (!task || !key.p) return true;
+    const v = C("SecTaskCopyValueForEntitlement", task, key.p, 0n); for (const x of [v, task]) if (x) C("CFRelease", x); log("RESULT Apple's stickers: SpringBoard", v ? "has" : "does NOT have", "the permission"); return !!v; }) !== false; return allowed;
 }
 function toApple(paths) {
   if (!cls("_STKMessagesObjCStoreFacade")) { const b = cls("NSBundle").bundleWithPath_("/System/Library/PrivateFrameworks/Stickers.framework"); if (b) b.load(); } const F = cls("_STKMessagesObjCStoreFacade"), R = cls("_STKStickerUIStickerRepresentation"), W = cls("_STKStickerAttributionInfo"); if (!F || !R) { log("Apple's stickers are not there"); return 0; }
