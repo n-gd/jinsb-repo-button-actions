@@ -1,7 +1,7 @@
 {
   "id": "com.ngd.lyricsprobe",
   "name": "Lyrics Probe",
-  "version": "0.1",
+  "version": "0.2",
   "author": "n-gd",
   "section": "Tests",
   "description": "A test: shows the line being sung in Apple Music on top of a widget stack, and logs what iOS allows. Remove it after the test."
