@@ -4,6 +4,17 @@
  "icon": "icon.png",
  "packages": [
   {
+   "id": "com.ngd.aodbutton",
+   "name": "AOD Button",
+   "version": "1.0",
+   "author": "n-gd",
+   "description": "A fourth button under the brightness slider of Control Center: Always On Display.",
+   "section": "Tweaks",
+   "file": "packages/com.ngd.aodbutton-1.0.json",
+   "sha256": "af7ceed4ad4d659c91eb2201f5525408eac88524f7d8702c5eb9fe37f81769b9",
+   "icon": "icons/com.ngd.aodbutton.png"
+  },
+  {
    "id": "com.ngd.boutons",
    "name": "Boutons",
    "version": "1.8",
