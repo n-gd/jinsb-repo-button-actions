@@ -5,7 +5,7 @@
 // is that of the names. So order is a number in front of a name here ("0001~ cat.png", "01~ Cats"). Its button "Import"
 // replaces that whole folder by what lies in the app's Documents: every change is made there too.
 // The swipe on the keyboard, the panel over every app and the pasting are done the way ClipLog of jinsb does them.
-const VERSION = "1.2", TOGGLE = "com.ngd.stickers.toggle", APP = "com.crossbowffs.stickerboard", INSIDE = "/Library/Application Support/com.crossbowffs.stickerboard";
+const VERSION = "1.3", TOGGLE = "com.ngd.stickers.toggle", APP = "com.crossbowffs.stickerboard", INSIDE = "/Library/Application Support/com.crossbowffs.stickerboard";
 const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i, TYPES = [["com.compuserve.gif", "gif"], ["public.png", "png"], ["public.jpeg", "jpg"], ["public.heic", "heic"], ["org.webmproject.webp", "webp"], ["public.tiff", "tiff"]];
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
 const said = new Set(), once = text => { if (!said.has(text)) { said.add(text); log(text); } };
@@ -170,7 +170,7 @@ function makeHand() {
   const quiet = (what, fn) => (self, orig, ...a) => { safely(what, () => fn(...a)); };
   hand = hand || newClass("GDStickersHand", "NSObject", {
     "pressed:": ["v@:@", quiet("a button", b => pressed(Number(b.tag())))], "held:": ["v@:@", quiet("holding", held)], "down:": ["v@:@", quiet("closing", () => close())],
-    "swiped:": ["v@:@", quiet("the swipe", () => { if (!ui || !ui.open) show(); })], "gestureRecognizerShouldBegin:": ["B@:@", (self, orig, g) => !!safely("the swipe", () => fromKeyboard(g))],
+    "touched:": ["v@:@", quiet("the keyboard", () => { const open = begun; begun = null; if (open) open(); })], "gestureRecognizerShouldBegin:": ["B@:@", (self, orig, g) => !!safely("the keyboard", () => fromKeyboard(g))],
     "collectionView:numberOfItemsInSection:": ["q@:@q", () => shown().files.length], "collectionView:cellForItemAtIndexPath:": ["@@:@@", (self, orig, grid, path) => cell(grid, path)],
     "collectionView:didSelectItemAtIndexPath:": ["v@:@@", quiet("a tap", (grid, path) => tapped(Number(path.item())))], "collectionView:canMoveItemAtIndexPath:": ["B@:@@", () => editing && !shown().trash],
     "collectionView:moveItemAtIndexPath:toIndexPath:": ["v@:@@@", quiet("moving", (grid, a, b) => { const p = shown(), [f] = p.files.splice(Number(a.item()), 1); p.files.splice(Number(b.item()), 0, f); const files = [...p.files]; after(0.05, () => safely("moving", () => { chosen.clear(); const good = arrange(p.dir, files); refresh(p.dir); if (!good) tell(T.failed); })); })],
@@ -234,17 +234,29 @@ function rename(p) {
   const action = (title, kind, fn) => alert.addAction_(cls("UIAlertAction").call("actionWithTitle:style:handler:", title, kind, fn)); action(T.cancel, 1, answer[0]); action("OK", 0, answer[1]); window.makeKeyAndVisible(); under.call("presentViewController:animated:completion:", alert, true, null);
 }
 
-// ---------------- the swipe on the keyboard ----------------
-const WAYS = ["Swipe up on the keyboard", "Swipe down on the keyboard"]; let swipes = null;      // one recognizer for each direction: the window of the system gestures does not turn with the interface
+// ---------------- the keyboard ----------------
+// Under the space bar, between the globe and the microphone, there is nothing: the left half of that and the right half open
+// something each. Elsewhere the keyboard keeps all its own gestures, unless a swipe anywhere is chosen.
+const WAYS = { "Tap or swipe under the space bar": "tap swipe", "Tap under the space bar": "tap", "Swipe up under the space bar": "swipe", "Swipe up anywhere on the keyboard": "up", "Swipe down anywhere on the keyboard": "down", "Only with Boutons": "" }, NORMAL = Object.keys(WAYS)[0], LOW = 68;
+const way = () => WAYS[pref("way") || NORMAL] || "", OPENS = { "Stickers": show, "PC clipboard (DittoLink)": () => post("com.ngd.dittolink.history"), "Nothing": null }; let touches = null, begun = null;      // one recognizer for each direction: the window of the system gestures does not turn with the interface
+function zone([x, y]) {                        // (the phone upright: lying down there is no such room)
+  const [w, h] = cls("UIScreen").mainScreen().bounds().slice(2).map(Number); if (turned() !== 1 || y < h - LOW || x < w * 0.2 || x > w * 0.8) return null; return OPENS[x < w / 2 ? pref("left") || "Stickers" : pref("right") || "PC clipboard (DittoLink)"] || null;
+}
 function fromKeyboard(g) {
-  const way = WAYS.indexOf(pref("open") || WAYS[0]); if (!on || way < 0 || ui && ui.open || locked()) return false; const up = [0, 0, 1, 3, 2][turned()], i = Number(g.direction()), side = { 4: 0, 8: 1, 2: 2, 1: 3 }[i]; if (side !== (way ? up ^ 1 : up)) return false;
-  const screen = cls("UIScreen").mainScreen(), v = g.view(), p = v.call("convertPoint:toCoordinateSpace:", g.locationInView_(v), screen.fixedCoordinateSpace()), keyboard = ask(ask(cls("UIApplication").sharedApplication(), "systemUIScenesCoordinator"), "inputUISceneController");
-  if (!has(keyboard, "pointInScreenFixedCoordinateSpace:isInsideKeyboardContentOnDisplay:")) { once("the swipe cannot find the keyboard on this iOS: use the action Stickers of Boutons"); return false; } return !!keyboard.call("pointInScreenFixedCoordinateSpace:isInsideKeyboardContentOnDisplay:", p, screen.displayIdentity());
+  const how = way(); if (!on || !how || ui && ui.open) return false; const tap = String(g.name()) === "tap", low = /tap|swipe/.test(how); if (tap ? !how.includes("tap") : how === "tap") return false;
+  if (!tap) { const up = [0, 0, 1, 3, 2][turned()], side = { 4: 0, 8: 1, 2: 2, 1: 3 }[Number(g.direction())]; if (side !== (how === "down" ? up ^ 1 : up)) return false; }
+  const screen = cls("UIScreen").mainScreen(), v = g.view(), p = v.call("convertPoint:toCoordinateSpace:", g.locationInView_(v), screen.fixedCoordinateSpace()).map(Number), opens = low ? zone(p) : show; if (!opens || locked()) return false;
+  const keyboard = ask(ask(cls("UIApplication").sharedApplication(), "systemUIScenesCoordinator"), "inputUISceneController"); if (!has(keyboard, "pointInScreenFixedCoordinateSpace:isInsideKeyboardContentOnDisplay:")) { once("the keyboard cannot be found on this iOS: use the action Stickers of Boutons"); return false; }
+  if (!keyboard.call("pointInScreenFixedCoordinateSpace:isInsideKeyboardContentOnDisplay:", p, screen.displayIdentity())) return false; begun = opens; return true;
 }
 function watchKeyboard() {
-  const want = on && WAYS.includes(pref("open") || WAYS[0]); if (!swipes && !want) return;
-  if (!swipes) { makeHand(); const manager = cls("_UISystemGestureManager").sharedInstance(), display = cls("UIScreen").mainScreen().displayIdentity(); swipes = [4, 8, 2, 1].map(direction => { const g = cls("UISwipeGestureRecognizer").alloc().call("initWithTarget:action:", hand, "swiped:"); g.setDirection_(direction); g.setDelegate_(hand); g.setDelaysTouchesEnded_(false); safely("a long swipe", () => { g.call("setValue:forKey:", 110, "minimumPrimaryMovement"); g.call("setValue:forKey:", 90, "maximumSecondaryMovement"); g.call("setValue:forKey:", 0.8, "maximumDuration"); }); manager.call("addGestureRecognizer:toDisplayWithIdentity:", g, display); return g; }); log("the swipe on the keyboard is on"); }
-  for (const g of swipes) g.setEnabled_(want);
+  const how = on ? way() : ""; if (!touches && !how) return;
+  if (!touches) {
+    makeHand(); const manager = cls("_UISystemGestureManager").sharedInstance(), display = cls("UIScreen").mainScreen().displayIdentity();
+    touches = [4, 8, 2, 1, 0].map(direction => { const g = cls(direction ? "UISwipeGestureRecognizer" : "UITapGestureRecognizer").alloc().call("initWithTarget:action:", hand, "touched:"); g.setName_(direction ? "swipe" : "tap"); g.setDelegate_(hand); g.setDelaysTouchesEnded_(false);
+      if (direction) { g.setDirection_(direction); safely("a long swipe", () => { g.call("setValue:forKey:", 110, "minimumPrimaryMovement"); g.call("setValue:forKey:", 90, "maximumSecondaryMovement"); g.call("setValue:forKey:", 0.8, "maximumDuration"); }); } manager.call("addGestureRecognizer:toDisplayWithIdentity:", g, display); return g; }); log("the keyboard opens the stickers:", pref("way") || NORMAL);
+  }
+  touches.forEach((g, i) => g.setEnabled_(i === 4 ? how.includes("tap") : !!how && how !== "tap"));
 }
 
 // ---------------- start ----------------
@@ -254,6 +266,6 @@ function probe() {                             // may SpringBoard write there? N
   log("RESULT folder: found,", packs.filter(p => !p.trash).length, "folders,", packs.reduce((n, p) => n + (p.trash ? 0 : p.files.length), 0), "stickers, writing:", wrote ? "YES" : "NO", ", Files folder:", home.files && exists(home.files) ? "YES" : "NO");
 }
 if (typeof newClass !== "function" || typeof onPost !== "function") log("not possible here: script tweaks have to stay without jinsb (on by default in jinsb 2.6, see the gear on its Log tab)");
-else { onPost(TOGGLE, () => safely("the panel", show)); after(2, () => { safely("the folder", probe); safely("the swipe", watchKeyboard); }); }
-onPrefs(() => { safely("the swipe", watchKeyboard); if (ui && ui.open) close(); });
-onSwitch(v => { on = v; if (!v) { close(); safely("the swipe", watchKeyboard); } else safely("the swipe", watchKeyboard); });
+else { onPost(TOGGLE, () => safely("the panel", show)); after(2, () => { safely("the folder", probe); safely("the keyboard", watchKeyboard); }); }
+onPrefs(() => { safely("the keyboard", watchKeyboard); if (ui && ui.open) close(); });
+onSwitch(v => { on = v; if (!v) close(); safely("the keyboard", watchKeyboard); });
