@@ -94,12 +94,12 @@
   {
    "id": "com.ngd.patternlock",
    "name": "Pattern Lock",
-   "version": "1.6",
+   "version": "1.7",
    "author": "n-gd",
    "description": "Draw a pattern in place of typing your passcode.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.patternlock-1.6.json",
-   "sha256": "89f3d3624e968e6a2dca9f5e672a531d401f37108d252aa83aba3542d5c2f1e4",
+   "file": "packages/com.ngd.patternlock-1.7.json",
+   "sha256": "aa04815f151353e57df28f67197e157d9af9a9449155811aea7d8f4b68ef60e0",
    "icon": "icons/com.ngd.patternlock.png"
   },
   {
@@ -126,13 +126,13 @@
   },
   {
    "id": "com.ngd.vibrationtile",
-   "name": "Vibration Tile",
-   "version": "1.0",
+   "name": "Vibration and Location",
+   "version": "2.0",
    "author": "n-gd",
-   "description": "A Control Center button that turns vibrations on and off.",
+   "description": "Control Center buttons that turn vibrations and Location Services on and off. You choose where each one is.",
    "section": "Tweaks",
-   "file": "packages/com.ngd.vibrationtile-1.0.json",
-   "sha256": "03206132febdb37188a2476a0f273f6c06d57c97a0e734cce3b69e45a2b9dda8",
+   "file": "packages/com.ngd.vibrationtile-2.0.json",
+   "sha256": "01573d40d8415577440f79d403315e3e82553d6989dd15aaeddc833f1f65264f",
    "icon": "icons/com.ngd.vibrationtile.png"
   }
  ]

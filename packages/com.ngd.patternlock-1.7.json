@@ -1,0 +1,281 @@
+{
+ "id": "com.ngd.patternlock",
+ "name": "Pattern Lock",
+ "version": "1.7",
+ "author": "n-gd",
+ "description": "Draw a pattern in place of typing your passcode.",
+ "section": "Tweaks",
+ "prefs": [
+  {
+   "kind": "choice",
+   "title": "━━  Look",
+   "key": "section0",
+   "default": "·",
+   "options": [
+    "·"
+   ]
+  },
+  {
+   "key": "shape",
+   "title": "Shape of the points",
+   "kind": "choice",
+   "default": "Round",
+   "options": [
+    "Round",
+    "Square",
+    "Diamond",
+    "Heart",
+    "Star",
+    "Emoji"
+   ]
+  },
+  {
+   "key": "emoji",
+   "title": "Emoji (one for all, or one for each point)",
+   "kind": "text",
+   "default": "❤️"
+  },
+  {
+   "key": "color",
+   "title": "Color",
+   "kind": "choice",
+   "default": "White",
+   "options": [
+    "White",
+    "Blue",
+    "Green",
+    "Orange",
+    "Pink",
+    "Purple",
+    "Wallpaper"
+   ]
+  },
+  {
+   "key": "same",
+   "title": "Points in the same color, too",
+   "kind": "switch",
+   "default": false
+  },
+  {
+   "key": "size",
+   "title": "Size of the points",
+   "kind": "slider",
+   "default": 14,
+   "min": 4,
+   "max": 40,
+   "step": 1
+  },
+  {
+   "key": "opacity",
+   "title": "Opacity of the points (%)",
+   "kind": "slider",
+   "default": 85,
+   "min": 5,
+   "max": 100,
+   "step": 5
+  },
+  {
+   "key": "drawn",
+   "title": "Opacity of what you draw (%)",
+   "kind": "slider",
+   "default": 100,
+   "min": 10,
+   "max": 100,
+   "step": 5
+  },
+  {
+   "key": "trace",
+   "title": "Show while drawing",
+   "kind": "choice",
+   "default": "Short trail",
+   "options": [
+    "Short trail",
+    "Line and points",
+    "Points only",
+    "Hidden"
+   ]
+  },
+  {
+   "key": "wave",
+   "title": "Green wave when it unlocks",
+   "kind": "switch",
+   "default": false
+  },
+  {
+   "kind": "choice",
+   "title": "━━  Hide it",
+   "key": "section10",
+   "default": "·",
+   "options": [
+    "·"
+   ]
+  },
+  {
+   "key": "points",
+   "title": "Show the points",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "flash",
+   "title": "Show the points for a moment, then hide them",
+   "kind": "switch",
+   "default": false
+  },
+  {
+   "key": "flashtime",
+   "title": "For how long (seconds)",
+   "kind": "slider",
+   "default": 0.6,
+   "min": 0.2,
+   "max": 3,
+   "step": 0.1
+  },
+  {
+   "key": "words",
+   "title": "Show \"Draw your pattern\"",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "button",
+   "title": "Show the 123 button",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "kind": "note",
+   "title": "Without the button, hold its place (at the bottom, in the middle) for a second: the keypad comes, and goes the same way."
+  },
+  {
+   "key": "decoy",
+   "title": "Light up wrong points while drawing",
+   "kind": "switch",
+   "default": false
+  },
+  {
+   "kind": "note",
+   "title": "What lights up is chosen by chance, so the screen does not show your pattern. Whoever sees your finger still does. Not with Show while drawing on Hidden."
+  },
+  {
+   "key": "unseen",
+   "title": "Hide the pattern in screenshots and recordings",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "circles",
+   "title": "Show the circles of the digits",
+   "kind": "switch",
+   "default": false
+  },
+  {
+   "kind": "choice",
+   "title": "━━  Feel",
+   "key": "section21",
+   "default": "·",
+   "options": [
+    "·"
+   ]
+  },
+  {
+   "key": "haptic",
+   "title": "Vibrate on each point",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "bump",
+   "title": "Stronger vibration on some points",
+   "kind": "switch",
+   "default": false
+  },
+  {
+   "key": "bumps",
+   "title": "On which points",
+   "kind": "text",
+   "default": "5"
+  },
+  {
+   "kind": "choice",
+   "title": "━━  Drawing",
+   "key": "section25",
+   "default": "·",
+   "options": [
+    "·"
+   ]
+  },
+  {
+   "key": "area",
+   "title": "How near you have to come (%)",
+   "kind": "slider",
+   "default": 36,
+   "min": 20,
+   "max": 42,
+   "step": 1
+  },
+  {
+   "key": "again",
+   "title": "Use a point more than once",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "hold",
+   "title": "Hold a point to count it again",
+   "kind": "switch",
+   "default": false
+  },
+  {
+   "key": "crossed",
+   "title": "Leave out a point that is only crossed",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "zero",
+   "title": "Add a point for 0",
+   "kind": "switch",
+   "default": false
+  },
+  {
+   "kind": "choice",
+   "title": "━━  Fake points",
+   "key": "section31",
+   "default": "·",
+   "options": [
+    "·"
+   ]
+  },
+  {
+   "key": "fakes",
+   "title": "Points that do not count (for example 25)",
+   "kind": "text",
+   "default": ""
+  },
+  {
+   "key": "react",
+   "title": "They light up and vibrate like the others",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "kind": "note",
+   "title": "Write their digits: 1 2 3 on top, 4 5 6 in the middle, 7 8 9 below. They look like the others, but what you draw over them is left out. Never choose a digit of your passcode: the pattern could not unlock any more (123 brings the keypad back)."
+  },
+  {
+   "kind": "choice",
+   "title": "━━  How it works",
+   "key": "section35",
+   "default": "·",
+   "options": [
+    "·"
+   ]
+  },
+  {
+   "kind": "note",
+   "title": "The points are the keys 1 to 9 of the keypad without their digits: 1 2 3 on top, 7 8 9 below. Draw your passcode in its order. For 1 4 7 8 9 6, draw an L and go up. Your passcode stays the same and is not stored. It needs 4 or 6 digits. For a code with a 0, turn on its point. For the same digit twice in a row, leave the point and come back to it. If you cross a point that is not in your passcode, go straight over it without slowing down: it is left out. Slow down on a point that is meant, and it always counts. 123 on the passcode screen brings the keypad back. A pattern with too few or too many points is not an attempt, a wrong one is. After a restart the first unlock is on the keypad."
+  }
+ ],
+ "script": "// Pattern Lock for jinsb, iOS 27: a pattern to draw in place of the passcode keypad.\n//\n// The passcode stays the one of iOS. The points are its keys 1 to 9 without their digits: when the finger leaves the screen the\n// keys of the points are pressed in that order, on iOS's own keypad, which is still there but hidden. So nothing is\n// stored, and nothing about what was drawn may ever go into the log. A drawing with another number of points than the\n// passcode has digits is not handed over: it does not count as an attempt. If it has too many, those that the finger only\n// crossed on its way are left out.\n// Only for passcodes of 4 or 6 digits. After a restart iOS's keypad is there until the first unlock.\nconst VERSION = \"1.7\";\nconst LOCK = \"SBUIPasscodeLockViewWithKeypad\", SIMPLE = \"SBUIPasscodeLockViewSimpleFixedDigitKeypad\", PAD = \"SBUIPasscodeLockNumberPad\", WORDS = \"SBUIPasscodeLockViewWithKeyboard\";\nconst COLORS = { White: [1, 1, 1], Blue: [0.25, 0.6, 1], Green: [0.3, 0.85, 0.45], Orange: [1, 0.6, 0.2], Pink: [1, 0.4, 0.65], Purple: [0.7, 0.45, 1] }, RED = [1, 0.27, 0.23], GREEN = COLORS.Green;\nconst SYMBOLS = { Heart: \"heart.fill\", Star: \"star.fill\" };\nconst SHORT = \"Short trail\", FIRST = 0.6;      // in distances between two keys: how near a point the finger may come down. Further on a setting says how near; from 0.44 on the way from 1 to 6 would touch the 2 and the 5\nconst LINE = 5, HOLD = 0.7, TAG = 260128, UNSEEN = 18, WRONG = \"com.ngd.patternlock.wrong\";      // UNSEEN: what iOS itself sets on a layer that is to be left out of screenshots and recordings\nconst has = (o, sel) => !!o && !!o.call(\"respondsToSelector:\", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;\nconst french = String((ask(cls(\"NSLocale\"), \"preferredLanguages\") || [])[0] || \"\").startsWith(\"fr\");\nconst TITLE = french ? \"Dessine ton schéma\" : \"Draw your pattern\", BACK = french ? \"Schéma\" : \"Pattern\";\nlet on = true, broken = false, told = false, other = false, misses = 0, shown = [], Hand = null, feel = null, bump = null, wall = null, fading = null, fades = [];\n// shown: { lock, pad, inner, over, swap, keys, dots, near, lines, live, points, marks, seen, at, when, inside, turn, digits, flash, flashes, visible }. seen: which points were lit for those drawn\n\nconst paint = (rgb, a = 1) => cls(\"UIColor\").call(\"colorWithRed:green:blue:alpha:\", ...rgb, a), color = () => pref(\"color\") === \"Wallpaper\" ? wallpaper() : COLORS[pref(\"color\")] || COLORS.White;\n// The color of the wallpaper of the Lock Screen, as bright as it gets: on top of itself it could not be seen otherwise\nfunction wallpaper() {\n  if (wall) return wall; wall = COLORS.White; try { const c = cls(\"SBWallpaperController\").sharedInstance().valueForKey_(\"wallpaperPresenter\").averageColorForVariant_(0), rgb = [c.redComponent(), c.greenComponent(), c.blueComponent()].map(Number), most = Math.max(...rgb); if (most > 0.02 && rgb.every(isFinite)) wall = rgb.map(x => Math.min(1, x / most)); } catch (x) { log(\"the color of the wallpaper is not known:\", String(x && x.message || x)); } return wall;\n}\nconst bare = e => (pref(\"points\") === false || !!pref(\"flash\")) && !(e && e.flash), button = () => pref(\"button\") !== false, decoy = () => !!pref(\"decoy\"), said = () => pref(\"words\") !== false, pixel = n => Math.round(n * 3) / 3;\nconst trace = () => pref(\"trace\") || SHORT, isSimple = o => !!cls(SIMPLE) && o.isKindOfClass_(cls(SIMPLE)), of = lock => shown.find(e => e.lock.isEqual_(lock));\nconst number = (key, normal) => { const v = pref(key); return v === null || v === undefined || v === \"\" || !isFinite(v) ? normal : Number(v); };\nconst near = () => Math.min(0.42, Math.max(0.2, number(\"area\", 36) / 100)), dot = () => number(\"size\", 14), big = () => dot() + 10, faint = () => number(\"opacity\", 85) / 100, strong = () => number(\"drawn\", 100) / 100;\n// Whatever goes wrong here, iOS's keypad comes back\nfunction safely(what, fn, ...a) { try { return fn(...a); } catch (e) { broken = true; log(what + \" does not work, the keypad is back:\", String(e && e.message || e)); for (const x of [...shown]) try { leave(x); } catch (y) { } } }\n\n// ---------------- the points ----------------\nfunction round(size, rgb) { const v = cls(\"UIView\").alloc().initWithFrame_([0, 0, size, size]); v.setUserInteractionEnabled_(false); v.setBackgroundColor_(paint(rgb)); v.layer().setCornerRadius_(size / 2); return v; }\nfunction shape(i) {                             // what a point looks like: a view, a symbol or an emoji\n  const kind = pref(\"shape\") || \"Round\"; let v;\n  if (kind === \"Emoji\") { const all = letters(pref(\"emoji\")); v = cls(\"UILabel\").alloc().initWithFrame_([0, 0, 10, 10]); v.setText_(all[i % all.length]); v.setTextAlignment_(1); v.layer().setMasksToBounds_(true); v.setUserInteractionEnabled_(false); return { view: v, kind: \"emoji\" }; }\n  if (SYMBOLS[kind]) { const image = cls(\"UIImage\").systemImageNamed_(SYMBOLS[kind]); if (image) { v = cls(\"UIImageView\").alloc().initWithFrame_([0, 0, 10, 10]); v.setImage_(image); v.setContentMode_(1); return { view: v, kind: \"symbol\" }; } }\n  v = round(dot(), COLORS.White); if (kind === \"Diamond\") { const c = Math.SQRT1_2; v.setTransform_([c, c, -c, c, 0, 0]); } return { view: v, kind: kind === \"Square\" || kind === \"Diamond\" ? \"square\" : \"round\" };\n}\nfunction letters(text) { text = String(text || \"\").replace(/\\s/g, \"\") || \"❤️\"; try { return [...new Intl.Segmenter().segment(text)].map(x => x.segment); } catch (x) { return [text]; } }      // an emoji can be several characters\nfunction look(e, i, lit, rgb) {\n  const { view: v, kind } = e.dots[i], size = (lit ? big() : dot()) * (kind === \"emoji\" || kind === \"symbol\" ? 1.7 : 1), much = lit ? strong() : faint(), tint = paint(rgb || (lit || pref(\"same\") ? color() : COLORS.White), much), seen = lit || !bare(e); v.setBounds_([0, 0, size, size]);\n  if (kind === \"symbol\") v.setTintColor_(tint); else { v.layer().setCornerRadius_(kind === \"square\" ? size * 0.18 : size / 2); v.setBackgroundColor_(kind !== \"emoji\" ? tint : rgb ? paint(rgb, 0.7) : cls(\"UIColor\").clearColor()); }\n  if (kind === \"emoji\") v.setFont_(cls(\"UIFont\").systemFontOfSize_(size * 0.78)); v.setAlpha_(!seen ? 0 : kind === \"emoji\" ? much : 1);\n}\n// The points show for a moment and go again: enough to know where they are\nfunction flash(e) {\n  if (!pref(\"flash\") || e.digits) return; e.flash = true; const n = ++e.flashes, lit = () => trace() === \"Hidden\" ? [] : trace() === SHORT ? e.seen.slice(-1) : e.seen; e.dots.forEach((d, i) => { if (!lit().includes(i)) look(e, i, false); });\n  after(number(\"flashtime\", 0.6), () => { if (n !== e.flashes || !shown.includes(e)) return; e.flash = false; const now = lit(); fades = e.dots.filter((d, i) => !now.includes(i)).map(d => d.view); fading = fading || callback(() => { for (const v of fades) v.setAlpha_(0); }); safely(\"fading\", () => cls(\"UIView\").call(\"animateWithDuration:animations:\", 0.25, fading)); });\n}\n// The passcode was right: a wave over all points. It says nothing about which ones were drawn\nfunction wave(e) {\n  const turn = ++e.turn; for (const v of [...e.lines, e.live]) if (v) v.removeFromSuperview(); e.lines = []; e.live = null; e.points = []; e.marks = []; e.seen = []; const from = Math.min(...e.dots.map(d => d.place[0] + d.place[1]));\n  e.dots.forEach((d, i) => { const go = () => { if (e.turn === turn && shown.includes(e)) safely(\"the wave\", look, e, i, true, GREEN); }, late = (d.place[0] + d.place[1] - from) * 0.0008; if (late > 0) after(late, go); else go(); }); after(1.5, () => { if (e.turn === turn && shown.includes(e)) safely(\"clearing\", clear, e); });\n}\nfunction stretch(v, [x, y], [X, Y]) {           // a line between two places\n  const long = Math.hypot(X - x, Y - y), c = long ? (X - x) / long : 1, s = long ? (Y - y) / long : 0;\n  v.setBounds_([0, 0, long + LINE, LINE]); v.setCenter_([(x + X) / 2, (y + Y) / 2]); v.setTransform_([c, s, -s, c, 0, 0]);\n}\nfunction line(e, rgb) { const v = round(LINE, rgb || color()); v.setAlpha_(0.8 * strong()); e.over.call(\"insertSubview:atIndex:\", v, 0); return v; }\nfunction clear(e) {\n  e.turn++; for (const v of [...e.lines, e.live]) if (v) v.removeFromSuperview(); e.lines = []; e.live = null; e.points = []; e.marks = []; e.seen = []; e.at = null; e.inside = -1;\n  e.dots.forEach((d, i) => look(e, i, false));\n}\nfunction wrong(e) {                             // red for a moment\n  const turn = ++e.turn; if (trace() !== \"Hidden\") { for (const v of e.lines) v.setBackgroundColor_(paint(RED)); for (const i of trace() === SHORT ? bare(e) ? [] : e.dots.keys() : new Set(e.seen)) look(e, i, true, RED); }      // a short trail does not show afterwards what was drawn\n  e.points = []; e.marks = []; e.seen = []; if (e.live) { e.live.removeFromSuperview(); e.live = null; } after(0.6, () => { if (e.turn === turn && shown.includes(e)) safely(\"clearing\", clear, e); });\n}\nfunction add(e, i, at = e.dots[i].place, when = Date.now()) {\n  const before = e.seen[e.seen.length - 1]; e.points.push(i); e.marks.push({ from: at, to: at, since: when, stay: Infinity }); let s = i;\n  if (decoy()) { const others = [...e.dots.keys()].filter(k => k !== i && k !== before); s = others[Math.floor(Math.random() * others.length)]; } e.seen.push(s);      // for whoever watches the screen: another point lights up than the one that counts\n  if (pref(\"bump\") && digits(pref(\"bumps\")).includes(\"1234567890\"[i])) { bump = bump || cls(\"UIImpactFeedbackGenerator\").alloc().initWithStyle_(2); bump.impactOccurred(); }      // some can be felt apart from the others\n  else if (pref(\"haptic\")) { feel = feel || cls(\"UISelectionFeedbackGenerator\").alloc().init(); feel.selectionChanged(); }\n  const moved = before !== undefined && before !== s; if (trace() === SHORT && moved) look(e, before, false);\n  if (trace() !== \"Hidden\") look(e, s, true); if (trace() === SHORT && decoy()) { for (const v of e.lines) v.removeFromSuperview(); e.lines = []; }\n  if (moved && (trace() === \"Line and points\" || trace() === SHORT && decoy())) { const v = line(e); stretch(v, e.dots[before].place, e.dots[s].place); e.lines.push(v); }\n  if (pref(\"hold\")) { const turn = ++e.turn; after(HOLD, () => { if (e.turn === turn && e.inside === i) safely(\"holding\", add, e, i); }); }\n}\n// Points that only look like the others: they may light up and vibrate, but are left out of what is handed over. Which ones\n// they are says which digits the passcode does not have, so that is never logged either.\nconst digits = text => String(text === null || text === undefined ? \"\" : text), fake = i => digits(pref(\"fakes\")).includes(\"1234567890\"[i]), real = e => { const keep = e.points.map((_, k) => k).filter(k => !fake(e.points[k])); return { points: keep.map(k => e.points[k]), marks: keep.map(k => e.marks[k]) }; };\nfunction reach(e, x, y, when) {                       // on a point? It is left a little further out than it is entered\n  if (e.inside >= 0) { const [a, b] = e.dots[e.inside].place; if (Math.hypot(x - a, y - b) < e.near * e.room) return; e.inside = -1; const m = e.marks[e.marks.length - 1]; if (m) { m.to = [x, y]; m.stay = when - m.since; } if (pref(\"hold\")) e.turn++; }\n  const far = d => Math.hypot(x - d.place[0], y - d.place[1]) / e.near; let i = e.dots.findIndex(d => far(d) < near()); e.room = near() + 0.05;\n  if (i < 0 && !e.at) { const all = e.dots.map(far), least = Math.min(...all); if (least < FIRST) { i = all.indexOf(least); e.room = least + 0.1; } }      // where the finger comes down the nearest one is meant: who sees no points misses a little\n  if (i < 0 || fake(i) && pref(\"react\") === false) return;\n  e.inside = i; if (pref(\"again\") || !e.points.includes(i)) add(e, i, [x, y], when);\n}\nfunction follow(e, x, y) {                      // a fast finger jumps: all places in between count\n  const now = Date.now(), was = e.at ? e.when : now, [a, b] = e.at || [x, y], steps = Math.max(1, Math.ceil(Math.hypot(x - a, y - b) / 6)); for (let n = 1; n <= steps; n++) reach(e, a + (x - a) * n / steps, b + (y - b) * n / steps, was + (now - was) * n / steps);\n  e.at = [x, y]; e.when = now; if (![\"Line and points\", SHORT].includes(trace()) || !e.points.length || decoy()) return; if (!e.live) e.live = line(e); stretch(e.live, e.dots[e.points[e.points.length - 1]].place, e.at);\n}\n// The points that are meant. From one corner to the other the finger has to cross the middle: with too many points those go\n// that it crossed straight on. If more were crossed than are too many, the quickest go, but only if they were clearly quicker.\n// Otherwise null: a guess could cost an attempt.\nfunction crossed(e, k) {\n  const p = e.points, m = e.marks; if (!k || k >= p.length - 1 || p[k - 1] === p[k] || p[k + 1] === p[k]) return false;\n  const [ax, ay, bx, by] = [m[k].from[0] - m[k - 1].to[0], m[k].from[1] - m[k - 1].to[1], m[k + 1].from[0] - m[k].to[0], m[k + 1].from[1] - m[k].to[1]];\n  return (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1) > 0.8;\n}\n// Was the finger clearly slower on it than on the way there and away again? Then it is meant, however straight the line is.\nfunction slowed(e, k) {\n  const m = e.marks, [a, b, c] = [m[k - 1], m[k], m[k + 1]], far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), way = far(a.to, b.from) + far(b.to, c.from), time = b.since - a.since - a.stay + c.since - b.since - b.stay;\n  return b.stay > 120 && way > 0 && b.stay > 1.8 * far(b.from, b.to) * time / way;\n}\nfunction meant(e, count) {\n  const extra = e.points.length - count; if (extra <= 0) return extra ? null : e.points; if (pref(\"crossed\") === false) return null;\n  const list = e.points.map((_, k) => k).filter(k => crossed(e, k) && !slowed(e, k)).sort((a, b) => e.marks[a].stay - e.marks[b].stay); if (list.length < extra) return null;\n  if (list.length > extra && !(e.marks[list[extra - 1]].stay < e.marks[list[extra]].stay * 0.6)) return null;\n  const out = list.slice(0, extra); return e.points.filter((_, k) => !out.includes(k));\n}\nfunction finish(e) {\n  const field = e.lock._entryField(); e.turn++; e.inside = -1; if (!e.points.length) return clear(e); const points = meant(real(e), Number(field.maxNumbersAllowed()));\n  if (!points) { cls(\"UINotificationFeedbackGenerator\").alloc().init().notificationOccurred_(2); if (e.points.length > 2) post(WRONG); return wrong(e); }\n  const sounds = e.lock.playsKeypadSounds(); e.lock.setPlaysKeypadSounds_(false); if (e.live) { e.live.removeFromSuperview(); e.live = null; }\n  try {\n    field.reset(); const turn = e.turn; after(3, () => { if (e.turn === turn && shown.includes(e)) safely(\"clearing\", clear, e); });\n    for (const i of points) { const key = e.dots[i].key; e.lock.call(\"passcodeLockNumberPad:keyDown:\", e.pad, key); e.lock.call(\"passcodeLockNumberPad:keyUp:\", e.pad, key); }      // iOS checks after the last one\n  } finally { e.lock.setPlaysKeypadSounds_(sounds); }\n}\nfunction drawn(gesture) {\n  const e = shown.find(x => x.over.isEqual_(gesture.view())), state = Number(gesture.call(\"state\")); if (!e || !on) return;\n  if (state === 1) clear(e); if (state === 1 || state === 2) { const [x, y] = gesture.locationInView_(e.over); follow(e, x, y); } else if (state === 3) finish(e); else clear(e);\n}\n\n// ---------------- on iOS's keypad ----------------\nfunction places(e) {                            // the points lie where the keys are\n  const wanted = pref(\"zero\") ? \"1234567890\" : \"123456789\", found = {}; for (const [i, key] of e.keys.entries()) { const c = String(ask(key, \"stringCharacter\") || (e.keys.length === 12 ? \"123456789 0 \"[i] : \"\")); if (/^\\d$/.test(c)) found[c] = key; }\n  if ([...wanted].some(c => !found[c])) throw new Error(\"keys are missing\");\n  const at = key => key.superview().call(\"convertPoint:toView:\", key.center(), e.over), list = [...wanted].map(c => ({ key: found[c], place: at(found[c]).map(pixel) }));\n  const key = JSON.stringify(list.map(d => d.place)); if (e.places === key) return; e.places = key; for (const d of e.dots) d.view.removeFromSuperview();\n  e.dots = list; let near = 1e9; list.forEach((a, i) => list.slice(i + 1).forEach(b => { near = Math.min(near, Math.hypot(a.place[0] - b.place[0], a.place[1] - b.place[1])); })); e.near = near;\n  for (const d of e.dots) { Object.assign(d, shape(e.dots.indexOf(d))); d.view.setCenter_(d.place); e.over.addSubview_(d.view); } clear(e);\n}\nfunction face(e) {                              // the pattern, or the digits\n  e.over.setHidden_(e.digits); e.inner.setHidden_(!e.digits); e.lock._entryField().setAlpha_(e.digits || pref(\"circles\") ? 1 : 0); e.swap.call(\"setTitle:forState:\", !button() ? \"\" : e.digits ? BACK : \"123\", 0); title(e);\n}\nfunction title(e) {                             // (a message of iOS stays; the pattern works without the title, too)\n  if (!has(e.lock, \"_defaultStatusText\") || !has(e.lock, \"_setStatusText:\")) return; const before = ask(e.lock, \"_statusText\"), plain = e.lock._defaultStatusText();\n  if ([TITLE, e.plain].includes(String(before)) && String(before) !== String(plain)) e.lock._setStatusText_(plain);\n}\nfunction enter(lock) {\n  const pad = lock._numberPad(), keys = (pad && ask(pad, \"buttons\")) || [], inner = keys.length ? keys[0].superview() : null;      // what holds the keys\n  if (!inner || inner.isEqual_(pad)) throw new Error(!pad ? \"no keypad\" : !keys.length ? \"a keypad without keys\" : \"the keys lie elsewhere\");\n  const old = pad.viewWithTag_(TAG); if (old) old.removeFromSuperview(); const old2 = pad.viewWithTag_(TAG + 1); if (old2) old2.removeFromSuperview();\n  Hand = Hand || newClass(\"GDPatternHand\", \"NSObject\", { \"drawn:\": [\"v@:@\", (self, orig, g) => { safely(\"drawing\", drawn, g); }], \"swap:\": [\"v@:@\", (self, orig, b) => { if (button()) safely(\"the change\", swap, b); }], \"held:\": [\"v@:@\", (self, orig, g) => { if (Number(g.call(\"state\")) === 1) safely(\"the change\", swap, g.view()); }] }).alloc().init();\n  const [, , w, h] = pad.bounds(), over = cls(\"UIView\").alloc().initWithFrame_([0, 0, w, h]), key = cls(\"UIButton\").buttonWithType_(1), wide = button() ? 40 : 60, press = cls(\"UILongPressGestureRecognizer\").alloc().call(\"initWithTarget:action:\", Hand, \"drawn:\");\n  press.setMinimumPressDuration_(0); over.setTag_(TAG); if (pref(\"unseen\") !== false) over.layer().setDisableUpdateMask_(UNSEEN); over.addGestureRecognizer_(press); pad.call(\"insertSubview:aboveSubview:\", over, inner);      // below Emergency and Cancel\n  key.setTag_(TAG + 1); key.call(\"addTarget:action:forControlEvents:\", Hand, \"swap:\", 64); key.setTintColor_(paint(COLORS.White)); key.setFrame_([w / 2 - wide, inner.frame()[1] + Number(pad.ancillaryButtonOffset()) - 22, wide * 2, 44]); pad.addSubview_(key);\n  if (!button()) { const hold = cls(\"UILongPressGestureRecognizer\").alloc().call(\"initWithTarget:action:\", Hand, \"held:\"); hold.setMinimumPressDuration_(0.8); key.addGestureRecognizer_(hold); }\n  const e = { lock, pad, inner, over, swap: key, keys, dots: [], lines: [], live: null, points: [], marks: [], seen: [], flash: false, flashes: 0, visible: true, at: null, inside: -1, turn: 0, digits: false, plain: \"\" };\n  wall = null; shown.push(e); places(e); face(e); flash(e); if (!told) { told = true; log(\"the pattern is on the passcode screen\"); }\n}\nfunction leave(e) {\n  shown = shown.filter(x => x !== e); e.turn++; e.digits = true; e.points = []; e.over.removeFromSuperview(); e.swap.removeFromSuperview(); e.inner.setHidden_(false); e.lock._entryField().setAlpha_(1);\n  title(e);\n}\nfunction swap(button) { const e = shown.find(x => x.swap.isEqual_(button)); if (!e) return; clear(e); e.lock._entryField().reset(); e.digits = !e.digits; face(e); flash(e); }\nfunction unfit() { if (on && !other) { other = true; log(\"your passcode is not one of exactly 4 or 6 digits, so the pattern cannot be used: iOS's own screen stays\"); } }\n// iOS lays this screen out for the first time while it is still being made, without a keypad: it counts once it is in a window\nfunction arrive(lock) {\n  if (!on || broken || !lock || !lock.window()) return; if (!isSimple(lock)) return unfit(); const e = of(lock); if (e) return places(e);\n  try { enter(lock); misses = 0; } catch (x) {\n    for (const e of shown.filter(e => e.lock.isEqual_(lock))) leave(e);\n    for (const tag of [TAG, TAG + 1]) { const half = lock.viewWithTag_(tag); if (half) half.removeFromSuperview(); }\n    if (++misses === 1) { log(\"not yet:\", String(x && x.message || x)); log(\"found:\", names(lock, 0)); } if (misses >= 5) throw x; after(0.2, () => safely(\"the pattern\", arrive, lock));\n  }\n}\n// For the log, if the keypad is not where it should be: the kinds of views, never what stands on them\nconst names = (v, depth) => String(ask(v, \"className\") || \"?\") + (depth < 4 ? (l => l.length ? \"(\" + l.slice(0, 6).map(s => names(s, depth + 1)).join(\" \") + (l.length > 6 ? \" +\" + (l.length - 6) : \"\") + \")\" : \"\")(v.subviews() || []) : \"\");\n\nif (typeof newClass !== \"function\") log(\"not possible here: script tweaks have to stay without jinsb (on by default in jinsb 2.6, see the gear on its Log tab)\");\nelse if (!cls(SIMPLE) || !cls(PAD)) log(\"this iOS has another passcode screen\");\nelse {\n  hook(LOCK, \"layoutSubviews\", (self, orig) => { orig(); safely(\"the pattern\", arrive, self); });\n  hook(\"SBUIPasscodeLockViewBase\", \"didMoveToWindow\", (self, orig) => { orig(); if (self.isKindOfClass_(cls(LOCK))) safely(\"the pattern\", arrive, self); });\n  if (cls(WORDS)) hook(WORDS, \"layoutSubviews\", (self, orig) => { orig(); unfit(); });      // a passcode with letters\n  hook(LOCK, \"resetForFailedPasscode\", (self, orig) => { orig(); const e = of(self); if (e && !e.digits) safely(\"the end\", wrong, e); });\n  hook(\"SBUIPasscodeLockViewBase\", \"resetForSuccess\", (self, orig) => { orig(); const e = of(self); if (on && e && !e.digits && pref(\"wave\")) safely(\"the wave\", wave, e); });\n  hook(PAD, \"setVisible:animated:\", (self, orig, visible, animated) => { orig(visible, animated); if (visible) safely(\"the pattern\", () => { const lock = ask(self, \"delegate\"); if (lock && lock.isKindOfClass_(cls(LOCK))) arrive(lock); }); const e = shown.find(x => x.pad.isEqual_(self)); if (e) safely(\"hiding\", () => { e.over.setAlpha_(visible ? 1 : 0); e.swap.setAlpha_(visible ? 1 : 0); if (visible && !e.visible) flash(e); e.visible = !!visible; }); });\n  hook(\"SBUIPasscodeLockViewBase\", \"_defaultStatusText\", (self, orig) => { const plain = orig(), e = of(self); if (e) e.plain = String(plain); return on && !broken && isSimple(self) && !(e && e.digits) && said() ? TITLE : plain; });\n  const all = () => { for (const lock of views(SIMPLE)) safely(\"the pattern\", arrive, lock); };\n  onPrefs(() => { broken = false; misses = 0; for (const e of [...shown]) safely(\"the settings\", leave, e); all(); });\n  onSwitch(v => { on = v; broken = false; misses = 0; feel = null; bump = null; if (v) all(); else for (const e of [...shown]) safely(\"the end\", leave, e); });\n  every(5, () => { for (const e of [...shown]) if (!e.lock.window()) { safely(\"the end\", leave, e); e.lock.setNeedsLayout(); } });      // gone from the screen: if iOS shows it again, it asks for its layout first\n  after(0, all); log(\"ready, version \" + VERSION + \": shows on the passcode screen\");\n}\n"
+}
