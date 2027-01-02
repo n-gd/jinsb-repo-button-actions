@@ -1,0 +1,21 @@
+{
+ "id": "com.ngd.quietscreenshots",
+ "name": "Quiet Screenshots",
+ "version": "1.0",
+ "author": "n-gd",
+ "description": "Apps no longer react when you take a screenshot.",
+ "section": "Tweaks",
+ "prefs": [
+  {
+   "key": "except",
+   "title": "Except these apps (bundle IDs, with commas)",
+   "kind": "text",
+   "default": ""
+  },
+  {
+   "kind": "note",
+   "title": "Snapchat, Instagram, Messenger, Facebook, WhatsApp, Telegram, Signal, BeReal, Locket and Viber are still told: there the notice is for the person who sent you something. Screen recordings are not covered, and an app that turns black in screenshots stays black."
+  }
+ ],
+ "script": "// Quiet Screenshots for jinsb, iOS 27: apps are not told that you took a screenshot, so they do not ask to share it or count it.\n//\n// SpringBoard tells the app in front with an action sent to its scene. That one action is left out, nothing else.\n// Where the notice is there for somebody else, who sent something that is not meant to be kept, it always goes through.\nconst VERSION = \"1.0\", NOTICE = \"UIDidTakeScreenshotAction\";\nconst OTHERS = {                                // these tell the other person, or are for pictures that disappear\n  \"com.toyopagroup.picaboo\": \"Snapchat\", \"com.burbn.instagram\": \"Instagram\", \"com.facebook.Messenger\": \"Messenger\", \"com.facebook.Facebook\": \"Facebook\", \"net.whatsapp.WhatsApp\": \"WhatsApp\", \"net.whatsapp.WhatsAppSMB\": \"WhatsApp Business\",\n  \"ph.telegra.Telegraph\": \"Telegram\", \"org.whispersystems.signal\": \"Signal\", \"AlexisBarreyat.BeReal\": \"BeReal\", \"com.locket.Locket\": \"Locket\", \"com.viber\": \"Viber\",\n};\nconst ask = (o, sel, ...a) => o && o.call(\"respondsToSelector:\", sel) ? o.call(sel, ...a) : null;\nlet on = true, seen = 0;\nfunction appOf(scene) { return String(ask(ask(scene, \"clientProcess\"), \"bundleIdentifier\") || (/^sceneID:(.+)-[^-]+$/.exec(String(ask(scene, \"identifier\") || \"\")) || [])[1] || \"\"); }\nconst excepted = () => String(pref(\"except\") || \"\").split(/[,\\s]+/).filter(Boolean).map(s => s.toLowerCase());\nfunction quiet(scene, actions) {                // whether this is the notice, and may be left out\n  const list = (actions && ask(actions, \"allObjects\")) || []; if (!list.length || !list.every(a => a.isKindOfClass_(cls(NOTICE)))) return false; seen++;\n  const app = appOf(scene); if (!app) { log(\"a screenshot, but of which app is not clear: told as usual\"); return false; }\n  const other = Object.keys(OTHERS).find(id => app.toLowerCase() === id.toLowerCase() || app.toLowerCase().startsWith(id.toLowerCase() + \".\"));\n  if (other) { log(\"told as usual:\", OTHERS[other]); return false; } if (excepted().includes(app.toLowerCase())) { log(\"told as usual, from your list:\", app); return false; }\n  log(\"not told:\", app); return true;\n}\nif (!cls(NOTICE)) log(\"this iOS tells apps in another way\");\nelse {\n  hook(\"FBScene\", \"sendActions:\", (self, orig, actions) => { let leave = false; if (on) try { leave = quiet(self, actions); } catch (e) { log(\"told as usual:\", String(e && e.message || e)); } if (!leave) orig(); });\n  // For the log: a screenshot whose notice did not pass here\n  hook(\"SpringBoard\", \"screenCapturer:didCaptureScreenshotsOfWindowScenes:\", (self, orig) => { const before = seen; orig(); if (on) after(1, () => { if (seen === before) log(\"a screenshot, no notice to an app seen\"); }); });\n  onSwitch(v => { on = v; });\n  log(\"ready, version \" + VERSION);\n}\n"
+}
