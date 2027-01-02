@@ -5,7 +5,7 @@
 // is that of the names. So order is a number in front of a name here ("0001~ cat.png", "01~ Cats"). Its button "Import"
 // replaces that whole folder by what lies in the app's Documents: every change is made there too.
 // The swipe on the keyboard, the panel over every app and the pasting are done the way ClipLog of jinsb does them.
-const VERSION = "1.0", TOGGLE = "com.ngd.stickers.toggle", APP = "com.crossbowffs.stickerboard", INSIDE = "/Library/Application Support/com.crossbowffs.stickerboard";
+const VERSION = "1.1", TOGGLE = "com.ngd.stickers.toggle", APP = "com.crossbowffs.stickerboard", INSIDE = "/Library/Application Support/com.crossbowffs.stickerboard";
 const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i, TYPES = [["com.compuserve.gif", "gif"], ["public.png", "png"], ["public.jpeg", "jpg"], ["public.heic", "heic"], ["org.webmproject.webp", "webp"], ["public.tiff", "tiff"]];
 const has = (o, sel) => !!o && !!o.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
 const said = new Set(), once = text => { if (!said.has(text)) { said.add(text); log(text); } };
@@ -126,7 +126,12 @@ function send(path) {
   const closes = pref("closes") !== false; if (closes) close(); else tell(T.copied); if (pref("paste") !== false) after(closes ? 0.15 : 0.02, () => safely("pasting", pasteKeys));
 }
 // Apple's own stickers (emoji keyboard): Messages hands over what it receives like this. They go to the recent ones, there
-// are no folders. iOS may refuse it for SpringBoard.
+// are no folders. Its service only answers programs with this permission: where SpringBoard has none the button is hidden.
+let allowed = null;
+function mayApple() {
+  if (allowed === null) allowed = safely("the permission for Apple's stickers", () => { const C = __jinsb.tools.C, nothing = C("CFAllocatorGetDefault"), task = C("SecTaskCreateFromSelf", nothing), key = C("CFStringCreateWithCString", nothing, __jinsb.tools.intern("com.apple.private.stickers"), 0x08000100n); if (!task || !key) return true;
+    const v = C("SecTaskCopyValueForEntitlement", task, key, 0n); for (const x of [v, key, task]) if (x) C("CFRelease", x); log("RESULT Apple's stickers: SpringBoard", v ? "has" : "does NOT have", "the permission"); return !!v; }) !== false; return allowed;
+}
 function toApple(paths) {
   if (!cls("_STKMessagesObjCStoreFacade")) { const b = cls("NSBundle").bundleWithPath_("/System/Library/PrivateFrameworks/Stickers.framework"); if (b) b.load(); } const F = cls("_STKMessagesObjCStoreFacade"), R = cls("_STKStickerUIStickerRepresentation"), W = cls("_STKStickerAttributionInfo"); if (!F || !R) { log("Apple's stickers are not there"); return 0; }
   const store = F.alloc().init(), role = "com.apple.stickers.role.", one = (data, type, size, what) => R.alloc().call("initWithData:type:size:role:", data, type, size, role + what), from = W && W.instancesRespondToSelector_("initWithAdamID:bundleIdentifier:name:") ? W.alloc().call("initWithAdamID:bundleIdentifier:name:", null, APP, "Stickerboard") : null; let good = 0;
@@ -176,7 +181,7 @@ function build(f, s) {
   const n = Math.round(number("columns", 4)), flow = cls("UICollectionViewFlowLayout").alloc().init(), side = Math.floor((W - 16 - (n - 1) * 6) / n); flow.setItemSize_([side, side]); flow.setMinimumInteritemSpacing_(5); flow.setMinimumLineSpacing_(6); flow.setSectionInset_([4, 8, 24, 8]);
   const grid = cls("UICollectionView").alloc().call("initWithFrame:collectionViewLayout:", [0, 82, W, H - 82], flow); grid.setBackgroundColor_(color("clearColor")); grid.call("registerClass:forCellWithReuseIdentifier:", cls("UICollectionViewCell"), "s"); grid.setDataSource_(hand); grid.setDelegate_(hand); grid.setAlwaysBounceVertical_(true);
   const hold = cls("UILongPressGestureRecognizer").alloc().call("initWithTarget:action:", hand, "held:"), down = cls("UISwipeGestureRecognizer").alloc().call("initWithTarget:action:", hand, "down:"); hold.setMinimumPressDuration_(0.3); grid.addGestureRecognizer_(hold); down.setDirection_(8); panel.addGestureRecognizer_(down); panel.addSubview_(grid);
-  const bar = make("UIView", [0, H - 62, W, 62]), tools = [[3, "arrow.left"], [4, "arrow.right"], [5, "pencil"], [6, "star"], [7, "apple.logo"], [8, "trash", "systemRedColor"], [9, "checkmark.circle.fill"]]; bar.setBackgroundColor_(color("secondarySystemBackgroundColor")); tools.forEach(([tag, name, tint], i) => bar.addSubview_(button(tag, name, [i * W / tools.length, 2, W / tools.length, 42], tint))); bar.setHidden_(true); panel.addSubview_(bar);
+  const bar = make("UIView", [0, H - 62, W, 62]), tools = [[3, "arrow.left"], [4, "arrow.right"], [5, "pencil"], [6, "star"], ...(mayApple() ? [[7, "apple.logo"]] : []), [8, "trash", "systemRedColor"], [9, "checkmark.circle.fill"]]; bar.setBackgroundColor_(color("secondarySystemBackgroundColor")); tools.forEach(([tag, name, tint], i) => bar.addSubview_(button(tag, name, [i * W / tools.length, 2, W / tools.length, 42], tint))); bar.setHidden_(true); panel.addSubview_(bar);
   window.addSubview_(panel); whenGone(window, "setHidden:", 1); return { window, panel, tabs, line, grid, bar, side, key: f.key + "/" + n, made: [], open: false, W, H };
 }
 function lay(f) { const side = f.o >= 3, a = { 2: [-1, 0, 0, -1, 0, 0], 3: [0, 1, -1, 0, 0, 0], 4: [0, -1, 1, 0, 0, 0] }[f.o] || [1, 0, 0, 1, 0, 0]; ui.panel.setTransform_([1, 0, 0, 1, 0, 0]); ui.panel.setBounds_([0, 0, f.W, f.H]); ui.panel.setCenter_(side ? [f.H / 2, f.W / 2] : [f.W / 2, f.H / 2]); ui.panel.setTransform_(a); }
@@ -242,7 +247,7 @@ function watchKeyboard() {
 // ---------------- start ----------------
 log("Stickers", VERSION, "is here");
 function probe() {                             // may SpringBoard write there? Nothing else of the phone is touched
-  if (!locate()) return; const at = home.base + "/.gd-test", data = cls("NSString").stringWithString_("x"), wrote = !!data.call("writeToFile:atomically:encoding:error:", at, false, 4, null); if (wrote) remove(at); reload("");
+  if (!locate()) return; const at = home.base + "/.gd-test", wrote = !!fm().call("createFileAtPath:contents:attributes:", at, cls("NSMutableData").data(), null); if (wrote) remove(at); reload(""); mayApple();
   log("RESULT folder: found,", packs.filter(p => !p.trash).length, "folders,", packs.reduce((n, p) => n + (p.trash ? 0 : p.files.length), 0), "stickers, writing:", wrote ? "YES" : "NO", ", Files folder:", home.files && exists(home.files) ? "YES" : "NO");
 }
 if (typeof newClass !== "function" || typeof onPost !== "function") log("not possible here: script tweaks have to stay without jinsb (on by default in jinsb 2.6, see the gear on its Log tab)");

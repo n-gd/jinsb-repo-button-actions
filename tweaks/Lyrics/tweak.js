@@ -5,7 +5,7 @@
 // iOS only takes a page with a real widget, so it gets one of a seldom used app; the lyrics are drawn over it.
 // The lyrics: SpringBoard may not ask MusicKit, so amp-api.music.apple.com is asked the way the web player does it, with the
 // user's own token and the web player's. Neither of them, nor any line of a song, is ever written to the log.
-const VERSION = "1.3", PAGE = "com.ngd.lyrics.page", MUSIC = "com.apple.Music", STACK = "SBHWidgetStackScrollView", HOLDER = "SBHWidgetContainerViewController";
+const VERSION = "1.4", PAGE = "com.ngd.lyrics.page", MUSIC = "com.apple.Music", STACK = "SBHWidgetStackScrollView", HOLDER = "SBHWidgetContainerViewController";
 const SIZES = { Medium: "SBHIconGridSizeClassMedium", Large: "SBHIconGridSizeClassLarge", Small: "SBHIconGridSizeClassSmall" }, MOST = 10;
 const STAY = { "10 s": 10, "30 s": 30, "1 min": 60, "5 min": 300, "Always": Infinity };
 const BREAK = 5, INTRO = 3, PATIENCE = 8, MARGIN = 16, GAP = 11;      // seconds without a voice before the dots, ..., points
@@ -82,8 +82,8 @@ const bearer = () => cleanBearer(pref("dev"));
 function tokens() {                            // the user's own is kept in a file, for when its setting is emptied
   STORE = String(pref("store") || "fr").trim().toLowerCase() || "fr"; const typed = cleanUser(pref("user"));
   const folder = gently("the folder", () => cls("NSFileManager").defaultManager().call("URLsForDirectory:inDomains:", 9, 1)), path = folder && folder.length ? String(folder[0].path()) + "/.aml" : null;
-  if (typed) { USER = typed; if (path) gently("keeping the token", () => cls("NSString").stringWithString_(typed).call("writeToFile:atomically:encoding:error:", path, true, 4, null)); }
-  else if (path) USER = String(gently("reading the token", () => cls("NSString").call("stringWithContentsOfFile:encoding:error:", path, 4, null)) || "").trim();
+  if (typed) { USER = typed; if (path) gently("keeping the token", () => cls("NSFileManager").defaultManager().call("createFileAtPath:contents:attributes:", path, cls("NSJSONSerialization").call("dataWithJSONObject:options:error:", [typed], 0, null), null)); }
+  else if (path) USER = String(gently("reading the token", () => cls("NSString").call("stringWithContentsOfFile:encoding:error:", path, 4, null)) || "").replace(/^\["|"\]$/g, "").trim();
   const b = bearer(); log("country", STORE + ", user token", USER ? USER.length + " characters" : "missing", "- developer token", !b ? "missing" : b.length + " characters" + (/^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(b) ? "" : ", it does not look right: it should start with eyJ and have 2 dots"));
 }
 const known = new Map();                       // the last songs: store number => { lines, voices, back, art }
@@ -298,10 +298,18 @@ function bring(name, holder, frame, own, put) {
   if (!p) { p = build(frame[2], frame[3], own); p.where = where; p.view.setFrame_(frame); put(holder, p.view); extra[name] = p; p.song = song; dress(p); once("the lyrics are " + (name === "night" ? "in StandBy" : "on the Lock Screen") + ", " + frame.map(Math.round).join(" ")); }
   else if (p.song !== song || p.worn !== (song && song.words)) { p.song = song; dress(p); } p.worn = song && song.words;
 }
+function above(night) {                        // iOS puts the player of the song on top later: the lyrics go over that one, but not over a timer or a call
+  const views = night.subviews(); if (String(views[views.length - 1]) === String(extra.night.view)) return;
+  const of = String(ask(ask(ask(ambient.valueForKey_("activityViewController"), "primaryActivityItem"), "descriptor"), "platterTargetBundleIdentifier")); if (/music|media|nowplaying/i.test(of)) { once("the player of iOS was over the lyrics in StandBy"); night.bringSubviewToFront_(extra.night.view); } else once("in StandBy something lies over the lyrics: " + of);
+}
+function openStandBy() {                       // it may have been there before the tweak
+  for (const s of cls("UIApplication").sharedApplication().connectedScenes().allObjects()) { const c = ask(s, "ambientPresentationController"); if (c && ask(c, "isPresented")) return c.valueForKey_("transientOverlay"); } return null;
+}
 function elsewhere(show, s) {
+  if (show && !ambient) gently("finding StandBy", () => { const found = openStandBy(); if (found) { ambient = found; log("StandBy was open already"); } });
   const room = pref("night") || "Full screen", night = show && ambient && room !== "Off" && !(s && s.away) ? ask(ambient, "contentView") || ask(ambient, "view") : null;
   if (night) { const [, , w, h] = night.bounds().map(Number), half = room !== "Full screen", wide = half ? Math.round(w / 2) : w;
-    bring("night", night, [room === "Right half" ? w - wide : 0, 0, wide, h], { margin: half ? 24 : 64, size: () => Number(pref("nightText")) || 34, back: () => pref("nightBack") || "Cover colour" }, (a, v) => { v.setTag_(NIGHT); a.addSubview_(v); }); } else leave("night");
+    bring("night", night, [room === "Right half" ? w - wide : 0, 0, wide, h], { margin: half ? 24 : 64, size: () => Number(pref("nightText")) || 34, back: () => pref("nightBack") || "Cover colour" }, (a, v) => { v.setTag_(NIGHT); a.addSubview_(v); }); gently("what lies over StandBy", () => above(night)); } else leave("night");
   const locks = shared("SBLockScreenManager"), sheet = show && !ambient && pref("lock") !== false && ask(locks, "isLockScreenVisible") ? ask(ask(ask(locks, "coverSheetViewController"), "mainPageContentViewController"), "view") : null;
   if (sheet) { const [, , w, h] = sheet.bounds().map(Number), tall = Number(pref("lockTall")) || 200, round = 24;
     bring("lock", sheet, [12, Math.round(h * (Number(pref("lockAt")) || 44) / 100 - tall / 2), w - 24, tall], { size: () => Number(pref("lockText")) || 22, back: () => pref("lockBack") || "None" }, (a, v) => { v.setUserInteractionEnabled_(false); v.layer().setCornerRadius_(round); a.call("insertSubview:atIndex:", v, 0); }); } else leave("lock");
@@ -317,8 +325,8 @@ function still1Hz(want) {
   else if (!want && asks) { const a = asks; asks = null; if (a !== "refused") gently("the always-on screen", () => a.invalidate()); }
 }
 function watchNight() {
-  hook("SBAmbientTransientOverlayViewController", "viewDidAppear:", (self, orig, animated) => { orig(animated); ambient = self; if (on) gently("StandBy", check); });
-  hook("SBAmbientTransientOverlayViewController", "viewDidDisappear:", (self, orig, animated) => { orig(animated); ambient = null; leave("night"); });
+  hook("SBAmbientTransientOverlayViewController", "viewDidAppear:", (self, orig, animated) => { orig(animated); ambient = self; log("StandBy is open,", !on ? "the tweak is off" : pref("night") === "Off" ? "its lyrics are off in the settings" : playing ? "a song plays" : "no song plays"); if (on) gently("StandBy", check); });
+  hook("SBAmbientTransientOverlayViewController", "viewDidDisappear:", (self, orig, animated) => { orig(animated); if (ambient && String(ambient) !== String(self)) return; ambient = null; leave("night"); });
 }
 
 // ---------------- what iOS does with the page ----------------
