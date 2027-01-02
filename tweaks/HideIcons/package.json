@@ -1,0 +1,13 @@
+{
+  "id": "com.ngd.hideicons",
+  "name": "Hide Icons",
+  "version": "1.0",
+  "author": "n-gd",
+  "section": "Tweaks",
+  "description": "Takes icons off the Home Screen that iOS does not let you remove, like the web bookmarks of a company or a school.",
+  "prefs": [
+    { "key": "all", "title": "Show all hidden icons again", "kind": "switch", "default": false },
+    { "key": "menu", "title": "Hide button in the menu of", "kind": "choice", "default": "Bookmarks and what iOS keeps", "options": ["Bookmarks and what iOS keeps", "Every icon", "None"] },
+    { "kind": "note", "title": "Hold an icon on the Home Screen and tap \"Hide this icon\". To get one back, turn on \"Show all hidden icons again\", hold it, tap \"Do not hide any more\" and turn the setting off. Nothing is deleted: apps stay in the App Library, and a profile of a company stays installed with all it does. After a respring the icons are there until you inject again." }
+  ]
+}

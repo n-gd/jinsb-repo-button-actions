@@ -2,7 +2,7 @@
 // as Control Center buttons. Each is a round button at the top, beside iOS's own two, or takes the place of one of iOS's simple
 // tiles, as scripts cannot make a module of their own. Nothing is remembered here: a button shows what iOS has stored, whoever
 // changed it. The round button at the top is an idea of Location Toggle by jxyytf.
-const VERSION = "2.0";
+const VERSION = "2.1";
 const has = (obj, sel) => !!obj && !!obj.call("respondsToSelector:", sel), ask = (o, sel, ...a) => has(o, sel) ? o.call(sel, ...a) : null;
 const french = String((ask(cls("NSLocale"), "preferredLanguages") || [])[0] || "").startsWith("fr");
 let on = true; const told = new Set();
@@ -110,18 +110,19 @@ function sync(h) {                             // the buttons the settings ask f
   }
   for (const b of h.buttons) { dress(h, b); fade(h, b); } place(h);
 }
+const times = k => Math.min(180, Math.max(60, Number(pref(k.key + "size")) || 100)) / 100;
 function dress(h, b) {
-  const state = b.kind.isOn(); if (b.state === state) return; const look = h.header.editButton().configuration();      // a copy of how the plus looks now
-  look.setImage_(symbol(b.kind.symbols[state ? 0 : 1]) || symbol(b.kind.symbols[0])); look.setPreferredSymbolConfigurationForImage_(cls("UIImageSymbolConfiguration").call("configurationWithPointSize:weight:", 13, 6));
-  if (state) look.background().setBackgroundColor_(cls("UIColor").call(b.kind.color)); b.view.setConfiguration_(look); b.view.setAccessibilityLabel_(b.kind.title); b.state = state;
+  const state = b.kind.isOn(), now = state + " " + times(b.kind); if (b.state === now) return; const look = h.header.editButton().configuration();      // a copy of how the plus looks now
+  look.setImage_(symbol(b.kind.symbols[state ? 0 : 1]) || symbol(b.kind.symbols[0])); look.setPreferredSymbolConfigurationForImage_(cls("UIImageSymbolConfiguration").call("configurationWithPointSize:weight:", 13 * times(b.kind), 6));
+  if (state) look.background().setBackgroundColor_(cls("UIColor").call(b.kind.color)); b.view.setConfiguration_(look); b.view.setAccessibilityLabel_(b.kind.title); b.state = now;
 }
 function fade(h, b) { const next = neighbor(h, b.kind), alpha = b.kind.allowed() && !next.isHidden() ? Number(next.alpha()) : 0; if (Number(b.view.alpha()) !== alpha) b.view.setAlpha_(alpha); }
 function place(h) {                            // iOS gives every view here the size of the whole strip, so this comes after each of its layouts
   const [, , width, height] = h.header.bounds(), taken = {}, c = camera(), within = (x, most) => Math.max(0, Math.min(x, most));
   for (const b of h.buttons) {
-    const side = beside(b.kind), [x, y, size] = neighbor(h, b.kind).frame(); if (!(size > 1)) continue; const n = taken[side] = (taken[side] || 0) + 1, left = x + size / 2 < width / 2; let X = x + (left ? 1 : -1) * n * (size + GAP), Y = y;      // towards the middle
-    if (c && X < c[2] + 4 && X + size > c[0] - 4 && Y < c[3]) Y = c[3] + 3;      // below the camera
-    X += Number(pref(b.kind.key + "x")) || 0; Y += Number(pref(b.kind.key + "y")) || 0; b.view.setFrame_([within(X, width - size), within(Y, height - size), size, size]);
+    const side = beside(b.kind), [x, y, size] = neighbor(h, b.kind).frame(); if (!(size > 1)) continue; const own = size * times(b.kind), before = taken[side] || 0, left = x + size / 2 < width / 2; taken[side] = before + own + GAP; let X = left ? x + size + GAP + before : x - GAP - before - own, Y = y + (size - own) / 2;      // towards the middle
+    if (c && X < c[2] + 4 && X + own > c[0] - 4 && Y < c[3]) Y = c[3] + 3;      // below the camera
+    X += Number(pref(b.kind.key + "x")) || 0; Y += Number(pref(b.kind.key + "y")) || 0; b.view.setFrame_([within(X, width - own), within(Y, height - own), own, own]);
   }
 }
 function arrive(header) {

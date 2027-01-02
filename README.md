@@ -16,6 +16,7 @@ Des tweaks pour [jinsb](https://github.com/34306/jinsb), sur iOS 27. Dans jinsb,
 | **Boutons** | Choisis ce que font les boutons Action, latéral, volume et Commande de l'appareil photo, et ajoute jusqu'à 4 boutons au sélecteur d'apps |
 | **Clock Center** | Centre l'heure et la date (2nd) avec la Dynamic Island |
 | **DittoLink** | Envoie ce que tu copies vers [Ditto](https://github.com/sabrogden/Ditto) sur ton PC Windows, et montre ce que tu y as copié ([guide](server/ditto/README.md)) |
+| **Hide Icons** | Enlève de l'écran d'accueil ce qu'iOS ne laisse pas enlever, comme les signets d'une entreprise |
 | **Intruder Photo** | Prend en photo la personne qui déverrouille l'iPhone ou essaie |
 | **Lyrics** | Les paroles synchronisées d'Apple Music, dans une pile de widgets, sur l'écran verrouillé et En veille |
 | **Stickers** | Les stickers de Stickerboard dans un panneau au-dessus du clavier : les envoyer, les ranger en dossiers, les réordonner |
@@ -57,6 +58,7 @@ Tweaks for [jinsb](https://github.com/34306/jinsb) on iOS 27. In jinsb, open Sou
 | **Boutons** | Choose what the Action, side and volume buttons and Camera Control do, and add up to 4 buttons to the app switcher |
 | **Clock Center** | Centers the clock and its date (2nd) with the Dynamic Island |
 | **DittoLink** | Sends what you copy to [Ditto](https://github.com/sabrogden/Ditto) on your Windows PC, and lists what you copied there ([guide, in French](server/ditto/README.md)) |
+| **Hide Icons** | Takes icons off the Home Screen that iOS does not let you remove, like the bookmarks of a company |
 | **Intruder Photo** | Takes a photo of whoever unlocks the iPhone or tries to |
 | **Lyrics** | The synced lyrics of Apple Music, in a widget stack, on the Lock Screen and in StandBy |
 | **Stickers** | The stickers of Stickerboard in a panel over the keyboard: send them, sort them into folders, put them in order |
