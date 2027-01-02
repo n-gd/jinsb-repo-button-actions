@@ -1,11 +1,11 @@
 // Lyrics for jinsb, iOS 27: the timed lyrics of the song Music plays, on a page of their own in a widget stack, on
-// the Lock Screen and in StandBy. There they are views of their own, in what SpringBoard shows itself.
+// the Lock Screen and in StandBy. On the Lock Screen they are a view of their own, in what SpringBoard shows itself.
 // The page: iOS adds its Siri suggestions to a stack as one more data source of the stack's icon, marked as a suggestion.
 // This does the same. iOS leaves suggestions out when it saves the Home Screen, so the stack itself never changes.
 // iOS only takes a page with a real widget, so it gets one of a seldom used app; the lyrics are drawn over it.
 // The lyrics: SpringBoard may not ask MusicKit, so amp-api.music.apple.com is asked the way the web player does it, with the
 // user's own token and the web player's. Neither of them, nor any line of a song, is ever written to the log.
-const VERSION = "1.4", PAGE = "com.ngd.lyrics.page", MUSIC = "com.apple.Music", STACK = "SBHWidgetStackScrollView", HOLDER = "SBHWidgetContainerViewController";
+const VERSION = "1.5", PAGE = "com.ngd.lyrics.page", NIGHTPAGE = PAGE + ".night", MUSIC = "com.apple.Music", STACK = "SBHWidgetStackScrollView", HOLDER = "SBHWidgetContainerViewController";
 const SIZES = { Medium: "SBHIconGridSizeClassMedium", Large: "SBHIconGridSizeClassLarge", Small: "SBHIconGridSizeClassSmall" }, MOST = 10;
 const STAY = { "10 s": 10, "30 s": 30, "1 min": 60, "5 min": 300, "Always": Infinity };
 const BREAK = 5, INTRO = 3, PATIENCE = 8, MARGIN = 16, GAP = 11;      // seconds without a voice before the dots, ..., points
@@ -144,8 +144,8 @@ function findIcon() {                          // the first page first, and a st
 }
 // The widget behind the lyrics: of an app that has none on the Home Screen, so that nothing is there twice.
 const SELDOM = ["com.apple.tips", "com.apple.stocks", "com.apple.iBooks", "com.apple.tv", "com.apple.podcasts", "com.apple.freeform", "com.apple.news", "com.apple.Home", "com.apple.shortcuts", "com.apple.reminders", "com.apple.mobilenotes", "com.apple.Maps", MUSIC];
-function lend(icon) {                          // -> [kind, extension, app, sizes]
-  const size = String(icon.gridSizeClass()), m = manager(), provider = ask(m, "widgetExtensionProvider"), there = new Set(widgetIcons().flat().flatMap(i => list(i.widgets())).map(w => String(ask(w, "containerBundleIdentifier") || "") + " " + String(ask(w, "extensionBundleIdentifier") || "")));
+function lend(icon, m = manager(), icons = widgetIcons().flat()) {      // -> [kind, extension, app, sizes]
+  const size = String(icon.gridSizeClass()), provider = ask(m, "widgetExtensionProvider"), there = new Set(icons.flatMap(i => list(i.widgets())).map(w => String(ask(w, "containerBundleIdentifier") || "") + " " + String(ask(w, "extensionBundleIdentifier") || "")));
   for (const app of SELDOM) { const found = gently("the widget of " + app, () => {
     if ([...there].some(t => t.startsWith(app + " ") || t.includes(" " + app + "."))) return null; const d = ask(provider, "sbh_defaultDescriptorForContainerBundleIdentifier:", app); if (!d) return null;
     const kind = d.call("kind"), extension = d.extensionBundleIdentifier(), owner = ask(ask(d, "extensionIdentity"), "containerBundleIdentifier") || app, sizes = m.call("supportedGridSizeClassesForWidgetWithKind:extensionBundleIdentifier:containerBundleIdentifier:", kind, extension, owner);
@@ -175,11 +175,11 @@ function check() {
   else if (spot && Number(ask(gently("the stack", () => ours(spot.icon)), "suggestionSource")) !== 1) drop();      // (kept by the user with "Add to stack": it would be saved)
   let want = !!s && !s.closed && s.state === "ready" && !(s.until < clock());
   if (want && !playing) want = !!spot && clock() - still < (STAY[pref("pause")] || 30);
-  const wait = !!s && !!(spot || extra.night || extra.lock) && playing && (s.state === "loading" && clock() - s.began < PATIENCE || !s.adam && clock() - s.began < 2);      // between two songs the page stays
+  const wait = !!s && !!(spot || nightSpot || extra.night || extra.lock) && playing && (s.state === "loading" && clock() - s.began < PATIENCE || !s.adam && clock() - s.began < 2);      // between two songs the page stays
   if (busy) { /* later */ } else if (want && !spot) { if (gently("adding the page", () => { add(); return true; }) === null) s.closed = true; }
   else if (!want && !wait && spot) drop();
   else if (want && spot.song !== s && spot.song && pref("front") === "At each song") gently("to the front", () => spot.icon.setActiveDataSource_(ours(spot.icon)));
-  const sings = !!s && s.state === "ready" && !(s.until < clock()); gently("the other screens", () => elsewhere(wait || sings && (playing || !!(extra.night || extra.lock) && clock() - still < (STAY[pref("pause")] || 30)), s));
+  const sings = !!s && s.state === "ready" && !(s.until < clock()); gently("the other screens", () => elsewhere(wait || sings && (playing || !!(nightSpot || extra.night || extra.lock) && clock() - still < (STAY[pref("pause")] || 30)), s));
   if (spot) { if (want) spot.song = s; gently("the page", () => { place(); if (!playing || !want) draw(page); }); }      // (while it plays, the quick timer draws)
 }
 
@@ -277,10 +277,10 @@ function draw(p) {
   for (const r of p.rows.values()) light(r, at);
 }
 function touched(g) {
-  if (extra.night && Number(ask(ask(g, "view"), "tag")) === NIGHT) { if (song) song.away = true; leave("night"); return; }
+  const tag = Number(ask(ask(g, "view"), "tag")), mine = tag === NIGHT + 1 ? extra.night : page; if (extra.night && tag === NIGHT) { if (song) song.away = true; leave("night"); return; }
   const what = pref("tap"), media = () => ask(cls("SBMediaController"), "sharedInstance"), command = (n, o) => media().call("_sendMediaCommand:options:", n, o);
   if (what === "Nothing") return; if (what === "Play / Pause") { command(2, {}); return after(0.3, check); }
-  if (what === "Jump to the line") { const y = Number(g.locationInView_(page.reel)[1]), r = [...page.rows.values()].find(r => r.alpha > 0 && y >= r.y - GAP / 2 && y < r.y + r.h + GAP / 2); if (r && r.line.to < 1e9) { command(24, { kMRMediaRemoteOptionPlaybackPosition: r.line.from }); after(0.3, check); } return; }
+  if (what === "Jump to the line") { const y = Number(g.locationInView_(mine.reel)[1]), r = [...mine.rows.values()].find(r => r.alpha > 0 && y >= r.y - GAP / 2 && y < r.y + r.h + GAP / 2); if (r && r.line.to < 1e9) { command(24, { kMRMediaRemoteOptionPlaybackPosition: r.line.from }); after(0.3, check); } return; }
   cls("UIApplication").sharedApplication().call("launchApplicationWithIdentifier:suspended:", MUSIC, false);
 }
 
@@ -298,6 +298,37 @@ function bring(name, holder, frame, own, put) {
   if (!p) { p = build(frame[2], frame[3], own); p.where = where; p.view.setFrame_(frame); put(holder, p.view); extra[name] = p; p.song = song; dress(p); once("the lyrics are " + (name === "night" ? "in StandBy" : "on the Lock Screen") + ", " + frame.map(Math.round).join(" ")); }
   else if (p.song !== song || p.worn !== (song && song.words)) { p.song = song; dress(p); } p.worn = song && song.words;
 }
+// The widgets of StandBy are two stacks, side by side, made of the same parts as those of the Home Screen: the lyrics are one
+// more page there too. They are taken out before StandBy closes, because that is when iOS saves the stacks, and while the
+// user arranges them.
+const NIGHTS = ["Widget on the right", "Widget on the left", "Full screen", "Off"]; let info = null, nightSpot = null;      // info: what shows the two stacks. nightSpot: { icon, before, song, closed }
+const same = (a, b) => !!a && !!b && String(a.call("hash")) === String(b.call("hash")), isNight = c => String(ask(ask(c, "widgetDataSource"), "uniqueIdentifier")) === NIGHTPAGE, oursNight = icon => ask(icon, "firstIconDataSourceWithUniqueIdentifier:", NIGHTPAGE);
+function findInfo(c, deep = 0) { if (!c || deep > 6) return null; const C = cls("AMUIInfographViewController"); if (C && c.isKindOfClass_(C)) return c; for (const k of list(ask(c, "childViewControllers"))) { const f = findInfo(k, deep + 1); if (f) return f; } return null; }
+function takeNight() {
+  const s = nightSpot; nightSpot = null; if (!s) return; leave("night"); gently("taking the page out of StandBy", () => { const source = oursNight(s.icon); if (source) take(s.icon, source, s.before); });
+}
+function nightWidget(s) {
+  info = info || findInfo(ambient); if (!info) return takeNight(); const m = ask(info, "iconManager"), rows = list(ask(ask(m, "rootFolder"), "lists")), icons = rows.length ? list(rows[0].icons()).filter(i => ask(i, "isWidgetIcon")) : [];
+  if (ask(info, "stackConfigurationViewController") || ask(m, "isEditing")) return takeNight(); const left = /left/i.test(pref("night") || ""), icon = left ? icons[0] : icons[icons.length - 1]; if (!icon) { takeNight(); return once("StandBy shows no widgets here"); }
+  if (nightSpot && !same(nightSpot.icon, icon)) takeNight();
+  if (nightSpot && !oursNight(icon)) { nightSpot = null; leave("night"); if (s && (s.nights = (s.nights || 0) + 1) > 5) s.noNight = true; }
+  if (!nightSpot) {
+    if (s && s.noNight) return; const old = oursNight(icon); if (old) take(icon, old, null); if (list(icon.iconDataSources()).length >= MOST) return once("the stack in StandBy is full: iOS allows " + MOST + " widgets");
+    const source = cls("SBHWidget").alloc().call("initWithUniqueIdentifier:kind:extensionBundleIdentifier:containerBundleIdentifier:supportedGridSizeClasses:", NIGHTPAGE, ...lend(icon, m, icons)).copyWithSuggestionSource_(1); if (Number(source.suggestionSource()) !== 1) throw new Error("it would be saved");
+    const before = ask(icon, "lastUserSelectedDataSource"); ask(icon, "setStackChangeReason:", 2); icon.addIconDataSource_(source); if (!oursNight(icon)) { if (s) s.noNight = true; throw new Error("iOS did not take the page"); }
+    nightSpot = { icon, before, song: s }; if (pref("front") !== "Never") icon.setActiveDataSource_(source); log("the lyrics are a widget of StandBy,", left ? "left," : "right,", list(icon.iconDataSources()).length, "pages with them");
+  } else if (s && nightSpot.song !== s) { nightSpot.song = s; if (pref("front") === "At each song") icon.setActiveDataSource_(oursNight(icon)); }
+  placeNight();
+}
+function placeNight() {
+  const p = extra.night; if (p && p.view.window() && p.song === song && p.worn === (song && song.words)) return ask(p.view.superview(), "bringSubviewToFront:", p.view);
+  for (const v of views(STACK)) for (const c of list(ask(ask(v, "delegate"), "childViewControllers"))) if (has(c, "widgetDataSource") && isNight(c)) return attachNight(c);
+}
+function attachNight(c) {
+  const holder = c.view(), [, , w, h] = holder.bounds().map(Number); if (!w || !h) return; const round = Number(ask(holder, "_continuousCornerRadius")) || 22;
+  if (extra.night && !same(extra.night.holder, holder)) leave("night");
+  bring("night", holder, [0, 0, w, h], { holder, margin: 14, size: () => Number(pref("nightText")) || 34, back: () => pref("nightBack") || "Cover colour" }, (a, v) => { v.setTag_(NIGHT + 1); v.layer().setCornerRadius_(round); a.addSubview_(v); });
+}
 function above(night) {                        // iOS puts the player of the song on top later: the lyrics go over that one, but not over a timer or a call
   const views = night.subviews(); if (String(views[views.length - 1]) === String(extra.night.view)) return;
   const of = String(ask(ask(ask(ambient.valueForKey_("activityViewController"), "primaryActivityItem"), "descriptor"), "platterTargetBundleIdentifier")); if (/music|media|nowplaying/i.test(of)) { once("the player of iOS was over the lyrics in StandBy"); night.bringSubviewToFront_(extra.night.view); } else once("in StandBy something lies over the lyrics: " + of);
@@ -307,9 +338,10 @@ function openStandBy() {                       // it may have been there before 
 }
 function elsewhere(show, s) {
   if (show && !ambient) gently("finding StandBy", () => { const found = openStandBy(); if (found) { ambient = found; log("StandBy was open already"); } });
-  const room = pref("night") || "Full screen", night = show && ambient && room !== "Off" && !(s && s.away) ? ask(ambient, "contentView") || ask(ambient, "view") : null;
-  if (night) { const [, , w, h] = night.bounds().map(Number), half = room !== "Full screen", wide = half ? Math.round(w / 2) : w;
-    bring("night", night, [room === "Right half" ? w - wide : 0, 0, wide, h], { margin: half ? 24 : 64, size: () => Number(pref("nightText")) || 34, back: () => pref("nightBack") || "Cover colour" }, (a, v) => { v.setTag_(NIGHT); a.addSubview_(v); }); gently("what lies over StandBy", () => above(night)); } else leave("night");
+  const room = pref("night") || NIGHTS[0], full = room === "Full screen", night = show && ambient && full && !(s && s.away) ? ask(ambient, "contentView") || ask(ambient, "view") : null;
+  if (show && ambient && !full && room !== "Off") gently("the widget in StandBy", () => nightWidget(s)); else takeNight();
+  if (!full && room !== "Off") { if (!nightSpot) leave("night"); } else if (night) { const [, , w, h] = night.bounds().map(Number);
+    bring("night", night, [0, 0, w, h], { margin: 64, size: () => Number(pref("nightText")) || 34, back: () => pref("nightBack") || "Cover colour" }, (a, v) => { v.setTag_(NIGHT); a.addSubview_(v); }); gently("what lies over StandBy", () => above(night)); } else leave("night");
   const locks = shared("SBLockScreenManager"), sheet = show && !ambient && pref("lock") !== false && ask(locks, "isLockScreenVisible") ? ask(ask(ask(locks, "coverSheetViewController"), "mainPageContentViewController"), "view") : null;
   if (sheet) { const [, , w, h] = sheet.bounds().map(Number), tall = Number(pref("lockTall")) || 200, round = 24;
     bring("lock", sheet, [12, Math.round(h * (Number(pref("lockAt")) || 44) / 100 - tall / 2), w - 24, tall], { size: () => Number(pref("lockText")) || 22, back: () => pref("lockBack") || "None" }, (a, v) => { v.setUserInteractionEnabled_(false); v.layer().setCornerRadius_(round); a.call("insertSubview:atIndex:", v, 0); }); } else leave("lock");
@@ -326,16 +358,18 @@ function still1Hz(want) {
 }
 function watchNight() {
   hook("SBAmbientTransientOverlayViewController", "viewDidAppear:", (self, orig, animated) => { orig(animated); ambient = self; log("StandBy is open,", !on ? "the tweak is off" : pref("night") === "Off" ? "its lyrics are off in the settings" : playing ? "a song plays" : "no song plays"); if (on) gently("StandBy", check); });
-  hook("SBAmbientTransientOverlayViewController", "viewDidDisappear:", (self, orig, animated) => { orig(animated); if (ambient && String(ambient) !== String(self)) return; ambient = null; leave("night"); });
+  hook("SBAmbientTransientOverlayViewController", "viewDidDisappear:", (self, orig, animated) => { orig(animated); if (ambient && String(ambient) !== String(self)) return; ambient = null; info = null; takeNight(); leave("night"); });
+  const Info = "AMUIInfographViewController"; hook(Info, "viewDidAppear:", (self, orig, animated) => { orig(animated); info = self; if (on) gently("StandBy", check); });
+  hook(Info, "viewWillDisappear:", (self, orig, animated) => { if (same(info, self)) { info = null; takeNight(); } orig(animated); });
 }
 
 // ---------------- what iOS does with the page ----------------
 // Each time Siri thinks again about what to suggest, iOS takes every suggestion out of the stacks that is not Siri's. Ours
 // stays. What the user removes is removed, and comes back at the next song.
-const isPage = w => String(ask(w, "uniqueIdentifier")) === PAGE;
+const isPage = w => [PAGE, NIGHTPAGE].includes(String(ask(w, "uniqueIdentifier")));
 function keepPage() {
   let sorting = false; const byHand = (self, orig) => { orig(); gently("a change of the stack", () => { if (on && spot && !ours(spot.icon)) { strip(); spot = null; if (song) song.closed = true; log("the lyrics were removed by hand: back at the next song"); } }); };
-  hook("SBLeafIcon", "removeIconDataSourcesPassingTest:", (self, orig) => { sorting = on && !!spot; try { orig(); } finally { sorting = false; } });
+  hook("SBLeafIcon", "removeIconDataSourcesPassingTest:", (self, orig) => { sorting = on && !!(spot || nightSpot); try { orig(); } finally { sorting = false; } });
   hook("SBLeafIcon", "removeIconDataSource:", (self, orig, source) => { if (sorting && isPage(source)) return once("Siri changed its suggestions: the lyrics stay"); orig(); });
   hook("SBHIconManager", "hideSuggestedWidgetFromStack:", byHand); hook("SBHIconManager", "iconView:configurationDidUpdateWithInteraction:", byHand);
 }
@@ -344,12 +378,12 @@ const title = () => String(pref("name") || "").trim() || (french ? "Paroles" : "
 // ---------------- start ----------------
 log("Lyrics", VERSION, "is here"); tokens(); sweep(); gently("keeping the page", keepPage);
 gently("the name", () => hook("SBHWidget", "icon:displayNameForLocation:", (self, orig) => on && isPage(self) ? title() : orig()));
-gently("the hook", () => hook(HOLDER, "viewWillAppear:", (self, orig, animated) => { orig(animated); if (on && spot) gently("the page", () => { if (isOurs(self)) attach(self); }); }));
+gently("the hook", () => hook(HOLDER, "viewWillAppear:", (self, orig, animated) => { orig(animated); if (on && spot) gently("the page", () => { if (isOurs(self)) attach(self); }); if (on && nightSpot) gently("the page in StandBy", () => { if (isNight(self)) attachNight(self); }); }));
 gently("StandBy", watchNight);
 after(1, check); every(1, check); every(0.06, () => { if (!on || !playing) return; if (page && spot) gently("drawing", () => draw(page)); if (extra.night || extra.lock) gently("drawing", () => { if (lit()) { draw(extra.night); draw(extra.lock); } }); });
 const accountNow = () => [pref("user"), pref("dev"), pref("store")].join("\n"); let account = accountNow(), size = pref("size"), named = title();
 onPrefs(() => {                                // what is changed shows at once
   if (account !== accountNow()) { account = accountNow(); tokens(); warned = false; known.clear(); song = null; }
-  if (size !== pref("size") || named !== title()) { size = pref("size"); named = title(); drop(); } if (song) song.closed = false; if (page) gently("the page", () => dress(page)); leave("night"); leave("lock"); check();
+  if (size !== pref("size") || named !== title()) { size = pref("size"); named = title(); drop(); } if (song) { song.closed = false; song.noNight = false; song.nights = 0; } if (page) gently("the page", () => dress(page)); leave("night"); leave("lock"); check();
 });
-onSwitch(v => { on = v; if (v) check(); else { drop(); leave("night"); leave("lock"); still1Hz(false); song = null; playing = false; } });
+onSwitch(v => { on = v; if (v) check(); else { drop(); takeNight(); leave("night"); leave("lock"); still1Hz(false); song = null; playing = false; } });
