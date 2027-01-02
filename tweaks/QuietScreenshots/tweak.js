@@ -3,7 +3,10 @@
 // SpringBoard tells the app in front with an action sent to its scene. That one action is left out, nothing else.
 // Where the notice is there for somebody else, who sent something that is not meant to be kept, it always goes through.
 const VERSION = "1.0", NOTICE = "UIDidTakeScreenshotAction";
-const OTHERS = {                              }
+const OTHERS = {                                // these tell the other person, or are for pictures that disappear
+  "com.toyopagroup.picaboo": "Snapchat", "com.burbn.instagram": "Instagram", "com.facebook.Messenger": "Messenger", "com.facebook.Facebook": "Facebook", "net.whatsapp.WhatsApp": "WhatsApp", "net.whatsapp.WhatsAppSMB": "WhatsApp Business",
+  "ph.telegra.Telegraph": "Telegram", "org.whispersystems.signal": "Signal", "AlexisBarreyat.BeReal": "BeReal", "com.locket.Locket": "Locket", "com.viber": "Viber",
+};
 const ask = (o, sel, ...a) => o && o.call("respondsToSelector:", sel) ? o.call(sel, ...a) : null;
 let on = true, seen = 0;
 function appOf(scene) { return String(ask(ask(scene, "clientProcess"), "bundleIdentifier") || (/^sceneID:(.+)-[^-]+$/.exec(String(ask(scene, "identifier") || "")) || [])[1] || ""); }
